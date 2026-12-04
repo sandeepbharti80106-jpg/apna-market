@@ -1,0 +1,66 @@
+{% extends "customer/base.html" %}
+{% block title %}Verify Email OTP — Apna Market{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+  <h1 style="margin:0 0 6px;font-size:1.5rem;">Verify Your Email</h1>
+  <p style="margin:0 0 18px;color:var(--text-muted);">Enter the 6-digit OTP sent to your registered email address.</p>
+
+  <div id="verify-alert" class="alert" style="display:none;"></div>
+
+  <form id="verify-otp-form">
+    <div class="form-field">
+      <label for="verify-email">Email Address</label>
+      <input id="verify-email" class="form-control" type="email" required value="{{ prefill_email or '' }}">
+    </div>
+    <div class="form-field">
+      <label for="verify-otp">6-Digit OTP</label>
+      <input id="verify-otp" class="form-control" type="text" maxlength="6" pattern="\d{6}" required placeholder="123456">
+    </div>
+    <button type="submit" class="btn btn-primary" style="width:100%;">Verify Email</button>
+  </form>
+
+  <button type="button" id="resend-otp-btn" class="btn btn-outline" style="width:100%;margin-top:10px;">Resend OTP</button>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const verifyAlert = document.getElementById("verify-alert");
+document.getElementById("verify-otp-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  verifyAlert.style.display = "none";
+  try {
+    const res = await window.ApnaMarket.apiFetch("/api/auth/verify-email", {
+      method: "POST",
+      body: JSON.stringify({
+        email: document.getElementById("verify-email").value,
+        otp: document.getElementById("verify-otp").value
+      })
+    });
+    verifyAlert.className = "alert alert-success";
+    verifyAlert.textContent = res.message + " Redirecting to login...";
+    verifyAlert.style.display = "block";
+    setTimeout(() => { window.location.href = "/login"; }, 1100);
+  } catch (err) {
+    verifyAlert.className = "alert alert-error";
+    verifyAlert.textContent = err.message;
+    verifyAlert.style.display = "block";
+  }
+});
+
+document.getElementById("resend-otp-btn").addEventListener("click", async function () {
+  const email = document.getElementById("verify-email").value;
+  if (!email) { window.ApnaMarket.showToast("Enter your email first.", "error"); return; }
+  try {
+    const res = await window.ApnaMarket.apiFetch("/api/auth/resend-otp", {
+      method: "POST",
+      body: JSON.stringify({ email: email, purpose: "email_verification" })
+    });
+    window.ApnaMarket.showToast(res.message, "success");
+  } catch (err) {
+    window.ApnaMarket.showToast(err.message, "error");
+  }
+});
+</script>
+{% endblock %}

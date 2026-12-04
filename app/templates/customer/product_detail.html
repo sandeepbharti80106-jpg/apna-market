@@ -1,0 +1,114 @@
+{% extends "customer/base.html" %}
+{% block title %}{{ product.name }} — Apna Market{% endblock %}
+
+{% block content %}
+<div style="font-size:0.88rem;color:var(--text-muted);margin-bottom:16px;">
+  <a href="/">Home</a> /
+  <a href="/categories/{{ product.category.id }}">{{ product.category.name }}</a> /
+  <strong>{{ product.name }}</strong>
+</div>
+
+<div class="detail-grid">
+  <div>
+    <div class="gallery-main">
+      <img id="main-product-img" src="{{ product.primary_image_url }}" alt="{{ product.name }}">
+    </div>
+    {% if product.images|length > 1 %}
+    <div class="gallery-thumbs">
+      {% for img in product.images %}
+      <button type="button" class="gallery-thumb {% if loop.first %}active{% endif %}" onclick="switchDetailImg('{{ img.image_url }}', this)">
+        <img src="{{ img.image_url }}" alt="{{ img.alt_text or product.name }}">
+      </button>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card-box">
+    <span class="category-count-pill">{{ product.category.name }}</span>
+    <h1 style="margin:10px 0 6px;font-size:1.8rem;">{{ product.name }}</h1>
+    <p style="margin:0 0 14px;color:var(--text-light);font-size:0.86rem;">SKU: {{ product.sku }}</p>
+
+    <div class="product-card-prices" style="margin-bottom:14px;">
+      <span class="now" style="font-size:1.8rem;">{{ format_inr(product.discounted_price) }}</span>
+      {% if product.discounted_price < product.original_price %}
+      <span class="old" style="font-size:1.05rem;">{{ format_inr(product.original_price) }}</span>
+      <span class="pct" style="font-size:0.95rem;">Save {{ product.discount_percentage }}%</span>
+      {% endif %}
+    </div>
+
+    <div style="margin-bottom:16px;">
+      {% if product.stock_quantity > 10 %}
+      <span class="status-badge status-delivered">In Stock ({{ product.stock_quantity }} available)</span>
+      {% elif product.stock_quantity > 0 %}
+      <span class="status-badge status-pending">Hurry! Only {{ product.stock_quantity }} left</span>
+      {% else %}
+      <span class="status-badge status-cancelled">Out of Stock</span>
+      {% endif %}
+    </div>
+
+    {% if product.short_description %}
+    <p style="font-weight:600;color:var(--text);">{{ product.short_description }}</p>
+    {% endif %}
+
+    <p style="color:var(--text-muted);white-space:pre-line;">{{ product.description or "Quality verified product from Apna Market." }}</p>
+
+    <div style="display:flex;align-items:center;gap:12px;margin-top:22px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:6px;">
+        <label for="detail-qty-input" style="font-weight:600;font-size:0.9rem;">Qty:</label>
+        <input id="detail-qty-input" type="number" class="form-control" value="1" min="1" max="{{ [product.stock_quantity, 1]|max }}" style="width:82px;">
+      </div>
+
+      {% if product.stock_quantity > 0 %}
+      <button type="button" class="btn btn-primary" data-add-cart="{{ product.id }}" data-use-detail-qty="1">Add to Cart</button>
+      {% else %}
+      <button type="button" class="btn btn-outline" disabled>Currently Unavailable</button>
+      {% endif %}
+
+      <button type="button" class="btn btn-outline {% if product.id in wishlist_product_ids %}active{% endif %}" data-toggle-wishlist="{{ product.id }}">
+        ♥ Save to Wishlist
+      </button>
+    </div>
+  </div>
+</div>
+
+{% if related_products %}
+<section style="margin-top:42px;">
+  <h2 style="margin-bottom:16px;">Related Products in {{ product.category.name }}</h2>
+  <div class="catalog-grid">
+    {% for item in related_products %}
+    <article class="product-card">
+      <div class="product-card-img">
+        <a href="/products/{{ item.id }}"><img src="{{ item.primary_image_url }}" alt="{{ item.name }}" loading="lazy"></a>
+        {% if item.discount_percentage > 0 %}
+        <span class="discount-pill" style="font-size:0.75rem;">-{{ item.discount_percentage }}%</span>
+        {% endif %}
+      </div>
+      <a href="/products/{{ item.id }}" class="product-card-title">{{ item.name }}</a>
+      <div class="product-card-prices">
+        <span class="now">{{ format_inr(item.discounted_price) }}</span>
+        {% if item.discounted_price < item.original_price %}
+        <span class="old">{{ format_inr(item.original_price) }}</span>
+        {% endif %}
+      </div>
+      {% if item.stock_quantity > 0 %}
+      <button type="button" class="btn btn-primary btn-sm" data-add-cart="{{ item.id }}">Add to Cart</button>
+      {% else %}
+      <button type="button" class="btn btn-outline btn-sm" disabled>Out of Stock</button>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function switchDetailImg(url, btn) {
+  document.getElementById("main-product-img").src = url;
+  document.querySelectorAll(".gallery-thumb").forEach((el) => el.classList.remove("active"));
+  btn.classList.add("active");
+}
+</script>
+{% endblock %}

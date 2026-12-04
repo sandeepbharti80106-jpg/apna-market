@@ -1,0 +1,65 @@
+{% extends "customer/base.html" %}
+{% block title %}My Wishlist — Apna Market{% endblock %}
+
+{% block content %}
+<h1 style="margin:0 0 18px;">My Wishlist</h1>
+
+{% if wishlist_items %}
+<div class="catalog-grid">
+  {% for item in wishlist_items %}
+  <article class="product-card">
+    <div class="product-card-img">
+      <a href="/products/{{ item.product_id }}">
+        <img src="{{ item.image_url }}" alt="{{ item.product_name }}">
+      </a>
+      {% if item.discount_percentage > 0 %}
+      <span class="discount-pill" style="font-size:0.75rem;">-{{ item.discount_percentage }}%</span>
+      {% endif %}
+    </div>
+    <a href="/products/{{ item.product_id }}" class="product-card-title">{{ item.product_name }}</a>
+    <div class="product-card-prices">
+      <span class="now">{{ format_inr(item.discounted_price) }}</span>
+      {% if item.discounted_price < item.original_price %}
+      <span class="old">{{ format_inr(item.original_price) }}</span>
+      {% endif %}
+    </div>
+    <div style="display:flex;gap:8px;margin-top:auto;">
+      {% if item.is_in_stock %}
+      <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="moveToCart({{ item.product_id }})">Move to Cart</button>
+      {% else %}
+      <button type="button" class="btn btn-outline btn-sm" style="flex:1;" disabled>Out of Stock</button>
+      {% endif %}
+      <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="removeWishlist({{ item.product_id }})">Remove</button>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <h2>Your Wishlist is Empty</h2>
+  <p style="color:var(--text-muted);">Tap the heart icon on any product to save it for later.</p>
+  <a href="/products" class="btn btn-primary">Explore Products</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function moveToCart(productId) {
+  try {
+    await window.ApnaMarket.apiFetch("/api/wishlist/items/" + productId + "/move-to-cart", { method: "POST" });
+    window.location.reload();
+  } catch (err) {
+    window.ApnaMarket.showToast(err.message, "error");
+  }
+}
+async function removeWishlist(productId) {
+  try {
+    await window.ApnaMarket.apiFetch("/api/wishlist/items/" + productId, { method: "DELETE" });
+    window.location.reload();
+  } catch (err) {
+    window.ApnaMarket.showToast(err.message, "error");
+  }
+}
+</script>
+{% endblock %}

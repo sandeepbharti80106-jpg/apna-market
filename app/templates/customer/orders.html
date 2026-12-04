@@ -1,0 +1,73 @@
+{% extends "customer/base.html" %}
+{% block title %}My Orders — Apna Market{% endblock %}
+
+{% block content %}
+<h1 style="margin:0 0 18px;">My Order History</h1>
+
+{% if orders %}
+<div style="display:grid;gap:16px;">
+  {% for order in orders %}
+  <article class="card-box">
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--border);padding-bottom:12px;">
+      <div>
+        <strong style="font-size:1.05rem;">Order #{{ order.order_number }}</strong>
+        <div style="font-size:0.84rem;color:var(--text-muted);">
+          Placed on {{ order.created_at.strftime('%d %b %Y, %I:%M %p') }} ·
+          Method: <strong>{{ order.payment_method|upper }}</strong> ·
+          Payment: <span class="status-badge status-{{ order.payment_status }}">{{ order.payment_status }}</span>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span class="status-badge status-{{ order.order_status }}">{{ order.order_status }}</span>
+        <strong style="font-size:1.1rem;">{{ format_inr(order.total_amount) }}</strong>
+      </div>
+    </div>
+
+    <div style="display:grid;gap:8px;padding:12px 0;">
+      {% for item in order.items %}
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.92rem;">
+        <div>
+          <a href="/products/{{ item.product_id }}" style="font-weight:600;color:var(--primary);">{{ item.product_name }}</a>
+          <span style="color:var(--text-muted);">× {{ item.quantity }}</span>
+        </div>
+        <span>{{ format_inr(item.line_total) }}</span>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-top:10px;border-top:1px solid var(--border);font-size:0.86rem;color:var(--text-muted);">
+      <div>
+        Deliver to: <strong>{{ order.shipping_full_name }}</strong>, {{ order.shipping_address_line1 }}, {{ order.shipping_city }} - {{ order.shipping_pincode }}
+      </div>
+      {% if order.order_status in ['pending', 'confirmed', 'processing'] %}
+      <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="cancelOrder({{ order.id }})">Cancel Order</button>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <h2>No Orders Placed Yet</h2>
+  <p style="color:var(--text-muted);">Browse our store and place your first order!</p>
+  <a href="/products" class="btn btn-primary">Start Shopping</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function cancelOrder(orderId) {
+  if (!confirm("Are you sure you want to cancel this order?")) return;
+  try {
+    await window.ApnaMarket.apiFetch("/api/orders/" + orderId + "/cancel", {
+      method: "POST",
+      body: JSON.stringify({ reason: "Cancelled by customer" })
+    });
+    window.location.reload();
+  } catch (err) {
+    window.ApnaMarket.showToast(err.message, "error");
+  }
+}
+</script>
+{% endblock %}

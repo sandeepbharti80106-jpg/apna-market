@@ -1,0 +1,93 @@
+{% extends "admin/base.html" %}
+{% block title %}Products — Apna Market Admin{% endblock %}
+{% block page_heading %}Product &amp; Inventory Management{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-header">
+    <form method="get" action="/admin/products" style="display:flex;gap:8px;flex-wrap:wrap;">
+      <input class="form-control" style="width:220px;" type="search" name="q" value="{{ q or '' }}" placeholder="Search name or SKU...">
+      <select class="form-control" style="width:180px;" name="category_id">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+        <option value="{{ cat.id }}" {% if selected_category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+        {% endfor %}
+      </select>
+      <label style="display:flex;align-items:center;gap:6px;font-size:0.88rem;">
+        <input type="checkbox" name="low_stock" value="1" {% if low_stock %}checked{% endif %}> Low Stock Only
+      </label>
+      <button type="submit" class="btn btn-outline btn-sm">Filter</button>
+    </form>
+    <a href="/admin/products/add" class="btn btn-primary">+ Add New Product</a>
+  </div>
+
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>SKU</th>
+          <th>Category</th>
+          <th>MRP</th>
+          <th>Selling Price</th>
+          <th>Stock</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for prod in products %}
+        <tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <img src="{{ prod.primary_image_url }}" alt="{{ prod.name }}" style="width:42px;height:42px;border-radius:6px;object-fit:cover;border:1px solid var(--admin-border);">
+              <strong>{{ prod.name }}</strong>
+            </div>
+          </td>
+          <td>{{ prod.sku }}</td>
+          <td>{{ prod.category.name if prod.category else '-' }}</td>
+          <td>{{ format_inr(prod.original_price) }}</td>
+          <td><strong>{{ format_inr(prod.discounted_price) }}</strong> ({{ prod.discount_percentage }}% off)</td>
+          <td>
+            {% if prod.stock_quantity <= prod.low_stock_threshold %}
+            <span class="pill pill-red">{{ prod.stock_quantity }}</span>
+            {% else %}
+            <span class="pill pill-green">{{ prod.stock_quantity }}</span>
+            {% endif %}
+          </td>
+          <td>
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleProduct({{ prod.id }})">
+              {% if prod.is_active %}Active{% else %}Hidden{% endif %}
+            </button>
+          </td>
+          <td style="white-space:nowrap;">
+            <a href="/admin/products/{{ prod.id }}/edit" class="btn btn-outline btn-sm">Edit</a>
+            <button type="button" class="btn btn-danger btn-sm" onclick="deleteProduct({{ prod.id }})">Delete</button>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="color:var(--admin-muted);">No products found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function toggleProduct(id) {
+  try {
+    await window.AdminApp.adminFetch("/api/admin/products/" + id + "/toggle", { method: "PATCH" });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+}
+async function deleteProduct(id) {
+  if (!confirm("Delete this product?")) return;
+  try {
+    await window.AdminApp.adminFetch("/api/admin/products/" + id, { method: "DELETE" });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,91 @@
+{% extends "admin/base.html" %}
+{% block title %}Banners — Apna Market Admin{% endblock %}
+{% block page_heading %}Promotional Banner Management{% endblock %}
+
+{% block content %}
+<div class="form-grid-2">
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:14px;">Active &amp; Saved Banners</h2>
+    <div style="display:grid;gap:12px;">
+      {% for b in banners %}
+      <div style="border:1px solid var(--admin-border);border-radius:10px;padding:12px;">
+        <img src="{{ b.image_url }}" style="width:100%;height:110px;object-fit:cover;border-radius:8px;margin-bottom:8px;">
+        <strong>{{ b.title }}</strong>
+        <div style="font-size:0.84rem;color:var(--admin-muted);margin-bottom:8px;">{{ b.subtitle or '' }}</div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="toggleBanner({{ b.id }}, {{ 'false' if b.is_active else 'true' }})">
+            {% if b.is_active %}Disable{% else %}Enable{% endif %}
+          </button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="deleteBanner({{ b.id }})">Delete</button>
+        </div>
+      </div>
+      {% else %}
+      <p style="color:var(--admin-muted);">No custom banners uploaded yet.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:14px;">Add Promotional Banner</h2>
+    <div id="banner-alert" class="alert" style="display:none;"></div>
+    <form id="add-banner-form">
+      <div class="form-field"><label>Banner Title *</label><input id="b-title" class="form-control" required></div>
+      <div class="form-field"><label>Subtitle</label><input id="b-sub" class="form-control"></div>
+      <div class="form-field"><label>Badge Text (e.g. UP TO 40% OFF)</label><input id="b-badge" class="form-control"></div>
+      <div class="form-field"><label>Target Link URL</label><input id="b-link" class="form-control" value="/products"></div>
+      <div class="form-field"><label>Banner Image (JPEG/PNG/WebP) *</label><input id="b-file" type="file" accept="image/jpeg,image/png,image/webp" class="form-control" required></div>
+      <div class="form-field"><label>Display Order</label><input id="b-order" type="number" min="0" value="0" class="form-control"></div>
+      <div class="form-field"><label><input id="b-active" type="checkbox" checked> Active on Homepage</label></div>
+      <button type="submit" class="btn btn-primary">Upload &amp; Create Banner</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById("add-banner-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const box = document.getElementById("banner-alert");
+  try {
+    const fd = new FormData();
+    fd.append("file", document.getElementById("b-file").files[0]);
+    const uploadRes = await window.AdminApp.adminFetch("/api/admin/banners/upload-image", {
+      method: "POST",
+      body: fd
+    });
+    await window.AdminApp.adminFetch("/api/admin/banners", {
+      method: "POST",
+      body: JSON.stringify({
+        title: document.getElementById("b-title").value,
+        subtitle: document.getElementById("b-sub").value || null,
+        badge_text: document.getElementById("b-badge").value || null,
+        link_url: document.getElementById("b-link").value || "/products",
+        image_url: uploadRes.image_url,
+        display_order: Number(document.getElementById("b-order").value),
+        is_active: document.getElementById("b-active").checked
+      })
+    });
+    window.location.reload();
+  } catch (err) {
+    box.className = "alert alert-error";
+    box.textContent = err.message;
+    box.style.display = "block";
+  }
+});
+
+async function toggleBanner(id, nextState) {
+  await window.AdminApp.adminFetch("/api/admin/banners/" + id, {
+    method: "PUT",
+    body: JSON.stringify({ is_active: nextState })
+  });
+  window.location.reload();
+}
+
+async function deleteBanner(id) {
+  if (!confirm("Delete this banner?")) return;
+  await window.AdminApp.adminFetch("/api/admin/banners/" + id, { method: "DELETE" });
+  window.location.reload();
+}
+</script>
+{% endblock %}

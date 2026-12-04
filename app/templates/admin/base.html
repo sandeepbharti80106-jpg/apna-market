@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Admin Console — Apna Market{% endblock %}</title>
+  <link rel="stylesheet" href="/static/admin/css/admin.css">
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="admin-sidebar">
+      <div class="admin-brand">
+        <span class="admin-brand-badge">AM</span>
+        <div>
+          <strong style="display:block;font-size:1rem;">Apna Market</strong>
+          <span style="font-size:0.75rem;color:#94a3b8;">Owner Admin Console</span>
+        </div>
+      </div>
+
+      <nav class="admin-nav">
+        <a href="/admin/dashboard" class="{% if active_page == 'dashboard' %}active{% endif %}">Dashboard</a>
+        <a href="/admin/products" class="{% if active_page == 'products' %}active{% endif %}">Products &amp; Stock</a>
+        <a href="/admin/products/add" class="{% if active_page == 'add_product' %}active{% endif %}">+ Add Product</a>
+        <a href="/admin/categories" class="{% if active_page == 'categories' %}active{% endif %}">Categories</a>
+        <a href="/admin/orders" class="{% if active_page == 'orders' %}active{% endif %}">Orders</a>
+        <a href="/admin/customers" class="{% if active_page == 'customers' %}active{% endif %}">Customers</a>
+        <a href="/admin/banners" class="{% if active_page == 'banners' %}active{% endif %}">Banners</a>
+        <a href="/admin/reports" class="{% if active_page == 'reports' %}active{% endif %}">Reports &amp; Analytics</a>
+      </nav>
+
+      <div style="padding-top:14px;border-top:1px solid rgba(255,255,255,0.12);display:grid;gap:8px;">
+        <a href="/" target="_blank" class="btn btn-outline btn-sm" style="background:transparent;color:#cbd5e1;border-color:#475569;">View Storefront ↗</a>
+        <button type="button" class="btn btn-danger btn-sm" onclick="window.AdminApp.adminLogout()">Logout</button>
+      </div>
+    </aside>
+
+    <div class="admin-main">
+      <header class="admin-topbar">
+        <strong style="font-size:1.1rem;">{% block page_heading %}Dashboard{% endblock %}</strong>
+        <div style="font-size:0.88rem;color:var(--admin-muted);">
+          Signed in as <strong>{{ current_admin.full_name }}</strong> ({{ current_admin.email }})
+        </div>
+      </header>
+      <main class="admin-content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/admin/js/admin.js"></script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

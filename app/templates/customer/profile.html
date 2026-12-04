@@ -1,0 +1,182 @@
+{% extends "customer/base.html" %}
+{% block title %}My Profile — Apna Market{% endblock %}
+
+{% block content %}
+<h1 style="margin:0 0 18px;">My Profile &amp; Addresses</h1>
+
+<div class="two-col-layout">
+  <div style="display:flex;flex-direction:column;gap:20px;">
+    <section class="card-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h2 style="margin:0;font-size:1.2rem;">Personal Information</h2>
+        {% if current_customer.is_email_verified %}
+        <span class="status-badge status-delivered">Email Verified</span>
+        {% else %}
+        <a href="/verify-email?email={{ current_customer.email }}" class="status-badge status-pending">Verify Email OTP →</a>
+        {% endif %}
+      </div>
+      <div id="profile-alert" class="alert" style="display:none;"></div>
+      <form id="profile-update-form">
+        <div class="form-field">
+          <label>Full Name</label>
+          <input id="prof-name" class="form-control" value="{{ current_customer.full_name }}" required>
+        </div>
+        <div class="form-field">
+          <label>Email</label>
+          <input class="form-control" value="{{ current_customer.email }}" disabled>
+        </div>
+        <div class="form-field">
+          <label>Mobile Number</label>
+          <input id="prof-mobile" class="form-control" value="{{ current_customer.mobile_number }}" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </form>
+    </section>
+
+    <section class="card-box">
+      <h2 style="margin:0 0 12px;font-size:1.2rem;">Change Password</h2>
+      <div id="pwd-alert" class="alert" style="display:none;"></div>
+      <form id="change-password-form">
+        <div class="form-field"><label>Current Password</label><input id="cp-current" type="password" class="form-control" required></div>
+        <div class="form-field"><label>New Password</label><input id="cp-new" type="password" class="form-control" minlength="8" required></div>
+        <div class="form-field"><label>Confirm New Password</label><input id="cp-confirm" type="password" class="form-control" minlength="8" required></div>
+        <button type="submit" class="btn btn-outline">Update Password</button>
+      </form>
+    </section>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:20px;">
+    <section class="card-box">
+      <h2 style="margin:0 0 12px;font-size:1.2rem;">Delivery Addresses</h2>
+      <div style="display:grid;gap:10px;margin-bottom:16px;">
+        {% for addr in addresses %}
+        <div style="padding:12px;border:1px solid var(--border);border-radius:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>{{ addr.full_name }} {% if addr.is_default %}<span class="status-badge status-confirmed">Default</span>{% endif %}</strong>
+            <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="deleteAddress({{ addr.id }})">Delete</button>
+          </div>
+          <div style="font-size:0.88rem;color:var(--text-muted);margin-top:4px;">
+            {{ addr.address_line1 }}, {{ addr.city }}, {{ addr.state }} - {{ addr.pincode }}<br>
+            Mobile: {{ addr.mobile_number }}
+          </div>
+        </div>
+        {% else %}
+        <p style="color:var(--text-muted);margin:0;">No saved addresses yet.</p>
+        {% endfor %}
+      </div>
+
+      <form id="profile-add-address-form" style="padding-top:12px;border-top:1px solid var(--border);">
+        <h3 style="margin:0 0 10px;font-size:1rem;">Add New Address</h3>
+        <div class="form-field"><label>Recipient Name</label><input id="pa-name" class="form-control" required></div>
+        <div class="form-field"><label>Mobile</label><input id="pa-mobile" class="form-control" required></div>
+        <div class="form-field"><label>Address Line 1</label><input id="pa-line1" class="form-control" required></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div class="form-field"><label>City</label><input id="pa-city" class="form-control" required></div>
+          <div class="form-field"><label>State</label><input id="pa-state" class="form-control" required></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div class="form-field"><label>PIN Code</label><input id="pa-pin" class="form-control" required></div>
+          <div class="form-field">
+            <label>Type</label>
+            <select id="pa-type" class="form-control">
+              <option value="home">Home</option>
+              <option value="work">Work</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Add Address</button>
+      </form>
+    </section>
+
+    <div class="card-box" style="display:flex;justify-content:space-between;align-items:center;">
+      <a href="/my-orders" class="btn btn-outline">View My Orders →</a>
+      <button type="button" class="btn btn-danger" onclick="logoutNow()">Logout</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById("profile-update-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const box = document.getElementById("profile-alert");
+  try {
+    await window.ApnaMarket.apiFetch("/api/profile", {
+      method: "PUT",
+      body: JSON.stringify({
+        full_name: document.getElementById("prof-name").value,
+        mobile_number: document.getElementById("prof-mobile").value
+      })
+    });
+    box.className = "alert alert-success";
+    box.textContent = "Profile updated successfully.";
+    box.style.display = "block";
+  } catch (err) {
+    box.className = "alert alert-error";
+    box.textContent = err.message;
+    box.style.display = "block";
+  }
+});
+
+document.getElementById("change-password-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const box = document.getElementById("pwd-alert");
+  try {
+    await window.ApnaMarket.apiFetch("/api/profile/change-password", {
+      method: "POST",
+      body: JSON.stringify({
+        current_password: document.getElementById("cp-current").value,
+        new_password: document.getElementById("cp-new").value,
+        confirm_password: document.getElementById("cp-confirm").value
+      })
+    });
+    box.className = "alert alert-success";
+    box.textContent = "Password updated successfully.";
+    box.style.display = "block";
+    e.target.reset();
+  } catch (err) {
+    box.className = "alert alert-error";
+    box.textContent = err.message;
+    box.style.display = "block";
+  }
+});
+
+document.getElementById("profile-add-address-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  try {
+    await window.ApnaMarket.apiFetch("/api/profile/addresses", {
+      method: "POST",
+      body: JSON.stringify({
+        full_name: document.getElementById("pa-name").value,
+        mobile_number: document.getElementById("pa-mobile").value,
+        address_line1: document.getElementById("pa-line1").value,
+        city: document.getElementById("pa-city").value,
+        state: document.getElementById("pa-state").value,
+        pincode: document.getElementById("pa-pin").value,
+        address_type: document.getElementById("pa-type").value,
+        is_default: true
+      })
+    });
+    window.location.reload();
+  } catch (err) {
+    window.ApnaMarket.showToast(err.message, "error");
+  }
+});
+
+async function deleteAddress(addrId) {
+  try {
+    await window.ApnaMarket.apiFetch("/api/profile/addresses/" + addrId, { method: "DELETE" });
+    window.location.reload();
+  } catch (err) {
+    window.ApnaMarket.showToast(err.message, "error");
+  }
+}
+
+async function logoutNow() {
+  await window.ApnaMarket.apiFetch("/api/auth/logout", { method: "POST" });
+  window.location.href = "/";
+}
+</script>
+{% endblock %}

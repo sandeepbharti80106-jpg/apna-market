@@ -1,0 +1,75 @@
+{% extends "admin/base.html" %}
+{% block title %}Customers — Apna Market Admin{% endblock %}
+{% block page_heading %}Customer Management{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-header">
+    <form method="get" action="/admin/customers" style="display:flex;gap:8px;">
+      <input class="form-control" style="width:240px;" type="search" name="q" value="{{ q or '' }}" placeholder="Search customer name, email, phone...">
+      <button type="submit" class="btn btn-outline btn-sm">Search</button>
+    </form>
+  </div>
+
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Mobile</th>
+          <th>Verified</th>
+          <th>Orders</th>
+          <th>Account</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cust in customers %}
+        <tr>
+          <td><strong>{{ cust.full_name }}</strong></td>
+          <td>{{ cust.email }}</td>
+          <td>{{ cust.mobile_number }}</td>
+          <td>
+            {% if cust.is_email_verified %}
+            <span class="pill pill-green">Verified</span>
+            {% else %}
+            <span class="pill pill-amber">Pending</span>
+            {% endif %}
+          </td>
+          <td>{{ cust.orders|length }}</td>
+          <td>
+            {% if cust.is_active %}
+            <span class="pill pill-green">Active</span>
+            {% else %}
+            <span class="pill pill-red">Deactivated</span>
+            {% endif %}
+          </td>
+          <td>
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleCust({{ cust.id }}, {{ 'false' if cust.is_active else 'true' }})">
+              {% if cust.is_active %}Deactivate{% else %}Activate{% endif %}
+            </button>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" style="color:var(--admin-muted);">No customers found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function toggleCust(id, nextActive) {
+  try {
+    await window.AdminApp.adminFetch("/api/admin/customers/" + id + "/status", {
+      method: "PATCH",
+      body: JSON.stringify({ is_active: nextActive })
+    });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+}
+</script>
+{% endblock %}

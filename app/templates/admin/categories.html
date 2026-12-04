@@ -1,0 +1,122 @@
+{% extends "admin/base.html" %}
+{% block title %}Categories — Apna Market Admin{% endblock %}
+{% block page_heading %}Category Management{% endblock %}
+
+{% block content %}
+<div class="form-grid-2">
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:14px;">All Categories</h2>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Name</th><th>Order</th><th>Visible</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for cat in categories %}
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:8px;">
+                {% if cat.image_url %}
+                <img src="{{ cat.image_url }}" style="width:36px;height:36px;border-radius:6px;object-fit:cover;">
+                {% endif %}
+                <div>
+                  <strong>{{ cat.name }}</strong>
+                  <div style="font-size:0.78rem;color:var(--admin-muted);">/{{ cat.slug }}</div>
+                </div>
+              </div>
+            </td>
+            <td>{{ cat.display_order }}</td>
+            <td>
+              <button type="button" class="btn btn-outline btn-sm" onclick="toggleCat({{ cat.id }}, {{ 'false' if cat.is_active else 'true' }})">
+                {% if cat.is_active %}Visible{% else %}Hidden{% endif %}
+              </button>
+            </td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="uploadCatImg({{ cat.id }})">Upload Img</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="deleteCat({{ cat.id }})">Delete</button>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="color:var(--admin-muted);">No categories yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <input type="file" id="hidden-cat-file" accept="image/jpeg,image/png,image/webp" style="display:none;">
+  </section>
+
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:14px;">Add New Category</h2>
+    <div id="cat-alert" class="alert" style="display:none;"></div>
+    <form id="add-cat-form">
+      <div class="form-field"><label>Category Name *</label><input id="c-name" class="form-control" required placeholder="Grocery / Hardware / Gift"></div>
+      <div class="form-field"><label>Description</label><textarea id="c-desc" class="form-control" rows="3"></textarea></div>
+      <div class="form-field"><label>Display Order</label><input id="c-order" type="number" min="0" value="0" class="form-control"></div>
+      <div class="form-field">
+        <label><input id="c-active" type="checkbox" checked> Visible on Storefront</label>
+      </div>
+      <button type="submit" class="btn btn-primary">Add Category</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById("add-cat-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const box = document.getElementById("cat-alert");
+  try {
+    await window.AdminApp.adminFetch("/api/admin/categories", {
+      method: "POST",
+      body: JSON.stringify({
+        name: document.getElementById("c-name").value,
+        description: document.getElementById("c-desc").value || null,
+        display_order: Number(document.getElementById("c-order").value),
+        is_active: document.getElementById("c-active").checked
+      })
+    });
+    window.location.reload();
+  } catch (err) {
+    box.className = "alert alert-error";
+    box.textContent = err.message;
+    box.style.display = "block";
+  }
+});
+
+async function toggleCat(id, nextState) {
+  try {
+    await window.AdminApp.adminFetch("/api/admin/categories/" + id, {
+      method: "PUT",
+      body: JSON.stringify({ is_active: nextState })
+    });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+}
+
+async function deleteCat(id) {
+  if (!confirm("Delete this category?")) return;
+  try {
+    await window.AdminApp.adminFetch("/api/admin/categories/" + id, { method: "DELETE" });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+}
+
+function uploadCatImg(catId) {
+  const input = document.getElementById("hidden-cat-file");
+  input.onchange = async function () {
+    if (!input.files || !input.files[0]) return;
+    const fd = new FormData();
+    fd.append("file", input.files[0]);
+    try {
+      await window.AdminApp.adminFetch("/api/admin/categories/" + catId + "/image", {
+        method: "POST",
+        body: fd
+      });
+      window.location.reload();
+    } catch (err) { alert(err.message); }
+  };
+  input.click();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,3 @@
+"""Apna Market e-commerce application package."""
+
+__version__ = "1.0.0"

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Login — Apna Market</title>
+  <link rel="stylesheet" href="/static/admin/css/admin.css">
+</head>
+<body>
+  <div class="admin-login-box">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+      <span class="admin-brand-badge">AM</span>
+      <div>
+        <h1 style="margin:0;font-size:1.35rem;">Apna Market Admin</h1>
+        <p style="margin:0;font-size:0.82rem;color:var(--admin-muted);">Restricted Store Owner Sign In</p>
+      </div>
+    </div>
+
+    <div id="admin-login-error" class="alert alert-error" style="display:none;"></div>
+
+    <form id="admin-login-form">
+      <div class="form-field">
+        <label for="admin-email">Admin Email</label>
+        <input id="admin-email" class="form-control" type="email" required placeholder="owner@apnamarket.com">
+      </div>
+      <div class="form-field">
+        <label for="admin-password">Password</label>
+        <input id="admin-password" class="form-control" type="password" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Sign In to Admin Panel</button>
+    </form>
+
+    <p style="margin:16px 0 0;font-size:0.82rem;color:var(--admin-muted);text-align:center;">
+      <a href="/">← Back to Customer Website</a>
+    </p>
+  </div>
+
+  <script src="/static/admin/js/admin.js"></script>
+  <script>
+    document.getElementById("admin-login-form").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const errBox = document.getElementById("admin-login-error");
+      errBox.style.display = "none";
+      try {
+        await window.AdminApp.adminFetch("/api/admin/auth/login", {
+          method: "POST",
+          body: JSON.stringify({
+            email: document.getElementById("admin-email").value,
+            password: document.getElementById("admin-password").value
+          })
+        });
+        window.location.href = "/admin/dashboard";
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.style.display = "block";
+      }
+    });
+  </script>
+</body>
+</html>

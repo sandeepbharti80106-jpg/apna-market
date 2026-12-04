@@ -1,0 +1,120 @@
+{% extends "admin/base.html" %}
+{% block title %}Dashboard — Apna Market Admin{% endblock %}
+{% block page_heading %}Store Overview{% endblock %}
+
+{% block content %}
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Revenue</div>
+    <div class="kpi-value">{{ format_inr(metrics.total_revenue) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Orders</div>
+    <div class="kpi-value">{{ metrics.total_orders }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Pending Orders</div>
+    <div class="kpi-value" style="color:var(--admin-warning);">{{ metrics.pending_orders }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Products</div>
+    <div class="kpi-value">{{ metrics.total_products }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Customers</div>
+    <div class="kpi-value">{{ metrics.total_customers }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Low Stock Alerts</div>
+    <div class="kpi-value" style="color:var(--admin-danger);">{{ metrics.low_stock_count }}</div>
+  </div>
+</div>
+
+<div class="form-grid-2">
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Best-Selling Products</h2>
+      <a href="/admin/reports" class="btn btn-outline btn-sm">Full Reports →</a>
+    </div>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Product</th><th>Units Sold</th><th>Revenue</th></tr>
+        </thead>
+        <tbody>
+          {% for item in metrics.best_sellers %}
+          <tr>
+            <td><strong>{{ item.product_name }}</strong></td>
+            <td>{{ item.units_sold }}</td>
+            <td>{{ format_inr(item.revenue) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" style="color:var(--admin-muted);">No sales recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Low Stock Alerts</h2>
+      <a href="/admin/products?low_stock=1" class="btn btn-outline btn-sm">Manage Stock →</a>
+    </div>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Product</th><th>SKU</th><th>Stock</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          {% for prod in metrics.low_stock_products %}
+          <tr>
+            <td><strong>{{ prod.name }}</strong></td>
+            <td>{{ prod.sku }}</td>
+            <td><span class="pill pill-red">{{ prod.stock_quantity }}</span></td>
+            <td><a href="/admin/products/{{ prod.id }}/edit" class="btn btn-outline btn-sm">Restock</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="color:var(--admin-muted);">All products are adequately stocked.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-header">
+    <h2 class="panel-title">Recent Orders</h2>
+    <a href="/admin/orders" class="btn btn-outline btn-sm">View All Orders →</a>
+  </div>
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Order #</th>
+          <th>Customer</th>
+          <th>Payment</th>
+          <th>Status</th>
+          <th>Amount</th>
+          <th>Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for order in metrics.recent_orders %}
+        <tr>
+          <td><strong>{{ order.order_number }}</strong></td>
+          <td>{{ order.shipping_full_name }}</td>
+          <td>{{ order.payment_method|upper }} ({{ order.payment_status }})</td>
+          <td><span class="pill pill-blue">{{ order.order_status }}</span></td>
+          <td><strong>{{ format_inr(order.total_amount) }}</strong></td>
+          <td>{{ order.created_at.strftime('%d %b %Y') }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="color:var(--admin-muted);">No orders placed yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

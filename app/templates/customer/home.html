@@ -1,0 +1,158 @@
+{% extends "customer/base.html" %}
+{% block title %}Apna Market — Fresh Grocery, Hardware & Gifts{% endblock %}
+
+{% block content %}
+<section class="banner-carousel" id="banner-carousel" aria-label="Promotional Offers">
+  <div class="banner-slides">
+    {% if banners %}
+      {% for banner in banners %}
+      <a href="{{ banner.link_url or '/products' }}" class="banner-slide">
+        <img src="{{ banner.image_url }}" alt="{{ banner.title }}">
+        <div class="banner-overlay">
+          {% if banner.badge_text %}
+          <span class="banner-badge">{{ banner.badge_text }}</span>
+          {% endif %}
+          <h1>{{ banner.title }}</h1>
+          {% if banner.subtitle %}
+          <p>{{ banner.subtitle }}</p>
+          {% endif %}
+          <span class="btn btn-accent btn-sm" style="align-self:flex-start;">Shop Deals →</span>
+        </div>
+      </a>
+      {% endfor %}
+    {% else %}
+      <a href="/products" class="banner-slide">
+        <img src="/static/customer/images/banner-placeholder.svg" alt="Apna Market Offers">
+        <div class="banner-overlay">
+          <span class="banner-badge">WELCOME TO APNA MARKET</span>
+          <h1>Daily Grocery, Hardware &amp; Gifts</h1>
+          <p>Fresh arrivals, verified quality, fast delivery &amp; Razorpay / COD checkout.</p>
+          <span class="btn btn-accent btn-sm" style="align-self:flex-start;">Explore Store →</span>
+        </div>
+      </a>
+    {% endif %}
+  </div>
+  {% if banners|length > 1 %}
+  <button type="button" class="banner-nav-btn banner-prev" aria-label="Previous banner">‹</button>
+  <button type="button" class="banner-nav-btn banner-next" aria-label="Next banner">›</button>
+  <div class="banner-dots">
+    {% for banner in banners %}
+    <button type="button" class="banner-dot {% if loop.first %}active{% endif %}" aria-label="Slide {{ loop.index }}"></button>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+{% if category_sections %}
+<section class="wireframe-categories" aria-label="Featured Store Categories">
+  {% for section in category_sections[:3] %}
+  <article class="category-panel" id="category-{{ section.category.slug }}">
+    <div class="category-panel-header">
+      <h2 class="category-panel-title">{{ section.category.name }}</h2>
+      <span class="category-count-pill">{{ section.total_count }} items</span>
+    </div>
+
+    {% if section.products %}
+    <div class="category-products-grid">
+      {% for product in section.products %}
+      <div class="mini-product-card">
+        <div class="mini-thumb">
+          <a href="/products/{{ product.id }}">
+            <img src="{{ product.primary_image_url }}" alt="{{ product.name }}" loading="lazy">
+          </a>
+          {% if product.discount_percentage > 0 %}
+          <span class="discount-pill">-{{ product.discount_percentage }}%</span>
+          {% endif %}
+          <button
+            type="button"
+            class="wish-icon-btn {% if product.id in wishlist_product_ids %}active{% endif %}"
+            data-toggle-wishlist="{{ product.id }}"
+            title="Save to Wishlist"
+            aria-label="Save {{ product.name }} to wishlist"
+          >♥</button>
+        </div>
+
+        <a href="/products/{{ product.id }}" class="mini-name" title="{{ product.name }}">{{ product.name }}</a>
+
+        <div class="mini-pricing">
+          <span class="price-now">{{ format_inr(product.discounted_price) }}</span>
+          {% if product.discounted_price < product.original_price %}
+          <span class="price-old">{{ format_inr(product.original_price) }}</span>
+          {% endif %}
+        </div>
+
+        {% if product.stock_quantity > 0 %}
+        <button type="button" class="mini-add-btn" data-add-cart="{{ product.id }}">+ Add to Cart</button>
+        {% else %}
+        <button type="button" class="mini-add-btn" disabled>Out of Stock</button>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <p style="margin:0;color:var(--text-muted);">No products in {{ section.category.name }} yet.</p>
+    </div>
+    {% endif %}
+
+    <a href="/categories/{{ section.category.id }}" class="category-view-more">
+      View More {{ section.category.name }} →
+    </a>
+  </article>
+  {% endfor %}
+</section>
+
+{% if category_sections|length > 3 %}
+<section class="wireframe-categories" style="margin-top:22px;" aria-label="More Categories">
+  {% for section in category_sections[3:] %}
+  <article class="category-panel" id="category-{{ section.category.slug }}">
+    <div class="category-panel-header">
+      <h2 class="category-panel-title">{{ section.category.name }}</h2>
+      <span class="category-count-pill">{{ section.total_count }} items</span>
+    </div>
+    <div class="category-products-grid">
+      {% for product in section.products %}
+      <div class="mini-product-card">
+        <div class="mini-thumb">
+          <a href="/products/{{ product.id }}">
+            <img src="{{ product.primary_image_url }}" alt="{{ product.name }}" loading="lazy">
+          </a>
+          {% if product.discount_percentage > 0 %}
+          <span class="discount-pill">-{{ product.discount_percentage }}%</span>
+          {% endif %}
+          <button type="button" class="wish-icon-btn {% if product.id in wishlist_product_ids %}active{% endif %}" data-toggle-wishlist="{{ product.id }}" title="Wishlist">♥</button>
+        </div>
+        <a href="/products/{{ product.id }}" class="mini-name">{{ product.name }}</a>
+        <div class="mini-pricing">
+          <span class="price-now">{{ format_inr(product.discounted_price) }}</span>
+          {% if product.discounted_price < product.original_price %}
+          <span class="price-old">{{ format_inr(product.original_price) }}</span>
+          {% endif %}
+        </div>
+        {% if product.stock_quantity > 0 %}
+        <button type="button" class="mini-add-btn" data-add-cart="{{ product.id }}">+ Add to Cart</button>
+        {% else %}
+        <button type="button" class="mini-add-btn" disabled>Out of Stock</button>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <a href="/categories/{{ section.category.id }}" class="category-view-more">View More {{ section.category.name }} →</a>
+  </article>
+  {% endfor %}
+</section>
+{% endif %}
+
+<div class="wireframe-explore-cue">
+  <a href="/products" class="explore-pill">
+    <span>Browse All Products</span>
+    <span>▼</span>
+  </a>
+</div>
+{% else %}
+<div class="empty-state">
+  <h2>Storefront Catalog Coming Soon</h2>
+  <p>Categories and products added by the store administrator will appear here.</p>
+</div>
+{% endif %}
+{% endblock %}

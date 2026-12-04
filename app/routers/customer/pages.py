@@ -1,0 +1,378 @@
+"""Customer Jinja2 HTML page routes."""
+
+from decimal import Decimal
+import math
+from pathlib import Path
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session, joinedload
+
+from app.database import get_db
+from app.dependencies.auth import get_current_customer_optional
+from app.models.cart import Cart, CartItem
+from app.models.category import Category
+from app.models.order import Order
+from app.models.user import Address, User
+from app.models.wishlist import Wishlist
+from app.services.product_service import (
+    get_active_banners,
+    get_active_categories,
+    get_homepage_category_sections,
+    get_product_detail,
+    get_related_products,
+    search_products,
+)
+from app.utils.helpers import format_inr
+
+TEMPLATES_DIR = Path(__file__).resolve().parent.parent.parent / "templates"
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+router = APIRouter(tags=["Customer Pages"])
+
+
+def _base_context(
+    request: Request,
+    db: Session,
+    customer: User | None,
+    *,
+    active_nav: str = "",
+    active_category_id: int | None = None,
+    search_query: str | None = None,
+) -> dict:
+    nav_categories = get_active_categories(db)
+    cart_count = 0
+    wishlist_count = 0
+    wishlist_product_ids: set[int] = set()
+
+    if customer:
+        cart = (
+            db.query(Cart)
+            .options(joinedload(Cart.items))
+            .filter(Cart.user_id == customer.id)
+            .first()
+        )
+        if cart:
+            cart_count = sum(item.quantity for item in cart.items)
+
+        wishlist = (
+            db.query(Wishlist)
+            .options(joinedload(Wishlist.items))
+            .filter(Wishlist.user_id == customer.id)
+            .first()
+        )
+        if wishlist:
+            wishlist_product_ids = {item.product_id for item in wishlist.items}
+            wishlist_count = len(wishlist_product_ids)
+
+    return {
+        "request": request,
+        "current_customer": customer,
+        "nav_categories": nav_categories,
+        "cart_count": cart_count,
+        "wishlist_count": wishlist_count,
+        "wishlist_product_ids": wishlist_product_ids,
+        "active_nav": active_nav,
+        "active_category_id": active_category_id,
+        "search_query": search_query,
+        "format_inr": format_inr,
+    }
+
+
+def _login_redirect(path: str) -> RedirectResponse:
+    return RedirectResponse(url=f"/login?next={quote(path)}", status_code=status.HTTP_302_FOUND)
+
+
+@router.get("/", response_class=HTMLResponse)
+def customer_home_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    banners = get_active_banners(db)
+    sections = get_homepage_category_sections(db, per_category_limit=12)
+    ctx = _base_context(request, db, customer, active_nav="home")
+    ctx.update({"banners": banners, "category_sections": sections})
+    return templates.TemplateResponse(request, "customer/home.html", ctx)
+
+
+@router.get("/products", response_class=HTMLResponse)
+def customer_products_page(
+    request: Request,
+    q: str | None = Query(default=None),
+    category_id: str | None = Query(default=None),
+    min_price: str | None = Query(default=None),
+    max_price: str | None = Query(default=None),
+    sort: str = Query(default="newest"),
+    in_stock_only: bool = Query(default=False),
+    page: int = Query(default=1, ge=1),
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    parsed_cat_id = int(category_id) if category_id and category_id.isdigit() else None
+    parsed_min = Decimal(min_price) if min_price and min_price.strip() else None
+    parsed_max = Decimal(max_price) if max_price and max_price.strip() else None
+    page_size = 24
+
+    products, total = search_products(
+        db,
+        q=q,
+        category_id=parsed_cat_id,
+        min_price=parsed_min,
+        max_price=parsed_max,
+        sort=sort,
+        in_stock_only=in_stock_only,
+        page=page,
+        page_size=page_size,
+    )
+    total_pages = max(1, math.ceil(total / page_size))
+
+    ctx = _base_context(
+        request,
+        db,
+        customer,
+        active_nav="products",
+        active_category_id=parsed_cat_id,
+        search_query=q,
+    )
+    ctx.update(
+        {
+            "page_title": f'Search: "{q}"' if q else "All Products",
+            "form_action": "/products",
+            "locked_category": False,
+            "selected_category_id": parsed_cat_id,
+            "min_price": min_price or "",
+            "max_price": max_price or "",
+            "sort": sort,
+            "in_stock_only": in_stock_only,
+            "products": products,
+            "total": total,
+            "page": page,
+            "total_pages": total_pages,
+        }
+    )
+    return templates.TemplateResponse(request, "customer/products.html", ctx)
+
+
+@router.get("/categories/{category_id}", response_class=HTMLResponse)
+def customer_category_page(
+    request: Request,
+    category_id: int,
+    q: str | None = Query(default=None),
+    min_price: str | None = Query(default=None),
+    max_price: str | None = Query(default=None),
+    sort: str = Query(default="newest"),
+    in_stock_only: bool = Query(default=False),
+    page: int = Query(default=1, ge=1),
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    category = (
+        db.query(Category)
+        .filter(
+            Category.id == category_id,
+            Category.is_active.is_(True),
+            Category.is_deleted.is_(False),
+        )
+        .first()
+    )
+    if not category:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found.")
+
+    parsed_min = Decimal(min_price) if min_price and min_price.strip() else None
+    parsed_max = Decimal(max_price) if max_price and max_price.strip() else None
+    page_size = 24
+    products, total = search_products(
+        db,
+        q=q,
+        category_id=category.id,
+        min_price=parsed_min,
+        max_price=parsed_max,
+        sort=sort,
+        in_stock_only=in_stock_only,
+        page=page,
+        page_size=page_size,
+    )
+    total_pages = max(1, math.ceil(total / page_size))
+
+    ctx = _base_context(
+        request,
+        db,
+        customer,
+        active_category_id=category.id,
+        search_query=q,
+    )
+    ctx.update(
+        {
+            "page_title": category.name,
+            "form_action": f"/categories/{category.id}",
+            "locked_category": True,
+            "selected_category_id": category.id,
+            "min_price": min_price or "",
+            "max_price": max_price or "",
+            "sort": sort,
+            "in_stock_only": in_stock_only,
+            "products": products,
+            "total": total,
+            "page": page,
+            "total_pages": total_pages,
+        }
+    )
+    return templates.TemplateResponse(request, "customer/products.html", ctx)
+
+
+@router.get("/products/{product_id}", response_class=HTMLResponse)
+def customer_product_detail_page(
+    request: Request,
+    product_id: int,
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    product = get_product_detail(db, product_id)
+    if not product:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found.")
+    related = get_related_products(db, product=product, limit=8)
+    ctx = _base_context(request, db, customer, active_category_id=product.category_id)
+    ctx.update({"product": product, "related_products": related})
+    return templates.TemplateResponse(request, "customer/product_detail.html", ctx)
+
+
+@router.get("/login", response_class=HTMLResponse)
+def customer_login_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    if customer:
+        return RedirectResponse(url="/", status_code=status.HTTP_302_FOUND)
+    ctx = _base_context(request, db, None)
+    return templates.TemplateResponse(request, "customer/login.html", ctx)
+
+
+@router.get("/register", response_class=HTMLResponse)
+def customer_register_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    if customer:
+        return RedirectResponse(url="/", status_code=status.HTTP_302_FOUND)
+    ctx = _base_context(request, db, None)
+    return templates.TemplateResponse(request, "customer/register.html", ctx)
+
+
+@router.get("/verify-email", response_class=HTMLResponse)
+def customer_verify_email_page(
+    request: Request,
+    email: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    ctx = _base_context(request, db, customer)
+    ctx["prefill_email"] = email or (customer.email if customer else "")
+    return templates.TemplateResponse(request, "customer/verify_email.html", ctx)
+
+
+@router.get("/forgot-password", response_class=HTMLResponse)
+def customer_forgot_password_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    ctx = _base_context(request, db, customer)
+    return templates.TemplateResponse(request, "customer/forgot_password.html", ctx)
+
+
+@router.get("/cart", response_class=HTMLResponse)
+def customer_cart_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    if not customer:
+        return _login_redirect("/cart")
+    from app.services.cart_service import build_cart_summary
+
+    cart_summary = build_cart_summary(db, customer.id)
+    ctx = _base_context(request, db, customer)
+    ctx["cart_summary"] = cart_summary
+    return templates.TemplateResponse(request, "customer/cart.html", ctx)
+
+
+@router.get("/wishlist", response_class=HTMLResponse)
+def customer_wishlist_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    if not customer:
+        return _login_redirect("/wishlist")
+    from app.services.wishlist_service import get_wishlist_summary
+
+    wishlist_summary = get_wishlist_summary(db, customer.id)
+    ctx = _base_context(request, db, customer)
+    ctx["wishlist_items"] = wishlist_summary.items
+    return templates.TemplateResponse(request, "customer/wishlist.html", ctx)
+
+
+@router.get("/checkout", response_class=HTMLResponse)
+def customer_checkout_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    if not customer:
+        return _login_redirect("/checkout")
+    from app.services.cart_service import build_cart_summary
+
+    cart_summary = build_cart_summary(db, customer.id)
+    addresses = (
+        db.query(Address)
+        .filter(Address.user_id == customer.id, Address.is_deleted.is_(False))
+        .order_by(Address.is_default.desc(), Address.id.desc())
+        .all()
+    )
+    ctx = _base_context(request, db, customer)
+    ctx.update({"cart_summary": cart_summary, "addresses": addresses})
+    return templates.TemplateResponse(request, "customer/checkout.html", ctx)
+
+
+@router.get("/profile", response_class=HTMLResponse)
+def customer_profile_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    if not customer:
+        return _login_redirect("/profile")
+    addresses = (
+        db.query(Address)
+        .filter(Address.user_id == customer.id, Address.is_deleted.is_(False))
+        .order_by(Address.is_default.desc(), Address.id.desc())
+        .all()
+    )
+    ctx = _base_context(request, db, customer)
+    ctx["addresses"] = addresses
+    return templates.TemplateResponse(request, "customer/profile.html", ctx)
+
+
+@router.get("/my-orders", response_class=HTMLResponse)
+def customer_orders_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    if not customer:
+        return _login_redirect("/my-orders")
+    orders = (
+        db.query(Order)
+        .options(joinedload(Order.items))
+        .filter(Order.user_id == customer.id)
+        .order_by(Order.created_at.desc(), Order.id.desc())
+        .all()
+    )
+    ctx = _base_context(request, db, customer, active_nav="orders")
+    ctx["orders"] = orders
+    return templates.TemplateResponse(request, "customer/orders.html", ctx)

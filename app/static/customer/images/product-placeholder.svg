@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" fill="none">
+  <rect width="400" height="400" rx="24" fill="#F8FAFC"/>
+  <rect x="40" y="40" width="320" height="320" rx="18" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="2" stroke-dasharray="8 8"/>
+  <path d="M145 155H255L242 245H158L145 155Z" fill="#DBEAFE" stroke="#2563EB" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M172 155V138C172 122.536 184.536 110 200 110C215.464 110 228 122.536 228 138V155" stroke="#2563EB" stroke-width="4" stroke-linecap="round"/>
+  <text x="200" y="295" text-anchor="middle" fill="#1E3A8A" font-family="Arial, sans-serif" font-size="18" font-weight="700">APNA MARKET</text>
+</svg>

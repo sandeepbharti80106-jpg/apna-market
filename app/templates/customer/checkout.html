@@ -1,0 +1,260 @@
+{% extends "customer/base.html" %}
+{% block title %}Checkout — Apna Market{% endblock %}
+
+{% block extra_head %}
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+{% endblock %}
+
+{% block content %}
+<h1 style="margin:0 0 18px;">Secure Checkout</h1>
+
+{% if not cart_summary or not cart_summary.items %}
+<div class="empty-state">
+  <h2>Your cart is empty</h2>
+  <a href="/products" class="btn btn-primary">Shop Now</a>
+</div>
+{% else %}
+<div id="checkout-alert" class="alert alert-error" style="display:none;"></div>
+
+<div class="two-col-layout">
+  <div style="display:flex;flex-direction:column;gap:20px;">
+    <section class="card-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h2 style="margin:0;font-size:1.2rem;">1. Select Delivery Address</h2>
+        <button type="button" class="btn btn-outline btn-sm" onclick="toggleAddressForm()">+ Add New Address</button>
+      </div>
+
+      <div id="address-list" style="display:grid;gap:10px;">
+        {% for addr in addresses %}
+        <label style="display:flex;gap:12px;padding:12px;border:1.5px solid var(--border);border-radius:10px;cursor:pointer;">
+          <input type="radio" name="selected_address_id" value="{{ addr.id }}" {% if addr.is_default or loop.first %}checked{% endif %}>
+          <div>
+            <strong>{{ addr.full_name }}</strong> ({{ addr.address_type|upper }}) · {{ addr.mobile_number }}
+            <div style="font-size:0.9rem;color:var(--text-muted);">
+              {{ addr.address_line1 }}{% if addr.address_line2 %}, {{ addr.address_line2 }}{% endif %}
+              {% if addr.landmark %} ({{ addr.landmark }}){% endif %},
+              {{ addr.city }}, {{ addr.state }} - {{ addr.pincode }}
+            </div>
+          </div>
+        </label>
+        {% endfor %}
+        {% if not addresses %}
+        <p style="color:var(--text-muted);margin:0;">No saved delivery address yet. Please add one below.</p>
+        {% endif %}
+      </div>
+
+      <form id="checkout-new-address-form" style="display:{% if addresses %}none{% else %}block{% endif %};margin-top:16px;padding-top:16px;border-top:1px solid var(--border);">
+        <h3 style="margin:0 0 12px;font-size:1rem;">Add Delivery Address</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-field"><label>Full Name</label><input id="na-name" class="form-control" required></div>
+          <div class="form-field"><label>Mobile Number</label><input id="na-mobile" class="form-control" required></div>
+        </div>
+        <div class="form-field"><label>Address Line 1</label><input id="na-line1" class="form-control" required></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-field"><label>Address Line 2</label><input id="na-line2" class="form-control"></div>
+          <div class="form-field"><label>Landmark</label><input id="na-landmark" class="form-control"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+          <div class="form-field"><label>City</label><input id="na-city" class="form-control" required></div>
+          <div class="form-field"><label>State</label><input id="na-state" class="form-control" required></div>
+          <div class="form-field"><label>PIN Code</label><input id="na-pin" class="form-control" required></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Save Address</button>
+      </form>
+    </section>
+
+    <section class="card-box">
+      <h2 style="margin:0 0 12px;font-size:1.2rem;">2. Payment Method</h2>
+      <div style="display:grid;gap:10px;">
+        <label style="display:flex;align-items:center;gap:10px;padding:12px;border:1.5px solid var(--border);border-radius:10px;cursor:pointer;">
+          <input type="radio" name="payment_method" value="razorpay" checked>
+          <div>
+            <strong>Online Payment (Razorpay)</strong>
+            <div style="font-size:0.85rem;color:var(--text-muted);">UPI, Cards, NetBanking &amp; Wallets (Verified securely on backend)</div>
+          </div>
+        </label>
+        <label style="display:flex;align-items:center;gap:10px;padding:12px;border:1.5px solid var(--border);border-radius:10px;cursor:pointer;">
+          <input type="radio" name="payment_method" value="cod">
+          <div>
+            <strong>Cash on Delivery (COD)</strong>
+            <div style="font-size:0.85rem;color:var(--text-muted);">Pay in cash or UPI when your order arrives</div>
+          </div>
+        </label>
+      </div>
+      <div class="form-field" style="margin-top:14px;">
+        <label for="order-notes">Delivery Instructions (Optional)</label>
+        <input id="order-notes" class="form-control" placeholder="Call before arriving...">
+      </div>
+    </section>
+  </div>
+
+  <aside class="card-box">
+    <h2 style="margin:0 0 12px;font-size:1.2rem;">Order Summary</h2>
+    {% for item in cart_summary.items %}
+    <div style="display:flex;justify-content:space-between;font-size:0.9rem;margin-bottom:8px;">
+      <span>{{ item.product_name }} × {{ item.quantity }}</span>
+      <strong>{{ format_inr(item.line_total) }}</strong>
+    </div>
+    {% endfor %}
+    <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;">
+    <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+      <span>Total MRP</span><span>{{ format_inr(cart_summary.subtotal_mrp) }}</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:6px;color:var(--success);">
+      <span>Savings</span><span>−{{ format_inr(cart_summary.discount_amount) }}</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:10px;">
+      <span>Shipping</span>
+      <span>{% if cart_summary.shipping_charge == 0 %}FREE{% else %}{{ format_inr(cart_summary.shipping_charge) }}{% endif %}</span>
+    </div>
+    <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;">
+    <div style="display:flex;justify-content:space-between;font-size:1.2rem;font-weight:800;margin-bottom:16px;">
+      <span>Total Payable</span><span>{{ format_inr(cart_summary.final_amount) }}</span>
+    </div>
+
+    <button type="button" id="place-order-btn" class="btn btn-accent" style="width:100%;">Place Order</button>
+  </aside>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function toggleAddressForm() {
+  const form = document.getElementById("checkout-new-address-form");
+  if (form) form.style.display = form.style.display === "none" ? "block" : "none";
+}
+
+const addrForm = document.getElementById("checkout-new-address-form");
+if (addrForm) {
+  addrForm.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    try {
+      await window.ApnaMarket.apiFetch("/api/profile/addresses", {
+        method: "POST",
+        body: JSON.stringify({
+          full_name: document.getElementById("na-name").value,
+          mobile_number: document.getElementById("na-mobile").value,
+          address_line1: document.getElementById("na-line1").value,
+          address_line2: document.getElementById("na-line2").value || null,
+          landmark: document.getElementById("na-landmark").value || null,
+          city: document.getElementById("na-city").value,
+          state: document.getElementById("na-state").value,
+          pincode: document.getElementById("na-pin").value,
+          is_default: true
+        })
+      });
+      window.location.reload();
+    } catch (err) {
+      window.ApnaMarket.showToast(err.message, "error");
+    }
+  });
+}
+
+const placeBtn = document.getElementById("place-order-btn");
+if (placeBtn) {
+  const idemKey = "chk-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+  placeBtn.addEventListener("click", async function () {
+    const alertBox = document.getElementById("checkout-alert");
+    alertBox.style.display = "none";
+    const selectedAddr = document.querySelector("input[name='selected_address_id']:checked");
+    if (!selectedAddr) {
+      alertBox.textContent = "Please select or add a delivery address.";
+      alertBox.style.display = "block";
+      return;
+    }
+    const method = document.querySelector("input[name='payment_method']:checked").value;
+    const notes = document.getElementById("order-notes").value || null;
+    placeBtn.disabled = true;
+
+    try {
+      if (method === "cod") {
+        await window.ApnaMarket.apiFetch("/api/orders/checkout", {
+          method: "POST",
+          body: JSON.stringify({
+            address_id: Number(selectedAddr.value),
+            payment_method: "cod",
+            notes: notes,
+            idempotency_key: idemKey
+          })
+        });
+        window.location.href = "/my-orders";
+        return;
+      }
+
+      const initRes = await window.ApnaMarket.apiFetch("/api/payments/razorpay/create-order", {
+        method: "POST",
+        body: JSON.stringify({
+          address_id: Number(selectedAddr.value),
+          notes: notes,
+          idempotency_key: idemKey
+        })
+      });
+
+      if (typeof Razorpay === "undefined") {
+        throw new Error("Razorpay checkout library failed to load.");
+      }
+
+      const options = {
+        key: initRes.razorpay_key_id,
+        amount: initRes.amount_paise,
+        currency: initRes.currency,
+        name: "Apna Market",
+        description: "Order " + initRes.order_number,
+        order_id: initRes.razorpay_order_id,
+        handler: async function (rzpResp) {
+          try {
+            await window.ApnaMarket.apiFetch("/api/payments/razorpay/verify", {
+              method: "POST",
+              body: JSON.stringify({
+                order_id: initRes.order_id,
+                razorpay_order_id: rzpResp.razorpay_order_id,
+                razorpay_payment_id: rzpResp.razorpay_payment_id,
+                razorpay_signature: rzpResp.razorpay_signature
+              })
+            });
+            window.location.href = "/my-orders";
+          } catch (vErr) {
+            alertBox.textContent = "Payment verification failed: " + vErr.message;
+            alertBox.style.display = "block";
+            placeBtn.disabled = false;
+          }
+        },
+        modal: {
+          ondismiss: async function () {
+            await window.ApnaMarket.apiFetch("/api/payments/razorpay/fail", {
+              method: "POST",
+              body: JSON.stringify({
+                order_id: initRes.order_id,
+                razorpay_order_id: initRes.razorpay_order_id,
+                reason: "Checkout closed by customer"
+              })
+            }).catch(() => {});
+            placeBtn.disabled = false;
+          }
+        }
+      };
+      const rzp = new Razorpay(options);
+      rzp.on("payment.failed", async function (resp) {
+        await window.ApnaMarket.apiFetch("/api/payments/razorpay/fail", {
+          method: "POST",
+          body: JSON.stringify({
+            order_id: initRes.order_id,
+            razorpay_order_id: initRes.razorpay_order_id,
+            reason: (resp.error && resp.error.description) || "Payment failed"
+          })
+        }).catch(() => {});
+        alertBox.textContent = "Payment failed. You can retry checkout.";
+        alertBox.style.display = "block";
+        placeBtn.disabled = false;
+      });
+      rzp.open();
+    } catch (err) {
+      alertBox.textContent = err.message;
+      alertBox.style.display = "block";
+      placeBtn.disabled = false;
+    }
+  });
+}
+</script>
+{% endblock %}

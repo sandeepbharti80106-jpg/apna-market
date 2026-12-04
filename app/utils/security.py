@@ -1,0 +1,118 @@
+"""Cryptographic helpers for Argon2 password hashing, JWT tokens, OTPs, and CSRF."""
+
+from datetime import datetime, timedelta, timezone
+import hashlib
+import hmac
+import secrets
+from typing import Any
+
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+from itsdangerous import BadSignature, URLSafeTimedSerializer
+import jwt
+
+from app.config import settings
+
+_password_hasher = PasswordHasher(
+    time_cost=2,
+    memory_cost=65536,
+    parallelism=1,
+)
+
+CUSTOMER_COOKIE_NAME = "am_customer_token"
+ADMIN_COOKIE_NAME = "am_admin_token"
+CSRF_COOKIE_NAME = "am_csrf_token"
+
+
+def hash_password(plain_password: str) -> str:
+    """Hash a password using Argon2id."""
+    return _password_hasher.hash(plain_password)
+
+
+def verify_password(plain_password: str, password_hash: str) -> bool:
+    """Verify a plaintext password against its stored Argon2 hash."""
+    if not plain_password or not password_hash:
+        return False
+    try:
+        return _password_hasher.verify(password_hash, plain_password)
+    except (VerifyMismatchError, VerificationError, InvalidHashError):
+        return False
+
+
+def generate_numeric_otp(length: int = 6) -> str:
+    """Generate a cryptographically random numeric OTP."""
+    upper = 10**length
+    value = secrets.randbelow(upper)
+    return f"{value:0{length}d}"
+
+
+def hash_otp(email: str, purpose: str, otp: str) -> str:
+    """Compute keyed HMAC-SHA256 digest of an OTP so plaintext OTPs are never stored."""
+    msg = f"{email.strip().lower()}:{purpose}:{otp.strip()}".encode("utf-8")
+    key = settings.SECRET_KEY.encode("utf-8")
+    return hmac.new(key, msg, hashlib.sha256).hexdigest()
+
+
+def verify_otp_hash(email: str, purpose: str, otp: str, stored_hash: str) -> bool:
+    """Constant-time comparison of submitted OTP against stored HMAC digest."""
+    expected = hash_otp(email, purpose, otp)
+    return hmac.compare_digest(expected, stored_hash)
+
+
+def create_access_token(
+    subject: str | int,
+    role: str,
+    extra_claims: dict[str, Any] | None = None,
+    expires_minutes: int | None = None,
+) -> str:
+    """Create a signed JWT token with role claim ('customer' or 'admin')."""
+    now = datetime.now(timezone.utc)
+    ttl = expires_minutes or (
+        settings.ADMIN_TOKEN_EXPIRE_MINUTES
+        if role == "admin"
+        else settings.ACCESS_TOKEN_EXPIRE_MINUTES
+    )
+    payload: dict[str, Any] = {
+        "sub": str(subject),
+        "role": role,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=ttl)).timestamp()),
+        "jti": secrets.token_hex(12),
+    }
+    if extra_claims:
+        payload.update(extra_claims)
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+
+
+def decode_access_token(token: str) -> dict[str, Any] | None:
+    """Decode and validate a JWT access token; returns None on any error."""
+    try:
+        payload = jwt.decode(
+            token,
+            settings.SECRET_KEY,
+            algorithms=[settings.JWT_ALGORITHM],
+        )
+        return payload
+    except jwt.PyJWTError:
+        return None
+
+
+def generate_csrf_token() -> str:
+    """Generate a signed CSRF token suitable for double-submit cookie validation."""
+    serializer = URLSafeTimedSerializer(settings.CSRF_SECRET_KEY, salt="am-csrf")
+    nonce = secrets.token_urlsafe(24)
+    return serializer.dumps(nonce)
+
+
+def verify_csrf_token(cookie_token: str | None, submitted_token: str | None) -> bool:
+    """Validate matching signed CSRF token between cookie and header/form."""
+    if not cookie_token or not submitted_token:
+        return False
+    if not hmac.compare_digest(cookie_token, submitted_token):
+        return False
+    serializer = URLSafeTimedSerializer(settings.CSRF_SECRET_KEY, salt="am-csrf")
+    try:
+        serializer.loads(cookie_token, max_age=86400)
+        return True
+    except BadSignature:
+        return False

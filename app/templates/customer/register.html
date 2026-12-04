@@ -1,0 +1,66 @@
+{% extends "customer/base.html" %}
+{% block title %}Create Account — Apna Market{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+  <h1 style="margin:0 0 6px;font-size:1.6rem;">Create Customer Account</h1>
+  <p style="margin:0 0 18px;color:var(--text-muted);">Register to shop Grocery, Hardware & Gifts.</p>
+
+  <div id="reg-alert" class="alert alert-error" style="display:none;"></div>
+
+  <form id="customer-register-form">
+    <div class="form-field">
+      <label for="reg-name">Full Name</label>
+      <input id="reg-name" class="form-control" type="text" required minlength="2" placeholder="Aarav Sharma">
+    </div>
+    <div class="form-field">
+      <label for="reg-email">Email Address</label>
+      <input id="reg-email" class="form-control" type="email" required placeholder="aarav@example.com">
+    </div>
+    <div class="form-field">
+      <label for="reg-mobile">Mobile Number</label>
+      <input id="reg-mobile" class="form-control" type="tel" required placeholder="9876543210">
+    </div>
+    <div class="form-field">
+      <label for="reg-password">Password (min 8 chars, letters + digits)</label>
+      <input id="reg-password" class="form-control" type="password" required minlength="8">
+    </div>
+    <div class="form-field">
+      <label for="reg-confirm">Confirm Password</label>
+      <input id="reg-confirm" class="form-control" type="password" required minlength="8">
+    </div>
+    <button type="submit" class="btn btn-primary" style="width:100%;">Register &amp; Send Email OTP</button>
+  </form>
+
+  <p style="margin:18px 0 0;text-align:center;font-size:0.9rem;">
+    Already registered? <a href="/login" style="color:var(--primary);font-weight:700;">Log in</a>
+  </p>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById("customer-register-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const alertBox = document.getElementById("reg-alert");
+  alertBox.style.display = "none";
+  const email = document.getElementById("reg-email").value.trim();
+  try {
+    await window.ApnaMarket.apiFetch("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({
+        full_name: document.getElementById("reg-name").value,
+        email: email,
+        mobile_number: document.getElementById("reg-mobile").value,
+        password: document.getElementById("reg-password").value,
+        confirm_password: document.getElementById("reg-confirm").value
+      })
+    });
+    window.location.href = "/verify-email?email=" + encodeURIComponent(email);
+  } catch (err) {
+    alertBox.textContent = err.message;
+    alertBox.style.display = "block";
+  }
+});
+</script>
+{% endblock %}

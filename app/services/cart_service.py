@@ -1,0 +1,201 @@
+"""Shopping cart service with Decimal totals, shipping calculation, and stock validation."""
+
+from decimal import Decimal
+
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session, joinedload
+
+from app.config import settings
+from app.models.cart import Cart, CartItem
+from app.models.category import Category
+from app.models.product import Product
+from app.schemas.cart import CartItemResponse, CartSummaryResponse
+
+
+def get_or_create_cart(db: Session, user_id: int) -> Cart:
+    """Return user's Cart or create one if missing."""
+    cart = (
+        db.query(Cart)
+        .options(joinedload(Cart.items).joinedload(CartItem.product).joinedload(Product.images))
+        .execution_options(populate_existing=True)
+        .filter(Cart.user_id == user_id)
+        .first()
+    )
+    if cart is None:
+        cart = Cart(user_id=user_id)
+        db.add(cart)
+        db.commit()
+        db.refresh(cart)
+    return cart
+
+
+def build_cart_summary(db: Session, user_id: int) -> CartSummaryResponse:
+    """Compute server-side Decimal pricing, discounts, shipping, and stock availability."""
+    cart = get_or_create_cart(db, user_id)
+    item_responses: list[CartItemResponse] = []
+    total_items = 0
+    subtotal_mrp = Decimal("0.00")
+    subtotal = Decimal("0.00")
+    has_stock_issues = False
+
+    for ci in cart.items:
+        prod = ci.product
+        if not prod or prod.is_deleted or not prod.is_active:
+            has_stock_issues = True
+            continue
+        is_available = prod.stock_quantity >= ci.quantity and prod.stock_quantity > 0
+        if not is_available:
+            has_stock_issues = True
+
+        line_mrp = (prod.original_price * ci.quantity).quantize(Decimal("0.01"))
+        line_total = (prod.discounted_price * ci.quantity).quantize(Decimal("0.01"))
+        line_savings = (line_mrp - line_total).quantize(Decimal("0.01"))
+
+        total_items += ci.quantity
+        subtotal_mrp += line_mrp
+        subtotal += line_total
+
+        item_responses.append(
+            CartItemResponse(
+                id=ci.id,
+                product_id=prod.id,
+                product_name=prod.name,
+                product_slug=prod.slug,
+                image_url=prod.primary_image_url,
+                original_price=prod.original_price,
+                discounted_price=prod.discounted_price,
+                discount_percentage=prod.discount_percentage,
+                quantity=ci.quantity,
+                stock_quantity=prod.stock_quantity,
+                is_available=is_available,
+                line_mrp_total=line_mrp,
+                line_total=line_total,
+                line_savings=line_savings,
+            )
+        )
+
+    discount_amount = (subtotal_mrp - subtotal).quantize(Decimal("0.01"))
+    if subtotal == Decimal("0.00") or subtotal >= settings.FREE_SHIPPING_THRESHOLD:
+        shipping_charge = Decimal("0.00")
+    else:
+        shipping_charge = settings.DEFAULT_SHIPPING_CHARGE
+
+    final_amount = (subtotal + shipping_charge).quantize(Decimal("0.01"))
+
+    return CartSummaryResponse(
+        items=item_responses,
+        total_items=total_items,
+        subtotal_mrp=subtotal_mrp,
+        discount_amount=discount_amount,
+        subtotal=subtotal,
+        shipping_charge=shipping_charge,
+        free_shipping_threshold=settings.FREE_SHIPPING_THRESHOLD,
+        final_amount=final_amount,
+        has_stock_issues=has_stock_issues,
+    )
+
+
+def _get_sellable_product(db: Session, product_id: int) -> Product:
+    product = (
+        db.query(Product)
+        .join(Category, Product.category_id == Category.id)
+        .filter(
+            Product.id == product_id,
+            Product.is_active.is_(True),
+            Product.is_deleted.is_(False),
+            Category.is_active.is_(True),
+            Category.is_deleted.is_(False),
+        )
+        .first()
+    )
+    if not product:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Product not found or currently unavailable.",
+        )
+    return product
+
+
+def add_item_to_cart(
+    db: Session, *, user_id: int, product_id: int, quantity: int
+) -> CartSummaryResponse:
+    """Add product to cart or increment quantity while enforcing available stock."""
+    product = _get_sellable_product(db, product_id)
+    if product.stock_quantity <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"'{product.name}' is currently out of stock.",
+        )
+
+    cart = get_or_create_cart(db, user_id)
+    existing = (
+        db.query(CartItem)
+        .filter(CartItem.cart_id == cart.id, CartItem.product_id == product.id)
+        .first()
+    )
+    target_qty = (existing.quantity if existing else 0) + quantity
+    if target_qty > product.stock_quantity:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Only {product.stock_quantity} unit(s) of '{product.name}' available in stock.",
+        )
+
+    if existing:
+        existing.quantity = target_qty
+    else:
+        db.add(CartItem(cart_id=cart.id, product_id=product.id, quantity=target_qty))
+
+    db.commit()
+    return build_cart_summary(db, user_id)
+
+
+def update_cart_item_quantity(
+    db: Session, *, user_id: int, item_id: int, quantity: int
+) -> CartSummaryResponse:
+    """Update a cart line item quantity or remove if quantity is 0."""
+    cart = get_or_create_cart(db, user_id)
+    item = (
+        db.query(CartItem)
+        .filter(CartItem.id == item_id, CartItem.cart_id == cart.id)
+        .first()
+    )
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cart item not found.")
+
+    if quantity <= 0:
+        db.delete(item)
+        db.commit()
+        return build_cart_summary(db, user_id)
+
+    product = _get_sellable_product(db, item.product_id)
+    if quantity > product.stock_quantity:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Only {product.stock_quantity} unit(s) available in stock.",
+        )
+
+    item.quantity = quantity
+    db.commit()
+    return build_cart_summary(db, user_id)
+
+
+def remove_cart_item(db: Session, *, user_id: int, item_id: int) -> CartSummaryResponse:
+    """Remove an item from the customer's cart."""
+    cart = get_or_create_cart(db, user_id)
+    item = (
+        db.query(CartItem)
+        .filter(CartItem.id == item_id, CartItem.cart_id == cart.id)
+        .first()
+    )
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cart item not found.")
+    db.delete(item)
+    db.commit()
+    return build_cart_summary(db, user_id)
+
+
+def clear_cart(db: Session, *, user_id: int) -> None:
+    """Delete all items from the customer's cart."""
+    cart = get_or_create_cart(db, user_id)
+    db.query(CartItem).filter(CartItem.cart_id == cart.id).delete()
+    db.commit()

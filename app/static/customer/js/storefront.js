@@ -1,0 +1,186 @@
+/* Apna Market - Customer Storefront Client JS */
+(function () {
+  function getCookie(name) {
+    const match = document.cookie.match(new RegExp("(^| )" + name + "=([^;]+)"));
+    return match ? decodeURIComponent(match[2]) : "";
+  }
+
+  function showToast(message, type) {
+    let container = document.getElementById("toast-container");
+    if (!container) {
+      container = document.createElement("div");
+      container.id = "toast-container";
+      container.className = "toast-container";
+      document.body.appendChild(container);
+    }
+    const toast = document.createElement("div");
+    toast.className = "toast " + (type || "");
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(() => toast.remove(), 3500);
+  }
+
+  async function apiFetch(url, options) {
+    const opts = Object.assign({ headers: {} }, options || {});
+    const method = (opts.method || "GET").toUpperCase();
+    const csrf = getCookie("am_csrf_token");
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(method) && csrf) {
+      opts.headers["X-CSRF-Token"] = csrf;
+    }
+    if (opts.body && !(opts.body instanceof FormData) && !opts.headers["Content-Type"]) {
+      opts.headers["Content-Type"] = "application/json";
+    }
+    const res = await fetch(url, opts);
+    let data = {};
+    try {
+      data = await res.json();
+    } catch (_) {
+      data = {};
+    }
+    if (!res.ok) {
+      const err = new Error(data.detail || data.message || "Request failed");
+      err.status = res.status;
+      err.data = data;
+      throw err;
+    }
+    return data;
+  }
+
+  function updateBadges(cartCount, wishlistCount) {
+    const cartEl = document.getElementById("nav-cart-count");
+    if (cartEl && typeof cartCount === "number") {
+      cartEl.textContent = String(cartCount);
+    }
+    const wishEl = document.getElementById("nav-wishlist-count");
+    if (wishEl && typeof wishlistCount === "number") {
+      wishEl.textContent = String(wishlistCount);
+    }
+  }
+
+  async function addToCart(productId, quantity) {
+    try {
+      const res = await apiFetch("/api/cart/items", {
+        method: "POST",
+        body: JSON.stringify({ product_id: Number(productId), quantity: Number(quantity || 1) }),
+      });
+      updateBadges(res.total_items);
+      showToast("Added to cart!", "success");
+      return res;
+    } catch (err) {
+      if (err.status === 401) {
+        showToast("Please log in to add items to your cart.", "error");
+        setTimeout(() => {
+          window.location.href = "/login?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+        }, 700);
+        return null;
+      }
+      showToast(err.message, "error");
+      return null;
+    }
+  }
+
+  async function toggleWishlist(productId, btn) {
+    try {
+      const isWishlisted = btn && btn.classList.contains("active");
+      if (isWishlisted) {
+        const res = await apiFetch("/api/wishlist/items/" + Number(productId), { method: "DELETE" });
+        btn.classList.remove("active");
+        updateBadges(undefined, res.total_items);
+        showToast("Removed from wishlist.");
+      } else {
+        const res = await apiFetch("/api/wishlist/items", {
+          method: "POST",
+          body: JSON.stringify({ product_id: Number(productId) }),
+        });
+        if (btn) btn.classList.add("active");
+        updateBadges(undefined, res.total_items);
+        showToast("Saved to wishlist!", "success");
+      }
+    } catch (err) {
+      if (err.status === 401) {
+        showToast("Please log in to save items to your wishlist.", "error");
+        setTimeout(() => {
+          window.location.href = "/login?next=" + encodeURIComponent(window.location.pathname);
+        }, 700);
+        return;
+      }
+      showToast(err.message, "error");
+    }
+  }
+
+  function initProfileMenu() {
+    const menu = document.getElementById("profile-menu");
+    const trigger = document.getElementById("profile-trigger");
+    if (!menu || !trigger) return;
+    trigger.addEventListener("click", function (e) {
+      e.stopPropagation();
+      menu.classList.toggle("open");
+    });
+    document.addEventListener("click", function () {
+      menu.classList.remove("open");
+    });
+    const logoutBtn = document.getElementById("nav-logout-btn");
+    if (logoutBtn) {
+      logoutBtn.addEventListener("click", async function () {
+        await apiFetch("/api/auth/logout", { method: "POST" });
+        window.location.href = "/";
+      });
+    }
+  }
+
+  function initBannerCarousel() {
+    const carousel = document.getElementById("banner-carousel");
+    if (!carousel) return;
+    const track = carousel.querySelector(".banner-slides");
+    const slides = carousel.querySelectorAll(".banner-slide");
+    const dots = carousel.querySelectorAll(".banner-dot");
+    if (!track || slides.length <= 1) return;
+
+    let idx = 0;
+    function go(nextIdx) {
+      idx = (nextIdx + slides.length) % slides.length;
+      track.style.transform = "translateX(-" + idx * 100 + "%)";
+      dots.forEach((d, i) => d.classList.toggle("active", i === idx));
+    }
+
+    const prev = carousel.querySelector(".banner-prev");
+    const next = carousel.querySelector(".banner-next");
+    if (prev) prev.addEventListener("click", () => go(idx - 1));
+    if (next) next.addEventListener("click", () => go(idx + 1));
+    dots.forEach((d, i) => d.addEventListener("click", () => go(i)));
+    setInterval(() => go(idx + 1), 5000);
+  }
+
+  function initGlobalButtons() {
+    document.addEventListener("click", function (e) {
+      const addBtn = e.target.closest("[data-add-cart]");
+      if (addBtn) {
+        e.preventDefault();
+        const pid = addBtn.getAttribute("data-add-cart");
+        const qtyInput = document.getElementById("detail-qty-input");
+        const qty = addBtn.hasAttribute("data-use-detail-qty") && qtyInput ? qtyInput.value : 1;
+        addToCart(pid, qty);
+        return;
+      }
+      const wishBtn = e.target.closest("[data-toggle-wishlist]");
+      if (wishBtn) {
+        e.preventDefault();
+        toggleWishlist(wishBtn.getAttribute("data-toggle-wishlist"), wishBtn);
+      }
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    initProfileMenu();
+    initBannerCarousel();
+    initGlobalButtons();
+  });
+
+  window.ApnaMarket = {
+    apiFetch: apiFetch,
+    showToast: showToast,
+    addToCart: addToCart,
+    toggleWishlist: toggleWishlist,
+    updateBadges: updateBadges,
+  };
+})();

@@ -1,0 +1,94 @@
+{% extends "admin/base.html" %}
+{% block title %}Orders — Apna Market Admin{% endblock %}
+{% block page_heading %}Order Management{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-header">
+    <form method="get" action="/admin/orders" style="display:flex;gap:8px;flex-wrap:wrap;">
+      <select class="form-control" style="width:180px;" name="order_status">
+        <option value="">All Order Statuses</option>
+        {% for st in ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'] %}
+        <option value="{{ st }}" {% if selected_status == st %}selected{% endif %}>{{ st|title }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-outline btn-sm">Filter</button>
+    </form>
+  </div>
+
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Order #</th>
+          <th>Customer &amp; Shipping</th>
+          <th>Items</th>
+          <th>Total</th>
+          <th>Payment</th>
+          <th>Status</th>
+          <th>Update Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for order in orders %}
+        <tr>
+          <td>
+            <strong>{{ order.order_number }}</strong>
+            <div style="font-size:0.78rem;color:var(--admin-muted);">{{ order.created_at.strftime('%d %b %Y %H:%M') }}</div>
+          </td>
+          <td>
+            <strong>{{ order.shipping_full_name }}</strong> ({{ order.shipping_mobile }})
+            <div style="font-size:0.8rem;color:var(--admin-muted);">
+              {{ order.shipping_address_line1 }}, {{ order.shipping_city }} - {{ order.shipping_pincode }}
+            </div>
+          </td>
+          <td>
+            {% for it in order.items %}
+            <div style="font-size:0.84rem;">{{ it.product_name }} × {{ it.quantity }}</div>
+            {% endfor %}
+          </td>
+          <td><strong>{{ format_inr(order.total_amount) }}</strong></td>
+          <td>
+            {{ order.payment_method|upper }}<br>
+            <span class="pill pill-blue">{{ order.payment_status }}</span>
+          </td>
+          <td><span class="pill pill-amber">{{ order.order_status }}</span></td>
+          <td>
+            {% if order.order_status != 'cancelled' %}
+            <div style="display:flex;gap:6px;align-items:center;">
+              <select class="form-control" style="width:130px;padding:5px 8px;" id="ord-sel-{{ order.id }}">
+                {% for st in ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'] %}
+                <option value="{{ st }}" {% if order.order_status == st %}selected{% endif %}>{{ st|title }}</option>
+                {% endfor %}
+              </select>
+              <button type="button" class="btn btn-primary btn-sm" onclick="updateOrderStatus({{ order.id }})">Save</button>
+            </div>
+            {% else %}
+            <span style="color:var(--admin-muted);font-size:0.82rem;">Cancelled</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" style="color:var(--admin-muted);">No orders found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function updateOrderStatus(orderId) {
+  const newStatus = document.getElementById("ord-sel-" + orderId).value;
+  if (newStatus === "cancelled" && !confirm("Cancel this order and restore product stock?")) return;
+  try {
+    await window.AdminApp.adminFetch("/api/admin/orders/" + orderId + "/status", {
+      method: "PATCH",
+      body: JSON.stringify({ order_status: newStatus })
+    });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+}
+</script>
+{% endblock %}
