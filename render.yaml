@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: alembic upgrade head && python scripts/bootstrap_admin.py --non-interactive --skip-if-unset && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers --forwarded-ips='*'
+    startCommand: alembic upgrade head && python scripts/bootstrap_admin.py --non-interactive --skip-if-unset && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers --forwarded-allow-ips='*'
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
