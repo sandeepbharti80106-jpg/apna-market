@@ -26,6 +26,7 @@ from app.services.product_service import (
     search_products,
 )
 from app.utils.helpers import format_inr
+from app.utils.security import decrypt_delivery_otp
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -320,14 +321,20 @@ def customer_wishlist_page(
 @router.get("/checkout", response_class=HTMLResponse)
 def customer_checkout_page(
     request: Request,
+    buy_now: int | None = Query(default=None, gt=0),
+    qty: int = Query(default=1, ge=1, le=50),
     db: Session = Depends(get_db),
     customer: User | None = Depends(get_current_customer_optional),
 ):
     if not customer:
-        return _login_redirect("/checkout")
-    from app.services.cart_service import build_cart_summary
+        target = f"/checkout?buy_now={buy_now}&qty={qty}" if buy_now else "/checkout"
+        return _login_redirect(target)
+    from app.services.cart_service import build_buy_now_summary, build_cart_summary
 
-    cart_summary = build_cart_summary(db, customer.id)
+    if buy_now is not None:
+        cart_summary = build_buy_now_summary(db, product_id=buy_now, quantity=qty)
+    else:
+        cart_summary = build_cart_summary(db, customer.id)
     addresses = (
         db.query(Address)
         .filter(Address.user_id == customer.id, Address.is_deleted.is_(False))
@@ -335,7 +342,14 @@ def customer_checkout_page(
         .all()
     )
     ctx = _base_context(request, db, customer)
-    ctx.update({"cart_summary": cart_summary, "addresses": addresses})
+    ctx.update(
+        {
+            "cart_summary": cart_summary,
+            "addresses": addresses,
+            "buy_now_product_id": buy_now,
+            "buy_now_quantity": qty if buy_now is not None else None,
+        }
+    )
     return templates.TemplateResponse(request, "customer/checkout.html", ctx)
 
 
@@ -373,6 +387,11 @@ def customer_orders_page(
         .order_by(Order.created_at.desc(), Order.id.desc())
         .all()
     )
+    delivery_otps = {
+        o.id: decrypt_delivery_otp(o.delivery_otp_encrypted, o.id)
+        for o in orders
+        if o.order_status not in ("delivered", "cancelled") and o.delivery_otp_encrypted
+    }
     ctx = _base_context(request, db, customer, active_nav="orders")
-    ctx["orders"] = orders
+    ctx.update({"orders": orders, "delivery_otps": delivery_otps})
     return templates.TemplateResponse(request, "customer/orders.html", ctx)

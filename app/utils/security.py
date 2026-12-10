@@ -1,5 +1,6 @@
 """Cryptographic helpers for Argon2 password hashing, JWT tokens, OTPs, and CSRF."""
 
+import base64
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
@@ -116,3 +117,41 @@ def verify_csrf_token(cookie_token: str | None, submitted_token: str | None) -> 
         return True
     except BadSignature:
         return False
+
+
+def _delivery_otp_keys(order_id: int, nonce: bytes) -> tuple[bytes, bytes]:
+    master = settings.SECRET_KEY.encode("utf-8")
+    enc_key = hmac.new(master, f"deliv-enc:{order_id}:".encode("utf-8") + nonce, hashlib.sha256).digest()
+    mac_key = hmac.new(master, f"deliv-mac:{order_id}".encode("utf-8"), hashlib.sha256).digest()
+    return enc_key, mac_key
+
+
+def encrypt_delivery_otp(otp: str, order_id: int) -> str:
+    """Encrypt a delivery OTP using authenticated HMAC-SHA256 stream cipher."""
+    nonce = secrets.token_bytes(12)
+    enc_key, mac_key = _delivery_otp_keys(order_id, nonce)
+    plain = otp.strip().encode("utf-8")
+    cipher = bytes(b ^ enc_key[i] for i, b in enumerate(plain))
+    tag = hmac.new(mac_key, nonce + cipher, hashlib.sha256).digest()[:16]
+    return base64.urlsafe_b64encode(nonce + cipher + tag).decode("ascii")
+
+
+def decrypt_delivery_otp(token: str | None, order_id: int) -> str | None:
+    """Verify tag and decrypt delivery OTP strictly for the authenticated customer view."""
+    if not token:
+        return None
+    try:
+        raw = base64.urlsafe_b64decode(token.encode("ascii"))
+        if len(raw) < 12 + 16 + 1:
+            return None
+        nonce = raw[:12]
+        tag = raw[-16:]
+        cipher = raw[12:-16]
+        enc_key, mac_key = _delivery_otp_keys(order_id, nonce)
+        expected_tag = hmac.new(mac_key, nonce + cipher, hashlib.sha256).digest()[:16]
+        if not hmac.compare_digest(tag, expected_tag):
+            return None
+        plain = bytes(b ^ enc_key[i] for i, b in enumerate(cipher))
+        return plain.decode("utf-8")
+    except Exception:
+        return None

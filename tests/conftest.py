@@ -14,6 +14,7 @@ from app.main import app as fastapi_app
 from app.services.auth_service import create_initial_admin
 from app.utils.email import email_outbox
 from app.utils.rate_limit import rate_limiter
+from app.utils.sms import sms_outbox
 
 
 @pytest.fixture()
@@ -37,6 +38,7 @@ def db_session(tmp_path: Path) -> Generator[Session, None, None]:
     rate_limiter.clear()
     rate_limiter.enabled = False
     email_outbox.clear()
+    sms_outbox.clear()
 
     session = TestingSessionLocal()
     try:

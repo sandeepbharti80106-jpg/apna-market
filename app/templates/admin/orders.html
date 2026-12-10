@@ -25,8 +25,8 @@
           <th>Items</th>
           <th>Total</th>
           <th>Payment</th>
-          <th>Status</th>
-          <th>Update Status</th>
+          <th>Status &amp; Delivery OTP</th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -52,17 +52,36 @@
             {{ order.payment_method|upper }}<br>
             <span class="pill pill-blue">{{ order.payment_status }}</span>
           </td>
-          <td><span class="pill pill-amber">{{ order.order_status }}</span></td>
           <td>
-            {% if order.order_status != 'cancelled' %}
-            <div style="display:flex;gap:6px;align-items:center;">
+            <span class="pill {% if order.order_status == 'delivered' %}pill-green{% elif order.order_status == 'cancelled' %}pill-red{% else %}pill-amber{% endif %}">{{ order.order_status }}</span>
+            {% if order.delivery_otp_verified_at %}
+            <div style="margin-top:4px;"><span class="pill pill-green">OTP Verified</span></div>
+            {% elif order.delivery_otp_sent %}
+            <div style="margin-top:4px;"><span class="pill pill-blue">OTP Sent ({{ order.masked_shipping_mobile }})</span></div>
+            {% endif %}
+          </td>
+          <td>
+            {% if order.order_status not in ['cancelled', 'delivered'] %}
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <select class="form-control" style="width:130px;padding:5px 8px;" id="ord-sel-{{ order.id }}">
                 {% for st in ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'] %}
                 <option value="{{ st }}" {% if order.order_status == st %}selected{% endif %}>{{ st|title }}</option>
                 {% endfor %}
               </select>
-              <button type="button" class="btn btn-primary btn-sm" onclick="updateOrderStatus({{ order.id }})">Save</button>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                onclick="updateOrderStatus({{ order.id }}, '{{ order.order_number }}', '{{ order.masked_shipping_mobile }}')"
+              >Save</button>
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                onclick="sendDeliveryOtp({{ order.id }})"
+                title="Send 6-digit delivery OTP to customer mobile"
+              >Send OTP</button>
             </div>
+            {% elif order.order_status == 'delivered' %}
+            <span style="color:var(--admin-success);font-size:0.82rem;font-weight:700;">Delivered</span>
             {% else %}
             <span style="color:var(--admin-muted);font-size:0.82rem;">Cancelled</span>
             {% endif %}
@@ -75,13 +94,82 @@
     </table>
   </div>
 </div>
+
+<div id="delivery-otp-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:100;align-items:center;justify-content:center;padding:16px;">
+  <div class="panel" style="width:100%;max-width:440px;margin:0;">
+    <div class="panel-header">
+      <h2 class="panel-title">Confirm Delivery via Mobile OTP</h2>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeDeliveryOtpModal()">✕</button>
+    </div>
+    <p id="deliv-modal-desc" style="font-size:0.9rem;color:var(--admin-muted);margin:0 0 12px;"></p>
+    <div id="deliv-otp-alert" class="alert" style="display:none;"></div>
+    <form id="delivery-otp-form">
+      <input type="hidden" id="deliv-order-id">
+      <div class="form-field">
+        <label for="deliv-otp-input">Customer 6-Digit Delivery OTP *</label>
+        <input id="deliv-otp-input" class="form-control" type="text" maxlength="6" pattern="\d{6}" required placeholder="Enter 6-digit OTP">
+      </div>
+      <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline btn-sm" id="deliv-resend-btn">Send / Resend OTP</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-outline" onclick="closeDeliveryOtpModal()">Cancel</button>
+          <button type="submit" class="btn btn-success">Verify &amp; Mark Delivered</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
-async function updateOrderStatus(orderId) {
+function closeDeliveryOtpModal() {
+  document.getElementById("delivery-otp-modal").style.display = "none";
+}
+
+async function sendDeliveryOtp(orderId, silentAlert) {
+  try {
+    const res = await window.AdminApp.adminFetch("/api/admin/orders/" + orderId + "/send-delivery-otp", {
+      method: "POST"
+    });
+    if (silentAlert) {
+      const box = document.getElementById("deliv-otp-alert");
+      box.className = "alert alert-success";
+      box.textContent = res.message;
+      box.style.display = "block";
+    } else {
+      alert(res.message);
+      window.location.reload();
+    }
+  } catch (err) {
+    if (silentAlert) {
+      const box = document.getElementById("deliv-otp-alert");
+      box.className = "alert alert-error";
+      box.textContent = err.message;
+      box.style.display = "block";
+    } else {
+      alert(err.message);
+    }
+  }
+}
+
+async function updateOrderStatus(orderId, orderNumber, maskedMobile) {
   const newStatus = document.getElementById("ord-sel-" + orderId).value;
   if (newStatus === "cancelled" && !confirm("Cancel this order and restore product stock?")) return;
+
+  if (newStatus === "delivered") {
+    document.getElementById("deliv-order-id").value = orderId;
+    document.getElementById("deliv-otp-input").value = "";
+    document.getElementById("deliv-otp-alert").style.display = "none";
+    document.getElementById("deliv-modal-desc").textContent =
+      "Order " + orderNumber + ": Enter the 6-digit OTP sent to customer mobile " + maskedMobile + " to confirm delivery.";
+    document.getElementById("deliv-resend-btn").onclick = function () {
+      sendDeliveryOtp(orderId, true);
+    };
+    document.getElementById("delivery-otp-modal").style.display = "flex";
+    return;
+  }
+
   try {
     await window.AdminApp.adminFetch("/api/admin/orders/" + orderId + "/status", {
       method: "PATCH",
@@ -90,5 +178,24 @@ async function updateOrderStatus(orderId) {
     window.location.reload();
   } catch (err) { alert(err.message); }
 }
+
+document.getElementById("delivery-otp-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const box = document.getElementById("deliv-otp-alert");
+  box.style.display = "none";
+  const orderId = document.getElementById("deliv-order-id").value;
+  const otp = document.getElementById("deliv-otp-input").value.trim();
+  try {
+    await window.AdminApp.adminFetch("/api/admin/orders/" + orderId + "/status", {
+      method: "PATCH",
+      body: JSON.stringify({ order_status: "delivered", delivery_otp: otp })
+    });
+    window.location.reload();
+  } catch (err) {
+    box.className = "alert alert-error";
+    box.textContent = err.message;
+    box.style.display = "block";
+  }
+});
 </script>
 {% endblock %}

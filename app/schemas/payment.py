@@ -10,6 +10,8 @@ class RazorpayCreateOrderRequest(BaseModel):
     address_id: int = Field(gt=0)
     notes: str | None = Field(default=None, max_length=500)
     idempotency_key: str | None = Field(default=None, max_length=100)
+    buy_now_product_id: int | None = Field(default=None, gt=0)
+    buy_now_quantity: int = Field(default=1, ge=1, le=50)
 
 
 class RazorpayVerifyRequest(BaseModel):

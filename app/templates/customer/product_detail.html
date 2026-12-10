@@ -61,6 +61,7 @@
 
       {% if product.stock_quantity > 0 %}
       <button type="button" class="btn btn-primary" data-add-cart="{{ product.id }}" data-use-detail-qty="1">Add to Cart</button>
+      <button type="button" class="btn btn-accent" data-place-order="{{ product.id }}" data-use-detail-qty="1">Place Order</button>
       {% else %}
       <button type="button" class="btn btn-outline" disabled>Currently Unavailable</button>
       {% endif %}

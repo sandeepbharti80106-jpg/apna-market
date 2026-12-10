@@ -48,12 +48,6 @@ class Settings(BaseSettings):
     DB_USER: str = "postgres"
     DB_PASSWORD: str = "postgres"
     DB_ECHO: bool = False
-    DB_POOL_SIZE: int = 5
-    DB_MAX_OVERFLOW: int = 5
-    DB_POOL_TIMEOUT: int = 30
-    DB_POOL_RECYCLE: int = 300
-    DB_CONNECT_TIMEOUT: int = 10
-    DB_SSL_MODE: str = ""
 
     # Razorpay Payment Gateway
     RAZORPAY_KEY_ID: str = ""
@@ -70,24 +64,25 @@ class Settings(BaseSettings):
     SMTP_FROM_NAME: str = "Apna Market"
     SMTP_USE_TLS: bool = True
 
-    # File Uploads & Optional Cloudinary Storage
+    # File Uploads
     UPLOAD_DIR: str = "uploads"
     MAX_UPLOAD_SIZE_MB: int = 5
     ALLOWED_IMAGE_TYPES: list[str] = Field(
         default_factory=lambda: ["image/jpeg", "image/png", "image/webp"]
     )
-    IMAGE_STORAGE_BACKEND: str = "auto"
-    CLOUDINARY_URL: str = ""
-    CLOUDINARY_CLOUD_NAME: str = ""
-    CLOUDINARY_API_KEY: str = ""
-    CLOUDINARY_API_SECRET: str = ""
-    CLOUDINARY_FOLDER: str = "apna-market"
 
     # Storefront & Order Business Rules
     FREE_SHIPPING_THRESHOLD: Decimal = Decimal("499.00")
-    DEFAULT_SHIPPING_CHARGE: Decimal = Decimal("49.00")
+    DEFAULT_SHIPPING_CHARGE: Decimal = Decimal("0.00")
     LOW_STOCK_THRESHOLD: int = 10
     OTP_EXPIRE_MINUTES: int = 10
+    REQUIRE_DELIVERY_OTP: bool = True
+    DELIVERY_OTP_EXPIRE_HOURS: int = 48
+
+    # Mobile SMS Notification Gateway (set SMS_BACKEND=webhook in production)
+    SMS_BACKEND: str = "console"
+    SMS_WEBHOOK_URL: str = ""
+    SMS_API_KEY: str = ""
 
     # Admin Bootstrap (CLI-only, never exposed publicly)
     BOOTSTRAP_ADMIN_NAME: str = "Apna Market Admin"
@@ -140,18 +135,9 @@ class Settings(BaseSettings):
                 f"@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
             )
         if raw_url.startswith("postgres://"):
-            raw_url = "postgresql+psycopg://" + raw_url[len("postgres://") :]
-        elif raw_url.startswith("postgresql://"):
-            raw_url = "postgresql+psycopg://" + raw_url[len("postgresql://") :]
-
-        if not raw_url.startswith("sqlite") and "sslmode=" not in raw_url.lower():
-            ssl_mode = self.DB_SSL_MODE.strip()
-            if not ssl_mode and ".neon.tech" in raw_url.lower():
-                ssl_mode = "require"
-            if ssl_mode:
-                sep = "&" if "?" in raw_url else "?"
-                raw_url = f"{raw_url}{sep}sslmode={ssl_mode}"
-
+            return "postgresql+psycopg://" + raw_url[len("postgres://") :]
+        if raw_url.startswith("postgresql://"):
+            return "postgresql+psycopg://" + raw_url[len("postgresql://") :]
         return raw_url
 
     @property
@@ -164,29 +150,6 @@ class Settings(BaseSettings):
     @property
     def max_upload_bytes(self) -> int:
         return self.MAX_UPLOAD_SIZE_MB * 1024 * 1024
-
-    @property
-    def is_cloudinary_configured(self) -> bool:
-        """Return True when valid non-placeholder Cloudinary credentials exist."""
-        url = self.CLOUDINARY_URL.strip()
-        if url and url.startswith("cloudinary://") and "replace" not in url.lower():
-            return True
-        vals = (
-            self.CLOUDINARY_CLOUD_NAME.strip(),
-            self.CLOUDINARY_API_KEY.strip(),
-            self.CLOUDINARY_API_SECRET.strip(),
-        )
-        return all(vals) and not any("replace" in v.lower() for v in vals)
-
-    @property
-    def resolved_image_storage_backend(self) -> str:
-        """Resolve active image storage backend ('local' or 'cloudinary')."""
-        mode = self.IMAGE_STORAGE_BACKEND.strip().lower()
-        if mode == "local":
-            return "local"
-        if mode == "cloudinary":
-            return "cloudinary"
-        return "cloudinary" if self.is_cloudinary_configured else "local"
 
 
 @lru_cache

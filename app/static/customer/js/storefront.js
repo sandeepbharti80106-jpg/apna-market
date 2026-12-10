@@ -162,6 +162,15 @@
         addToCart(pid, qty);
         return;
       }
+      const orderBtn = e.target.closest("[data-place-order]");
+      if (orderBtn) {
+        e.preventDefault();
+        const pid = orderBtn.getAttribute("data-place-order");
+        const qtyInput = document.getElementById("detail-qty-input");
+        const qty = orderBtn.hasAttribute("data-use-detail-qty") && qtyInput ? Math.max(1, Number(qtyInput.value || 1)) : 1;
+        window.location.href = "/checkout?buy_now=" + encodeURIComponent(pid) + "&qty=" + encodeURIComponent(qty);
+        return;
+      }
       const wishBtn = e.target.closest("[data-toggle-wishlist]");
       if (wishBtn) {
         e.preventDefault();

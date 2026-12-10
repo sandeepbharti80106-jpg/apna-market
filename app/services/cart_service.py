@@ -29,35 +29,35 @@ def get_or_create_cart(db: Session, user_id: int) -> Cart:
     return cart
 
 
-def build_cart_summary(db: Session, user_id: int) -> CartSummaryResponse:
+def _summarize_line_items(
+    line_tuples: list[tuple[int, Product | None, int]],
+) -> CartSummaryResponse:
     """Compute server-side Decimal pricing, discounts, shipping, and stock availability."""
-    cart = get_or_create_cart(db, user_id)
     item_responses: list[CartItemResponse] = []
     total_items = 0
     subtotal_mrp = Decimal("0.00")
     subtotal = Decimal("0.00")
     has_stock_issues = False
 
-    for ci in cart.items:
-        prod = ci.product
+    for line_id, prod, qty in line_tuples:
         if not prod or prod.is_deleted or not prod.is_active:
             has_stock_issues = True
             continue
-        is_available = prod.stock_quantity >= ci.quantity and prod.stock_quantity > 0
+        is_available = prod.stock_quantity >= qty and prod.stock_quantity > 0
         if not is_available:
             has_stock_issues = True
 
-        line_mrp = (prod.original_price * ci.quantity).quantize(Decimal("0.01"))
-        line_total = (prod.discounted_price * ci.quantity).quantize(Decimal("0.01"))
+        line_mrp = (prod.original_price * qty).quantize(Decimal("0.01"))
+        line_total = (prod.discounted_price * qty).quantize(Decimal("0.01"))
         line_savings = (line_mrp - line_total).quantize(Decimal("0.01"))
 
-        total_items += ci.quantity
+        total_items += qty
         subtotal_mrp += line_mrp
         subtotal += line_total
 
         item_responses.append(
             CartItemResponse(
-                id=ci.id,
+                id=line_id,
                 product_id=prod.id,
                 product_name=prod.name,
                 product_slug=prod.slug,
@@ -65,7 +65,7 @@ def build_cart_summary(db: Session, user_id: int) -> CartSummaryResponse:
                 original_price=prod.original_price,
                 discounted_price=prod.discounted_price,
                 discount_percentage=prod.discount_percentage,
-                quantity=ci.quantity,
+                quantity=qty,
                 stock_quantity=prod.stock_quantity,
                 is_available=is_available,
                 line_mrp_total=line_mrp,
@@ -93,6 +93,20 @@ def build_cart_summary(db: Session, user_id: int) -> CartSummaryResponse:
         final_amount=final_amount,
         has_stock_issues=has_stock_issues,
     )
+
+
+def build_cart_summary(db: Session, user_id: int) -> CartSummaryResponse:
+    """Compute server-side Decimal pricing for the customer's cart."""
+    cart = get_or_create_cart(db, user_id)
+    return _summarize_line_items([(ci.id, ci.product, ci.quantity) for ci in cart.items])
+
+
+def build_buy_now_summary(
+    db: Session, *, product_id: int, quantity: int = 1
+) -> CartSummaryResponse:
+    """Compute server-side Decimal summary for direct single-product Buy Now checkout."""
+    product = _get_sellable_product(db, product_id)
+    return _summarize_line_items([(product.id, product, quantity)])
 
 
 def _get_sellable_product(db: Session, product_id: int) -> Product:

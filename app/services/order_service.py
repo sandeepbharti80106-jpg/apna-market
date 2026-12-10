@@ -1,7 +1,8 @@
 """Order placement, stock deduction, Razorpay verification, and cancellation services."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+import json
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session, joinedload
@@ -11,8 +12,12 @@ from app.models.order import Order, OrderItem
 from app.models.payment import Payment
 from app.models.product import Product
 from app.models.user import Address, User
-from app.services.cart_service import build_cart_summary, clear_cart
-from app.services.email_service import send_order_confirmation_email, send_order_status_email
+from app.services.cart_service import build_buy_now_summary, build_cart_summary, clear_cart
+from app.services.email_service import (
+    send_delivery_otp_email,
+    send_order_confirmation_email,
+    send_order_status_email,
+)
 from app.services.inventory_service import adjust_product_stock
 from app.services.payment_service import (
     create_razorpay_gateway_order,
@@ -20,6 +25,13 @@ from app.services.payment_service import (
     verify_razorpay_signature,
 )
 from app.utils.helpers import format_inr, generate_order_number
+from app.utils.security import (
+    encrypt_delivery_otp,
+    generate_numeric_otp,
+    hash_otp,
+    verify_otp_hash,
+)
+from app.utils.sms import dispatch_sms, mask_mobile_number
 
 
 def _get_customer_address(db: Session, user_id: int, address_id: int) -> Address:
@@ -40,8 +52,19 @@ def _get_customer_address(db: Session, user_id: int, address_id: int) -> Address
     return address
 
 
-def _validate_cart_for_checkout(db: Session, user_id: int):
-    summary = build_cart_summary(db, user_id)
+def _validate_items_for_checkout(
+    db: Session,
+    user_id: int,
+    *,
+    buy_now_product_id: int | None = None,
+    buy_now_quantity: int = 1,
+):
+    if buy_now_product_id is not None:
+        summary = build_buy_now_summary(
+            db, product_id=buy_now_product_id, quantity=buy_now_quantity
+        )
+    else:
+        summary = build_cart_summary(db, user_id)
     if not summary.items:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -50,7 +73,7 @@ def _validate_cart_for_checkout(db: Session, user_id: int):
     if summary.has_stock_issues:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Some cart items exceed available stock or are unavailable.",
+            detail="Some items exceed available stock or are unavailable.",
         )
     return summary
 
@@ -65,8 +88,15 @@ def _create_order_from_cart(
     idempotency_key: str | None,
     initial_order_status: str,
     initial_payment_status: str,
+    buy_now_product_id: int | None = None,
+    buy_now_quantity: int = 1,
 ) -> Order:
-    summary = _validate_cart_for_checkout(db, user.id)
+    summary = _validate_items_for_checkout(
+        db,
+        user.id,
+        buy_now_product_id=buy_now_product_id,
+        buy_now_quantity=buy_now_quantity,
+    )
 
     order = Order(
         order_number=generate_order_number(),
@@ -130,8 +160,10 @@ def place_cod_order(
     address_id: int,
     notes: str | None = None,
     idempotency_key: str | None = None,
+    buy_now_product_id: int | None = None,
+    buy_now_quantity: int = 1,
 ) -> Order:
-    """Place a Cash on Delivery order atomically, deducting stock and clearing cart."""
+    """Place a Cash on Delivery order atomically, deducting stock and clearing cart when applicable."""
     if idempotency_key:
         existing = (
             db.query(Order)
@@ -152,6 +184,8 @@ def place_cod_order(
         idempotency_key=idempotency_key,
         initial_order_status="confirmed",
         initial_payment_status="cod_pending",
+        buy_now_product_id=buy_now_product_id,
+        buy_now_quantity=buy_now_quantity,
     )
 
     order_items = db.query(OrderItem).filter(OrderItem.order_id == order.id).all()
@@ -183,7 +217,8 @@ def place_cod_order(
         )
     )
     db.commit()
-    clear_cart(db, user_id=user.id)
+    if buy_now_product_id is None:
+        clear_cart(db, user_id=user.id)
 
     order = (
         db.query(Order)
@@ -208,6 +243,8 @@ def initiate_razorpay_checkout(
     address_id: int,
     notes: str | None = None,
     idempotency_key: str | None = None,
+    buy_now_product_id: int | None = None,
+    buy_now_quantity: int = 1,
 ) -> dict:
     """Create pending order and backend Razorpay order (no stock deducted until verified)."""
     if idempotency_key:
@@ -239,6 +276,8 @@ def initiate_razorpay_checkout(
         idempotency_key=idempotency_key,
         initial_order_status="pending",
         initial_payment_status="pending",
+        buy_now_product_id=buy_now_product_id,
+        buy_now_quantity=buy_now_quantity,
     )
 
     amount_paise = int((order.total_amount * Decimal("100")).to_integral_value())
@@ -248,6 +287,8 @@ def initiate_razorpay_checkout(
         notes={"order_number": order.order_number, "user_id": str(user.id)},
     )
     rzp_order_id = rzp_order["id"]
+    payload_meta = dict(rzp_order)
+    payload_meta["checkout_mode"] = "buy_now" if buy_now_product_id is not None else "cart"
 
     db.add(
         Payment(
@@ -259,7 +300,7 @@ def initiate_razorpay_checkout(
             currency="INR",
             status="created",
             gateway_order_id=rzp_order_id,
-            raw_payload=sanitize_payment_payload(rzp_order),
+            raw_payload=sanitize_payment_payload(payload_meta),
         )
     )
     db.commit()
@@ -376,7 +417,14 @@ def complete_razorpay_payment(
     order.order_status = "confirmed"
 
     db.commit()
-    clear_cart(db, user_id=user.id)
+    checkout_mode = "cart"
+    if payment.raw_payload:
+        try:
+            checkout_mode = json.loads(payment.raw_payload).get("checkout_mode", "cart")
+        except Exception:
+            checkout_mode = "cart"
+    if checkout_mode != "buy_now":
+        clear_cart(db, user_id=user.id)
     db.refresh(order)
 
     send_order_confirmation_email(
@@ -472,6 +520,8 @@ def cancel_customer_order(
     order.order_status = "cancelled"
     order.cancelled_reason = reason
     order.cancelled_at = now
+    order.delivery_otp_hash = None
+    order.delivery_otp_encrypted = None
 
     for payment in order.payments:
         if payment.status == "captured":
@@ -486,3 +536,78 @@ def cancel_customer_order(
     db.refresh(order)
     send_order_status_email(user.email, user.full_name, order.order_number, "cancelled")
     return order
+
+
+def issue_delivery_otp(db: Session, order: Order) -> str:
+    """Generate a 6-digit delivery confirmation OTP and dispatch via mobile SMS & email."""
+    if order.order_status in {"delivered", "cancelled"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot send delivery OTP for a {order.order_status} order.",
+        )
+
+    otp = generate_numeric_otp(6)
+    now = datetime.now(timezone.utc)
+    subject_key = f"order:{order.id}:{order.shipping_mobile}"
+
+    order.delivery_otp_hash = hash_otp(subject_key, "delivery_confirmation", otp)
+    order.delivery_otp_encrypted = encrypt_delivery_otp(otp, order.id)
+    order.delivery_otp_sent_at = now
+    order.delivery_otp_expires_at = now + timedelta(hours=settings.DELIVERY_OTP_EXPIRE_HOURS)
+    order.delivery_otp_attempts = 0
+    order.delivery_otp_verified_at = None
+
+    sms_text = (
+        f"Apna Market: Your delivery confirmation OTP for order {order.order_number} is {otp}. "
+        "Share this OTP with our delivery partner only after receiving your package."
+    )
+    dispatch_sms(order.shipping_mobile, sms_text)
+
+    if order.user:
+        send_delivery_otp_email(
+            order.user.email,
+            order.user.full_name,
+            order.order_number,
+            mask_mobile_number(order.shipping_mobile),
+            otp,
+        )
+    return otp
+
+
+def verify_delivery_otp_for_order(db: Session, order: Order, submitted_otp: str) -> None:
+    """Verify submitted 6-digit delivery confirmation OTP in constant time."""
+    if not order.delivery_otp_hash:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Delivery OTP has not been sent yet. Mark order as Shipped or click Send Delivery OTP first.",
+        )
+
+    now = datetime.now(timezone.utc)
+    expires_at = order.delivery_otp_expires_at
+    if expires_at is not None:
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=timezone.utc)
+        if expires_at < now:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Delivery OTP has expired. Please send a fresh OTP to customer mobile.",
+            )
+
+    if order.delivery_otp_attempts >= 5:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Maximum delivery OTP attempts exceeded. Please resend a new OTP.",
+        )
+
+    subject_key = f"order:{order.id}:{order.shipping_mobile}"
+    if not verify_otp_hash(subject_key, "delivery_confirmation", submitted_otp, order.delivery_otp_hash):
+        order.delivery_otp_attempts += 1
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid delivery confirmation OTP.",
+        )
+
+    order.delivery_otp_hash = None
+    order.delivery_otp_encrypted = None
+    order.delivery_otp_verified_at = now

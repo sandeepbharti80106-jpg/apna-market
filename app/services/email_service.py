@@ -75,3 +75,28 @@ def send_order_status_email(
         "Visit My Orders on Apna Market for full details."
     )
     return dispatch_email(to_email, subject, text_body)
+
+
+def send_delivery_otp_email(
+    to_email: str,
+    full_name: str,
+    order_number: str,
+    masked_mobile: str,
+    otp: str,
+) -> bool:
+    """Send 6-digit delivery confirmation OTP email alongside mobile SMS."""
+    subject = f"{settings.APP_NAME} - Delivery OTP for Order {order_number}"
+    text_body = (
+        f"Hello {full_name},\n\n"
+        f"Your order {order_number} is out for delivery!\n"
+        f"Your Delivery Confirmation OTP (also sent to {masked_mobile}) is: {otp}\n"
+        "Share this OTP with the delivery partner ONLY after receiving your order."
+    )
+    html_body = (
+        f"<p>Hello <strong>{full_name}</strong>,</p>"
+        f"<p>Your order <strong>{order_number}</strong> is out for delivery.</p>"
+        f"<p>Delivery Confirmation OTP (sent to {masked_mobile}): "
+        f"<span style='font-size:20px;font-weight:bold;letter-spacing:3px;'>{otp}</span></p>"
+        "<p>Share this OTP with the delivery partner <strong>only after receiving your order</strong>.</p>"
+    )
+    return dispatch_email(to_email, subject, text_body, html_body)

@@ -28,24 +28,15 @@ env/
 
 # Environment & Secrets
 .env
-.env.*
-!.env.example
-*.pem
-*.key
-*.crt
-*.p12
+.env.local
+.env.production
 
 # Databases
 *.db
 *.sqlite
 *.sqlite3
 
-# Uploaded user media (keep placeholder directory structure only)
-uploads/*
-!uploads/.gitkeep
-!uploads/products/
-!uploads/categories/
-!uploads/banners/
+# Uploaded user media
 uploads/products/*
 uploads/categories/*
 uploads/banners/*

@@ -145,3 +145,19 @@ def test_admin_crud_categories_products_banners_and_image_validation(
     ):
         page = client.get(path)
         assert page.status_code == 200, f"Failed rendering {path}"
+
+    # Verify Edit button appears after Delete on /admin/banners and /admin/categories
+    banners_html = client.get("/admin/banners").text
+    assert banners_html.index("Delete</button>") < banners_html.index("openEditBanner(this)")
+    cats_html = client.get("/admin/categories").text
+    assert cats_html.index("Delete</button>") < cats_html.index("openEditCat(this)")
+
+    # Verify banner update via PUT API
+    banner_id = banner_res.json()["id"]
+    upd_banner = client.put(
+        f"/api/admin/banners/{banner_id}",
+        json={"title": "Updated Harvest Deals", "subtitle": "Flat 25% off", "display_order": 2},
+        headers=headers,
+    )
+    assert upd_banner.status_code == 200
+    assert upd_banner.json()["title"] == "Updated Harvest Deals"

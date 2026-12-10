@@ -9,14 +9,27 @@
     <div style="display:grid;gap:12px;">
       {% for b in banners %}
       <div style="border:1px solid var(--admin-border);border-radius:10px;padding:12px;">
-        <img src="{{ b.image_url }}" style="width:100%;height:110px;object-fit:cover;border-radius:8px;margin-bottom:8px;">
+        <img src="{{ b.image_url }}" alt="{{ b.title }}" style="width:100%;height:110px;object-fit:cover;border-radius:8px;margin-bottom:8px;">
         <strong>{{ b.title }}</strong>
         <div style="font-size:0.84rem;color:var(--admin-muted);margin-bottom:8px;">{{ b.subtitle or '' }}</div>
-        <div style="display:flex;gap:8px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-outline btn-sm" onclick="toggleBanner({{ b.id }}, {{ 'false' if b.is_active else 'true' }})">
             {% if b.is_active %}Disable{% else %}Enable{% endif %}
           </button>
           <button type="button" class="btn btn-danger btn-sm" onclick="deleteBanner({{ b.id }})">Delete</button>
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            data-banner-id="{{ b.id }}"
+            data-banner-title="{{ b.title }}"
+            data-banner-subtitle="{{ b.subtitle or '' }}"
+            data-banner-badge="{{ b.badge_text or '' }}"
+            data-banner-link="{{ b.link_url or '/products' }}"
+            data-banner-image="{{ b.image_url }}"
+            data-banner-order="{{ b.display_order }}"
+            data-banner-active="{{ '1' if b.is_active else '0' }}"
+            onclick="openEditBanner(this)"
+          >Edit</button>
         </div>
       </div>
       {% else %}
@@ -39,6 +52,33 @@
       <button type="submit" class="btn btn-primary">Upload &amp; Create Banner</button>
     </form>
   </section>
+</div>
+
+<div id="edit-banner-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:100;align-items:center;justify-content:center;padding:16px;">
+  <div class="panel" style="width:100%;max-width:520px;margin:0;max-height:92vh;overflow-y:auto;">
+    <div class="panel-header">
+      <h2 class="panel-title">Edit Promotional Banner</h2>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeEditBanner()">✕</button>
+    </div>
+    <div id="edit-banner-alert" class="alert alert-error" style="display:none;"></div>
+    <form id="edit-banner-form">
+      <input type="hidden" id="eb-id">
+      <div style="margin-bottom:12px;">
+        <img id="eb-preview" src="" alt="Current banner" style="width:100%;height:110px;object-fit:cover;border-radius:8px;border:1px solid var(--admin-border);">
+      </div>
+      <div class="form-field"><label>Banner Title *</label><input id="eb-title" class="form-control" required minlength="2"></div>
+      <div class="form-field"><label>Subtitle</label><input id="eb-sub" class="form-control"></div>
+      <div class="form-field"><label>Badge Text</label><input id="eb-badge" class="form-control"></div>
+      <div class="form-field"><label>Target Link URL</label><input id="eb-link" class="form-control"></div>
+      <div class="form-field"><label>Replace Banner Image (Optional)</label><input id="eb-file" type="file" accept="image/jpeg,image/png,image/webp" class="form-control"></div>
+      <div class="form-field"><label>Display Order</label><input id="eb-order" type="number" min="0" class="form-control"></div>
+      <div class="form-field"><label><input id="eb-active" type="checkbox"> Active on Homepage</label></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" onclick="closeEditBanner()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
 </div>
 {% endblock %}
 
@@ -69,6 +109,59 @@ document.getElementById("add-banner-form").addEventListener("submit", async func
     window.location.reload();
   } catch (err) {
     box.className = "alert alert-error";
+    box.textContent = err.message;
+    box.style.display = "block";
+  }
+});
+
+function openEditBanner(btn) {
+  document.getElementById("edit-banner-alert").style.display = "none";
+  document.getElementById("eb-id").value = btn.dataset.bannerId;
+  document.getElementById("eb-title").value = btn.dataset.bannerTitle || "";
+  document.getElementById("eb-sub").value = btn.dataset.bannerSubtitle || "";
+  document.getElementById("eb-badge").value = btn.dataset.bannerBadge || "";
+  document.getElementById("eb-link").value = btn.dataset.bannerLink || "/products";
+  document.getElementById("eb-order").value = btn.dataset.bannerOrder || "0";
+  document.getElementById("eb-active").checked = btn.dataset.bannerActive === "1";
+  document.getElementById("eb-preview").src = btn.dataset.bannerImage || "";
+  document.getElementById("eb-file").value = "";
+  document.getElementById("edit-banner-modal").style.display = "flex";
+}
+
+function closeEditBanner() {
+  document.getElementById("edit-banner-modal").style.display = "none";
+}
+
+document.getElementById("edit-banner-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const box = document.getElementById("edit-banner-alert");
+  box.style.display = "none";
+  const bannerId = document.getElementById("eb-id").value;
+  try {
+    const payload = {
+      title: document.getElementById("eb-title").value,
+      subtitle: document.getElementById("eb-sub").value || null,
+      badge_text: document.getElementById("eb-badge").value || null,
+      link_url: document.getElementById("eb-link").value || "/products",
+      display_order: Number(document.getElementById("eb-order").value),
+      is_active: document.getElementById("eb-active").checked
+    };
+    const fileInput = document.getElementById("eb-file");
+    if (fileInput.files && fileInput.files[0]) {
+      const fd = new FormData();
+      fd.append("file", fileInput.files[0]);
+      const uploadRes = await window.AdminApp.adminFetch("/api/admin/banners/upload-image", {
+        method: "POST",
+        body: fd
+      });
+      payload.image_url = uploadRes.image_url;
+    }
+    await window.AdminApp.adminFetch("/api/admin/banners/" + bannerId, {
+      method: "PUT",
+      body: JSON.stringify(payload)
+    });
+    window.location.reload();
+  } catch (err) {
     box.textContent = err.message;
     box.style.display = "block";
   }

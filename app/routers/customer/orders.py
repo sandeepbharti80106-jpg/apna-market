@@ -7,7 +7,12 @@ from app.database import get_db
 from app.dependencies.permissions import require_customer
 from app.models.order import Order
 from app.models.user import User
-from app.schemas.order import CheckoutRequest, OrderCancelRequest, OrderResponse
+from app.schemas.order import (
+    CheckoutRequest,
+    CustomerOrderResponse,
+    OrderCancelRequest,
+    OrderResponse,
+)
 from app.schemas.payment import (
     PaymentResponse,
     RazorpayCreateOrderRequest,
@@ -22,31 +27,43 @@ from app.services.order_service import (
     place_cod_order,
 )
 from app.services.payment_service import verify_razorpay_webhook_signature
+from app.utils.security import decrypt_delivery_otp
 
 orders_router = APIRouter(prefix="/api/orders", tags=["Orders"])
 payments_router = APIRouter(prefix="/api/payments", tags=["Payments"])
 
 
-@orders_router.get("", response_model=list[OrderResponse])
+def _to_customer_order(order: Order) -> CustomerOrderResponse:
+    base = OrderResponse.model_validate(order).model_dump()
+    otp = (
+        decrypt_delivery_otp(order.delivery_otp_encrypted, order.id)
+        if order.order_status not in ("delivered", "cancelled") and order.delivery_otp_encrypted
+        else None
+    )
+    return CustomerOrderResponse(**base, delivery_otp=otp)
+
+
+@orders_router.get("", response_model=list[CustomerOrderResponse])
 def list_my_orders(
     db: Session = Depends(get_db),
     customer: User = Depends(require_customer),
-) -> list[Order]:
-    return (
+) -> list[CustomerOrderResponse]:
+    orders = (
         db.query(Order)
         .options(joinedload(Order.items))
         .filter(Order.user_id == customer.id)
         .order_by(Order.created_at.desc(), Order.id.desc())
         .all()
     )
+    return [_to_customer_order(order) for order in orders]
 
 
-@orders_router.get("/{order_id}", response_model=OrderResponse)
+@orders_router.get("/{order_id}", response_model=CustomerOrderResponse)
 def get_my_order(
     order_id: int,
     db: Session = Depends(get_db),
     customer: User = Depends(require_customer),
-) -> Order:
+) -> CustomerOrderResponse:
     order = (
         db.query(Order)
         .options(joinedload(Order.items))
@@ -55,7 +72,7 @@ def get_my_order(
     )
     if not order:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found.")
-    return order
+    return _to_customer_order(order)
 
 
 @orders_router.post("/checkout", response_model=OrderResponse, status_code=status.HTTP_201_CREATED)
@@ -75,6 +92,8 @@ def checkout_cod_order(
         address_id=payload.address_id,
         notes=payload.notes,
         idempotency_key=payload.idempotency_key,
+        buy_now_product_id=payload.buy_now_product_id,
+        buy_now_quantity=payload.buy_now_quantity,
     )
 
 
@@ -105,6 +124,8 @@ def razorpay_create_order(
         address_id=payload.address_id,
         notes=payload.notes,
         idempotency_key=payload.idempotency_key,
+        buy_now_product_id=payload.buy_now_product_id,
+        buy_now_quantity=payload.buy_now_quantity,
     )
 
 

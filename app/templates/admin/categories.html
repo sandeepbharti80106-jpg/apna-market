@@ -34,6 +34,16 @@
             <td style="white-space:nowrap;">
               <button type="button" class="btn btn-outline btn-sm" onclick="uploadCatImg({{ cat.id }})">Upload Img</button>
               <button type="button" class="btn btn-danger btn-sm" onclick="deleteCat({{ cat.id }})">Delete</button>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                data-cat-id="{{ cat.id }}"
+                data-cat-name="{{ cat.name }}"
+                data-cat-desc="{{ cat.description or '' }}"
+                data-cat-order="{{ cat.display_order }}"
+                data-cat-active="{{ '1' if cat.is_active else '0' }}"
+                onclick="openEditCat(this)"
+              >Edit</button>
             </td>
           </tr>
           {% else %}
@@ -59,6 +69,27 @@
     </form>
   </section>
 </div>
+
+<div id="edit-cat-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:100;align-items:center;justify-content:center;padding:16px;">
+  <div class="panel" style="width:100%;max-width:480px;margin:0;">
+    <div class="panel-header">
+      <h2 class="panel-title">Edit Category</h2>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeEditCat()">✕</button>
+    </div>
+    <div id="edit-cat-alert" class="alert alert-error" style="display:none;"></div>
+    <form id="edit-cat-form">
+      <input type="hidden" id="ec-id">
+      <div class="form-field"><label>Category Name *</label><input id="ec-name" class="form-control" required minlength="2"></div>
+      <div class="form-field"><label>Description</label><textarea id="ec-desc" class="form-control" rows="3"></textarea></div>
+      <div class="form-field"><label>Display Order</label><input id="ec-order" type="number" min="0" class="form-control"></div>
+      <div class="form-field"><label><input id="ec-active" type="checkbox"> Visible on Storefront</label></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" onclick="closeEditCat()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_scripts %}
@@ -79,6 +110,42 @@ document.getElementById("add-cat-form").addEventListener("submit", async functio
     window.location.reload();
   } catch (err) {
     box.className = "alert alert-error";
+    box.textContent = err.message;
+    box.style.display = "block";
+  }
+});
+
+function openEditCat(btn) {
+  document.getElementById("edit-cat-alert").style.display = "none";
+  document.getElementById("ec-id").value = btn.dataset.catId;
+  document.getElementById("ec-name").value = btn.dataset.catName || "";
+  document.getElementById("ec-desc").value = btn.dataset.catDesc || "";
+  document.getElementById("ec-order").value = btn.dataset.catOrder || "0";
+  document.getElementById("ec-active").checked = btn.dataset.catActive === "1";
+  document.getElementById("edit-cat-modal").style.display = "flex";
+}
+
+function closeEditCat() {
+  document.getElementById("edit-cat-modal").style.display = "none";
+}
+
+document.getElementById("edit-cat-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const box = document.getElementById("edit-cat-alert");
+  box.style.display = "none";
+  const catId = document.getElementById("ec-id").value;
+  try {
+    await window.AdminApp.adminFetch("/api/admin/categories/" + catId, {
+      method: "PUT",
+      body: JSON.stringify({
+        name: document.getElementById("ec-name").value,
+        description: document.getElementById("ec-desc").value || null,
+        display_order: Number(document.getElementById("ec-order").value),
+        is_active: document.getElementById("ec-active").checked
+      })
+    });
+    window.location.reload();
+  } catch (err) {
     box.textContent = err.message;
     box.style.display = "block";
   }

@@ -112,7 +112,10 @@
       <span>Total Payable</span><span>{{ format_inr(cart_summary.final_amount) }}</span>
     </div>
 
-    <button type="button" id="place-order-btn" class="btn btn-accent" style="width:100%;">Place Order</button>
+    <button type="button" id="place-order-btn" class="btn btn-accent" style="width:100%;" {% if cart_summary.has_stock_issues %}disabled{% endif %}>Place Order</button>
+    {% if cart_summary.has_stock_issues %}
+    <div class="alert alert-error" style="margin-top:12px;">Requested quantity is currently unavailable in stock.</div>
+    {% endif %}
   </aside>
 </div>
 {% endif %}
@@ -120,6 +123,8 @@
 
 {% block extra_scripts %}
 <script>
+const BUY_NOW_PRODUCT_ID = {{ buy_now_product_id if buy_now_product_id else 'null' }};
+const BUY_NOW_QUANTITY = {{ buy_now_quantity if buy_now_quantity else 1 }};
 function toggleAddressForm() {
   const form = document.getElementById("checkout-new-address-form");
   if (form) form.style.display = form.style.display === "none" ? "block" : "none";
@@ -175,7 +180,9 @@ if (placeBtn) {
             address_id: Number(selectedAddr.value),
             payment_method: "cod",
             notes: notes,
-            idempotency_key: idemKey
+            idempotency_key: idemKey,
+            buy_now_product_id: BUY_NOW_PRODUCT_ID,
+            buy_now_quantity: BUY_NOW_QUANTITY
           })
         });
         window.location.href = "/my-orders";
@@ -187,7 +194,9 @@ if (placeBtn) {
         body: JSON.stringify({
           address_id: Number(selectedAddr.value),
           notes: notes,
-          idempotency_key: idemKey
+          idempotency_key: idemKey,
+          buy_now_product_id: BUY_NOW_PRODUCT_ID,
+          buy_now_quantity: BUY_NOW_QUANTITY
         })
       });
 

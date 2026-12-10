@@ -83,6 +83,7 @@
 
         {% if product.stock_quantity > 0 %}
         <button type="button" class="mini-add-btn" data-add-cart="{{ product.id }}">+ Add to Cart</button>
+        <a href="/checkout?buy_now={{ product.id }}&qty=1" class="mini-order-btn" data-place-order="{{ product.id }}">Place Order</a>
         {% else %}
         <button type="button" class="mini-add-btn" disabled>Out of Stock</button>
         {% endif %}
@@ -131,6 +132,7 @@
         </div>
         {% if product.stock_quantity > 0 %}
         <button type="button" class="mini-add-btn" data-add-cart="{{ product.id }}">+ Add to Cart</button>
+        <a href="/checkout?buy_now={{ product.id }}&qty=1" class="mini-order-btn" data-place-order="{{ product.id }}">Place Order</a>
         {% else %}
         <button type="button" class="mini-add-btn" disabled>Out of Stock</button>
         {% endif %}

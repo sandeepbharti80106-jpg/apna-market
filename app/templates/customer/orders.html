@@ -23,6 +23,38 @@
       </div>
     </div>
 
+    {% if order.order_status != 'cancelled' %}
+    {% set steps = ['pending', 'confirmed', 'processing', 'shipped', 'delivered'] %}
+    {% set cur_idx = steps.index(order.order_status) if order.order_status in steps else 0 %}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border);font-size:0.78rem;">
+      {% for st in steps %}
+      <span style="padding:3px 10px;border-radius:999px;font-weight:700;{% if loop.index0 <= cur_idx %}background:#dbeafe;color:#1e3a8a;{% else %}background:#f1f5f9;color:#64748b;{% endif %}">
+        {% if loop.index0 <= cur_idx %}✓ {% endif %}{{ st|title }}
+      </span>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if order.order_status not in ['delivered', 'cancelled'] and delivery_otps.get(order.id) %}
+    <div class="alert alert-info" style="margin:12px 0 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+      <div>
+        <strong>Delivery Confirmation OTP</strong> (sent to {{ order.masked_shipping_mobile }}):
+        <div style="font-size:0.84rem;">Share this PIN with our delivery partner <strong>only after receiving your order</strong>.</div>
+      </div>
+      <span style="font-size:1.35rem;font-weight:800;letter-spacing:4px;background:#fff;padding:6px 14px;border-radius:8px;border:1.5px solid #93c5fd;color:#1e3a8a;">
+        {{ delivery_otps.get(order.id) }}
+      </span>
+    </div>
+    {% elif order.order_status in ['pending', 'confirmed', 'processing', 'shipped'] %}
+    <div style="margin:12px 0 0;padding:8px 12px;border-radius:8px;background:#f8fafc;border:1px dashed var(--border-strong);font-size:0.84rem;color:var(--text-muted);">
+      Delivery Confirmation OTP will appear here once the store marks your order as <strong>Shipped</strong> (or sends the Delivery OTP).
+    </div>
+    {% elif order.order_status == 'delivered' and order.delivery_otp_verified_at %}
+    <div class="alert alert-success" style="margin:12px 0 0;font-size:0.86rem;">
+      ✓ Delivery confirmed via mobile OTP on {{ order.delivery_otp_verified_at.strftime('%d %b %Y, %I:%M %p') }}.
+    </div>
+    {% endif %}
+
     <div style="display:grid;gap:8px;padding:12px 0;">
       {% for item in order.items %}
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.92rem;">

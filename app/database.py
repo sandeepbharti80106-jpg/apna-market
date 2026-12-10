@@ -27,17 +27,10 @@ def build_engine(database_url: str | None = None, echo: bool | None = None) -> E
     if is_sqlite:
         engine_kwargs["connect_args"] = {"check_same_thread": False}
     else:
-        connect_args: dict[str, Any] = {"connect_timeout": settings.DB_CONNECT_TIMEOUT}
-        if settings.DB_SSL_MODE.strip() and "sslmode=" not in url.lower():
-            connect_args["sslmode"] = settings.DB_SSL_MODE.strip()
-        elif ".neon.tech" in url.lower() and "sslmode=" not in url.lower():
-            connect_args["sslmode"] = "require"
-        engine_kwargs["connect_args"] = connect_args
+        engine_kwargs["connect_args"] = {"connect_timeout": 5}
         engine_kwargs["pool_pre_ping"] = True
-        engine_kwargs["pool_size"] = settings.DB_POOL_SIZE
-        engine_kwargs["max_overflow"] = settings.DB_MAX_OVERFLOW
-        engine_kwargs["pool_timeout"] = settings.DB_POOL_TIMEOUT
-        engine_kwargs["pool_recycle"] = settings.DB_POOL_RECYCLE
+        engine_kwargs["pool_size"] = 10
+        engine_kwargs["max_overflow"] = 20
 
     db_engine = create_engine(url, **engine_kwargs)
 

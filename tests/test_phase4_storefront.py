@@ -67,6 +67,8 @@ def test_wireframe_homepage_shows_three_categories_with_12_products_each(
 
     # Each of the 3 panels shows 12 mini-product-cards (36 total on homepage)
     assert html.count('class="mini-product-card"') == 36
+    assert html.count('class="mini-order-btn"') == 36
+    assert "Place Order" in html
     assert "View More Grocery" in html
     assert "View More Hardware" in html
     assert "View More Gift" in html

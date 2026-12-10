@@ -11,6 +11,8 @@ class CheckoutRequest(BaseModel):
     payment_method: str = Field(pattern=r"^(cod|razorpay)$")
     notes: str | None = Field(default=None, max_length=500)
     idempotency_key: str | None = Field(default=None, max_length=100)
+    buy_now_product_id: int | None = Field(default=None, gt=0)
+    buy_now_quantity: int = Field(default=1, ge=1, le=50)
 
 
 class OrderCancelRequest(BaseModel):
@@ -22,6 +24,7 @@ class OrderStatusUpdateRequest(BaseModel):
         pattern=r"^(pending|confirmed|processing|shipped|delivered|cancelled)$"
     )
     reason: str | None = Field(default=None, max_length=300)
+    delivery_otp: str | None = Field(default=None, pattern=r"^\d{6}$")
 
 
 class OrderItemResponse(BaseModel):
@@ -64,5 +67,15 @@ class OrderResponse(BaseModel):
     cancelled_reason: str | None
     cancelled_at: datetime | None
     delivered_at: datetime | None
+    delivery_otp_sent_at: datetime | None = None
+    delivery_otp_verified_at: datetime | None = None
+    delivery_otp_sent: bool = False
+    masked_shipping_mobile: str = ""
     created_at: datetime
     items: list[OrderItemResponse] = []
+
+
+class CustomerOrderResponse(OrderResponse):
+    """Customer-scoped order payload exposing active delivery confirmation OTP only to owner."""
+
+    delivery_otp: str | None = None

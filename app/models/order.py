@@ -72,6 +72,14 @@ class Order(Base, TimestampMixin):
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    # Mobile delivery confirmation OTP tracking
+    delivery_otp_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    delivery_otp_encrypted: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    delivery_otp_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    delivery_otp_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    delivery_otp_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    delivery_otp_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     user: Mapped["User"] = relationship("User", back_populates="orders")
     items: Mapped[list["OrderItem"]] = relationship(
         "OrderItem", back_populates="order", cascade="all, delete-orphan", order_by="OrderItem.id"
@@ -79,6 +87,17 @@ class Order(Base, TimestampMixin):
     payments: Mapped[list["Payment"]] = relationship(
         "Payment", back_populates="order", cascade="all, delete-orphan", order_by="Payment.id"
     )
+
+    @property
+    def delivery_otp_sent(self) -> bool:
+        return bool(self.delivery_otp_hash and not self.delivery_otp_verified_at)
+
+    @property
+    def masked_shipping_mobile(self) -> str:
+        cleaned = (self.shipping_mobile or "").strip()
+        if len(cleaned) <= 4:
+            return "****"
+        return "*" * (len(cleaned) - 4) + cleaned[-4:]
 
 
 class OrderItem(Base, TimestampMixin):

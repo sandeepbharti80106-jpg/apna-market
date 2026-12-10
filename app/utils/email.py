@@ -8,6 +8,12 @@ from dataclasses import dataclass
 from app.config import settings
 
 logger = logging.getLogger("apna_market.email")
+if not logger.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
+    logger.addHandler(_handler)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
 
 
 @dataclass

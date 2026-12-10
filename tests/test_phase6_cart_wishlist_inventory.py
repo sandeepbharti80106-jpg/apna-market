@@ -5,6 +5,7 @@ from decimal import Decimal
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.models.category import Category
 from app.models.product import Product
 
@@ -60,9 +61,9 @@ def _create_sample_products(db: Session) -> tuple[Product, Product]:
 
 
 def test_cart_calculations_and_stock_limits(
-    client: TestClient, db_session: Session
+    client: TestClient, db_session: Session, monkeypatch
 ) -> None:
-    """Verify cart add/update/remove, shipping threshold, and oversell prevention."""
+    """Verify cart add/update/remove, shipping skip/threshold toggle, and oversell prevention."""
     p1, p2 = _create_sample_products(db_session)
     headers = _register_and_login_customer(client)
 
@@ -74,7 +75,7 @@ def test_cart_calculations_and_stock_limits(
     )
     assert oos.status_code == 400
 
-    # Add 2 units of p1 (subtotal = 400.00 < 499.00 => shipping 49.00)
+    # Add 2 units of p1 (subtotal = 400.00; shipping skipped by default => 0.00)
     add1 = client.post(
         "/api/cart/items",
         json={"product_id": p1.id, "quantity": 2},
@@ -86,8 +87,14 @@ def test_cart_calculations_and_stock_limits(
     assert Decimal(summary["subtotal_mrp"]) == Decimal("500.00")
     assert Decimal(summary["discount_amount"]) == Decimal("100.00")
     assert Decimal(summary["subtotal"]) == Decimal("400.00")
-    assert Decimal(summary["shipping_charge"]) == Decimal("49.00")
-    assert Decimal(summary["final_amount"]) == Decimal("449.00")
+    assert Decimal(summary["shipping_charge"]) == Decimal("0.00")
+    assert Decimal(summary["final_amount"]) == Decimal("400.00")
+
+    # Verify future shipping charge re-enabling works via DEFAULT_SHIPPING_CHARGE setting
+    monkeypatch.setattr(settings, "DEFAULT_SHIPPING_CHARGE", Decimal("49.00"))
+    with_shipping = client.get("/api/cart", headers=headers).json()
+    assert Decimal(with_shipping["shipping_charge"]) == Decimal("49.00")
+    assert Decimal(with_shipping["final_amount"]) == Decimal("449.00")
 
     # Exceeding available stock (3) is blocked
     too_many = client.post(
@@ -97,7 +104,7 @@ def test_cart_calculations_and_stock_limits(
     )
     assert too_many.status_code == 400
 
-    # Update quantity to 3 (subtotal = 600.00 >= 499.00 => FREE shipping)
+    # Update quantity to 3 (subtotal = 600.00 >= 499.00 => FREE shipping even when fee enabled)
     item_id = summary["items"][0]["id"]
     upd = client.patch(
         f"/api/cart/items/{item_id}",

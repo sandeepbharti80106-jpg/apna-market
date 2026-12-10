@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session, joinedload
 
+from app.config import settings
 from app.database import get_db
 from app.dependencies.permissions import require_admin
 from app.models.order import Order
@@ -13,6 +14,7 @@ from app.models.user import AdminUser
 from app.schemas.order import OrderResponse, OrderStatusUpdateRequest
 from app.services.email_service import send_order_status_email
 from app.services.inventory_service import adjust_product_stock
+from app.services.order_service import issue_delivery_otp, verify_delivery_otp_for_order
 
 router = APIRouter(prefix="/api/admin/orders", tags=["Admin Orders"])
 
@@ -71,6 +73,32 @@ def admin_order_detail(
     }
 
 
+@router.post("/{order_id}/send-delivery-otp")
+def admin_send_delivery_otp(
+    order_id: int,
+    db: Session = Depends(get_db),
+    _admin: AdminUser = Depends(require_admin),
+) -> dict:
+    """Generate and send a 6-digit delivery confirmation OTP to the customer's mobile."""
+    order = (
+        db.query(Order)
+        .options(joinedload(Order.user))
+        .filter(Order.id == order_id)
+        .first()
+    )
+    if not order:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found.")
+
+    issue_delivery_otp(db, order)
+    db.commit()
+    db.refresh(order)
+    return {
+        "message": f"Delivery OTP sent to {order.masked_shipping_mobile}.",
+        "masked_mobile": order.masked_shipping_mobile,
+        "sent_at": order.delivery_otp_sent_at.isoformat() if order.delivery_otp_sent_at else None,
+    }
+
+
 @router.patch("/{order_id}/status", response_model=OrderResponse)
 def admin_update_order_status(
     order_id: int,
@@ -117,6 +145,8 @@ def admin_update_order_status(
                 )
         order.cancelled_at = now
         order.cancelled_reason = payload.reason or "Cancelled by administrator"
+        order.delivery_otp_hash = None
+        order.delivery_otp_encrypted = None
         for payment in order.payments:
             if payment.status == "captured":
                 payment.status = "refunded"
@@ -126,7 +156,23 @@ def admin_update_order_status(
                 payment.status = "cancelled"
                 order.payment_status = "cancelled"
 
+    elif new_status == "shipped" and previous_status != "shipped":
+        if previous_status == "delivered":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Delivered orders cannot revert to shipped.",
+            )
+        if not order.delivery_otp_hash:
+            issue_delivery_otp(db, order)
+
     elif new_status == "delivered" and previous_status != "delivered":
+        if settings.REQUIRE_DELIVERY_OTP:
+            if not payload.delivery_otp:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Customer mobile Delivery OTP is required to mark order as delivered.",
+                )
+            verify_delivery_otp_for_order(db, order, payload.delivery_otp)
         order.delivered_at = now
         if order.payment_method == "cod":
             order.payment_status = "paid"
