@@ -25,7 +25,7 @@ from app.services.product_service import (
     get_related_products,
     search_products,
 )
-from app.utils.helpers import format_inr
+from app.utils.helpers import format_inr, get_category_visual
 from app.utils.security import decrypt_delivery_otp
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent.parent / "templates"
@@ -79,6 +79,7 @@ def _base_context(
         "active_category_id": active_category_id,
         "search_query": search_query,
         "format_inr": format_inr,
+        "get_category_visual": get_category_visual,
     }
 
 
@@ -99,8 +100,8 @@ def customer_home_page(
     return templates.TemplateResponse(request, "customer/home.html", ctx)
 
 
-@router.get("/products", response_class=HTMLResponse)
-def customer_products_page(
+@router.get("/search", response_class=HTMLResponse)
+def customer_search_page(
     request: Request,
     q: str | None = Query(default=None),
     category_id: str | None = Query(default=None),
@@ -112,6 +113,9 @@ def customer_products_page(
     db: Session = Depends(get_db),
     customer: User | None = Depends(get_current_customer_optional),
 ):
+    if not q or not q.strip():
+        return RedirectResponse(url="/#shop-by-category", status_code=status.HTTP_302_FOUND)
+
     parsed_cat_id = int(category_id) if category_id and category_id.isdigit() else None
     parsed_min = Decimal(min_price) if min_price and min_price.strip() else None
     parsed_max = Decimal(max_price) if max_price and max_price.strip() else None
@@ -119,7 +123,7 @@ def customer_products_page(
 
     products, total = search_products(
         db,
-        q=q,
+        q=q.strip(),
         category_id=parsed_cat_id,
         min_price=parsed_min,
         max_price=parsed_max,
@@ -134,14 +138,14 @@ def customer_products_page(
         request,
         db,
         customer,
-        active_nav="products",
+        active_nav="search",
         active_category_id=parsed_cat_id,
-        search_query=q,
+        search_query=q.strip(),
     )
     ctx.update(
         {
-            "page_title": f'Search: "{q}"' if q else "All Products",
-            "form_action": "/products",
+            "page_title": f'Search: "{q.strip()}"',
+            "form_action": "/search",
             "locked_category": False,
             "selected_category_id": parsed_cat_id,
             "min_price": min_price or "",

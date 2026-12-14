@@ -62,26 +62,49 @@ def dispatch_email(
         logger.info("[EMAIL:%s] To=%s | Subject=%s | Body=%s", backend, to_email, subject, text_body)
         return True
 
-    if not settings.SMTP_HOST or not settings.SMTP_FROM_EMAIL:
-        logger.warning("SMTP settings incomplete; falling back to outbox log.")
+    smtp_host = settings.SMTP_HOST.strip()
+    smtp_username = settings.SMTP_USERNAME.strip()
+    smtp_password = settings.SMTP_PASSWORD
+    if "gmail" in smtp_host.lower():
+        smtp_password = smtp_password.replace(" ", "")
+
+    from_email = settings.SMTP_FROM_EMAIL.strip()
+    if (not from_email or from_email == "no-reply@apnamarket.com") and smtp_username:
+        from_email = smtp_username
+
+    if not smtp_host or not from_email:
+        logger.warning("SMTP settings incomplete (missing SMTP_HOST or SMTP_FROM_EMAIL).")
+        return False
+
+    if "gmail" in smtp_host.lower() and (not smtp_username or not smtp_password):
+        logger.error("Gmail SMTP requires SMTP_USERNAME and a 16-character Gmail App Password in .env.")
         return False
 
     msg = EmailMessage()
     msg["Subject"] = subject
-    msg["From"] = f"{settings.SMTP_FROM_NAME} <{settings.SMTP_FROM_EMAIL}>"
+    msg["From"] = f"{settings.SMTP_FROM_NAME} <{from_email}>"
     msg["To"] = to_email
     msg.set_content(text_body)
     if html_body:
         msg.add_alternative(html_body, subtype="html")
 
     try:
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as server:
-            if settings.SMTP_USE_TLS:
-                server.starttls()
-            if settings.SMTP_USERNAME and settings.SMTP_PASSWORD:
-                server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
-            server.send_message(msg)
+        if settings.SMTP_PORT == 465:
+            with smtplib.SMTP_SSL(smtp_host, settings.SMTP_PORT, timeout=15) as server:
+                if smtp_username and smtp_password:
+                    server.login(smtp_username, smtp_password)
+                server.send_message(msg)
+        else:
+            with smtplib.SMTP(smtp_host, settings.SMTP_PORT, timeout=15) as server:
+                if settings.SMTP_USE_TLS:
+                    server.starttls()
+                if smtp_username and smtp_password:
+                    server.login(smtp_username, smtp_password)
+                server.send_message(msg)
         return True
+    except smtplib.SMTPAuthenticationError as exc:  # pragma: no cover - network SMTP auth error
+        logger.error("SMTP authentication failed for %s (verify Gmail 16-char App Password): %s", smtp_username, exc)
+        return False
     except Exception as exc:  # pragma: no cover - network SMTP error path
         logger.error("Failed to send SMTP email to %s: %s", to_email, exc)
         return False

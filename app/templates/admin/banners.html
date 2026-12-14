@@ -24,7 +24,7 @@
             data-banner-title="{{ b.title }}"
             data-banner-subtitle="{{ b.subtitle or '' }}"
             data-banner-badge="{{ b.badge_text or '' }}"
-            data-banner-link="{{ b.link_url or '/products' }}"
+            data-banner-link="{{ b.link_url or '/#shop-by-category' }}"
             data-banner-image="{{ b.image_url }}"
             data-banner-order="{{ b.display_order }}"
             data-banner-active="{{ '1' if b.is_active else '0' }}"
@@ -45,7 +45,7 @@
       <div class="form-field"><label>Banner Title *</label><input id="b-title" class="form-control" required></div>
       <div class="form-field"><label>Subtitle</label><input id="b-sub" class="form-control"></div>
       <div class="form-field"><label>Badge Text (e.g. UP TO 40% OFF)</label><input id="b-badge" class="form-control"></div>
-      <div class="form-field"><label>Target Link URL</label><input id="b-link" class="form-control" value="/products"></div>
+      <div class="form-field"><label>Target Link URL</label><input id="b-link" class="form-control" value="/#shop-by-category"></div>
       <div class="form-field"><label>Banner Image (JPEG/PNG/WebP) *</label><input id="b-file" type="file" accept="image/jpeg,image/png,image/webp" class="form-control" required></div>
       <div class="form-field"><label>Display Order</label><input id="b-order" type="number" min="0" value="0" class="form-control"></div>
       <div class="form-field"><label><input id="b-active" type="checkbox" checked> Active on Homepage</label></div>
@@ -100,7 +100,7 @@ document.getElementById("add-banner-form").addEventListener("submit", async func
         title: document.getElementById("b-title").value,
         subtitle: document.getElementById("b-sub").value || null,
         badge_text: document.getElementById("b-badge").value || null,
-        link_url: document.getElementById("b-link").value || "/products",
+        link_url: document.getElementById("b-link").value || "/#shop-by-category",
         image_url: uploadRes.image_url,
         display_order: Number(document.getElementById("b-order").value),
         is_active: document.getElementById("b-active").checked
@@ -120,7 +120,7 @@ function openEditBanner(btn) {
   document.getElementById("eb-title").value = btn.dataset.bannerTitle || "";
   document.getElementById("eb-sub").value = btn.dataset.bannerSubtitle || "";
   document.getElementById("eb-badge").value = btn.dataset.bannerBadge || "";
-  document.getElementById("eb-link").value = btn.dataset.bannerLink || "/products";
+  document.getElementById("eb-link").value = btn.dataset.bannerLink || "/#shop-by-category";
   document.getElementById("eb-order").value = btn.dataset.bannerOrder || "0";
   document.getElementById("eb-active").checked = btn.dataset.bannerActive === "1";
   document.getElementById("eb-preview").src = btn.dataset.bannerImage || "";
@@ -142,7 +142,7 @@ document.getElementById("edit-banner-form").addEventListener("submit", async fun
       title: document.getElementById("eb-title").value,
       subtitle: document.getElementById("eb-sub").value || null,
       badge_text: document.getElementById("eb-badge").value || null,
-      link_url: document.getElementById("eb-link").value || "/products",
+      link_url: document.getElementById("eb-link").value || "/#shop-by-category",
       display_order: Number(document.getElementById("eb-order").value),
       is_active: document.getElementById("eb-active").checked
     };

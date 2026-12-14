@@ -22,7 +22,9 @@ def test_seed_script_populates_wireframe_3x12_storefront(
 
     home = client.get("/")
     assert home.status_code == 200
-    assert home.text.count('class="mini-product-card"') == 36
+    assert "Shop by Category" in home.text
+    assert home.text.count('class="category-tile"') == 3
+    assert "All Products" not in home.text
     for category_name in ("Grocery", "Hardware", "Gift"):
         assert category_name in home.text
 

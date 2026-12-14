@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Apna Market - Grocery, Hardware & Gifts{% endblock %}</title>
-  <link rel="stylesheet" href="/static/customer/css/storefront.css?v=20261210b">
+  <link rel="stylesheet" href="/static/customer/css/storefront.css?v=20261212">
   {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -16,7 +16,7 @@
           <span class="brand-name">apna <span>Market</span></span>
         </a>
 
-        <form class="nav-search" action="/products" method="get" role="search">
+        <form class="nav-search" action="/search" method="get" role="search">
           <input
             type="search"
             name="q"
@@ -81,7 +81,6 @@
 
       <div class="sub-nav">
         <a href="/" class="{% if active_nav == 'home' %}active{% endif %}">Home</a>
-        <a href="/products" class="{% if active_nav == 'products' %}active{% endif %}">All Products</a>
         {% for cat in nav_categories %}
         <a href="/categories/{{ cat.id }}" class="{% if active_category_id == cat.id %}active{% endif %}">{{ cat.name }}</a>
         {% endfor %}
@@ -104,7 +103,7 @@
         <strong>Apna Market</strong> — Your trusted single-seller store for Grocery, Hardware & Gifts.
       </div>
       <div>
-        <a href="/products">Shop Catalog</a> ·
+        <a href="/#shop-by-category">Categories</a> ·
         <a href="/cart">Cart</a> ·
         <a href="/wishlist">Wishlist</a> ·
         <a href="/my-orders">Track Orders</a>

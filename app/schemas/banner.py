@@ -10,7 +10,7 @@ class BannerCreate(BaseModel):
     subtitle: str | None = Field(default=None, max_length=300)
     badge_text: str | None = Field(default=None, max_length=80)
     image_url: str = Field(min_length=1, max_length=500)
-    link_url: str | None = Field(default="/products", max_length=500)
+    link_url: str | None = Field(default="/#shop-by-category", max_length=500)
     display_order: int = Field(default=0, ge=0, le=9999)
     is_active: bool = True
 

@@ -1,17 +1,17 @@
 {% extends "customer/base.html" %}
-{% block title %}{{ page_title or 'All Products' }} — Apna Market{% endblock %}
+{% block title %}{{ page_title or 'Products' }} — Apna Market{% endblock %}
 
 {% block content %}
 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
   <div>
-    <h1 style="margin:0;font-size:1.75rem;">{{ page_title or "All Products" }}</h1>
+    <h1 style="margin:0;font-size:1.75rem;">{{ page_title or "Products" }}</h1>
     <p style="margin:4px 0 0;color:var(--text-muted);">{{ total }} product(s) found</p>
   </div>
 </div>
 
 <div class="catalog-layout">
   <aside class="filter-sidebar">
-    <form method="get" action="{{ form_action or '/products' }}">
+    <form method="get" action="{{ form_action or '/' }}">
       <div class="filter-group">
         <label for="filter-q">Search Name</label>
         <input id="filter-q" class="form-control" type="text" name="q" value="{{ search_query or '' }}" placeholder="Rice, hammer, gift box...">
@@ -21,7 +21,7 @@
       <div class="filter-group">
         <label for="filter-cat">Category</label>
         <select id="filter-cat" class="form-control" name="category_id">
-          <option value="">All Categories</option>
+          <option value="">Any Category</option>
           {% for cat in nav_categories %}
           <option value="{{ cat.id }}" {% if selected_category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
           {% endfor %}
@@ -58,7 +58,7 @@
 
       <div style="display:flex;gap:8px;">
         <button type="submit" class="btn btn-primary" style="flex:1;">Apply Filters</button>
-        <a href="{{ form_action or '/products' }}" class="btn btn-outline">Reset</a>
+        <a href="{{ form_action if locked_category else '/' }}" class="btn btn-outline">Reset</a>
       </div>
     </form>
   </aside>
@@ -129,7 +129,7 @@
     <div class="empty-state">
       <h3>No matching products found</h3>
       <p style="color:var(--text-muted);">Try adjusting your search keywords or clearing price filters.</p>
-      <a href="/products" class="btn btn-primary">View All Products</a>
+      <a href="{{ form_action if locked_category else '/' }}" class="btn btn-primary">{{ 'Clear Filters' if locked_category else 'Browse Categories' }}</a>
     </div>
     {% endif %}
   </div>

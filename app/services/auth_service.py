@@ -215,9 +215,15 @@ def resend_customer_otp(db: Session, email: str, purpose: str) -> None:
     db.commit()
 
     if purpose == "email_verification":
-        send_verification_otp_email(user.email, user.full_name, otp)
+        sent = send_verification_otp_email(user.email, user.full_name, otp)
     else:
-        send_password_reset_otp_email(user.email, user.full_name, otp)
+        sent = send_password_reset_otp_email(user.email, user.full_name, otp)
+
+    if not sent and settings.EMAIL_BACKEND.strip().lower() == "smtp":
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Unable to send OTP email via SMTP. Check SMTP_USERNAME and Gmail App Password in .env.",
+        )
 
 
 def authenticate_customer(db: Session, payload: CustomerLoginRequest) -> tuple[User, str]:

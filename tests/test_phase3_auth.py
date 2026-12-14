@@ -201,3 +201,68 @@ def test_cookie_auth_csrf_protection(client: TestClient) -> None:
     me_ok = client.get("/api/auth/me")
     assert me_ok.status_code == 200
 
+
+def test_smtp_gmail_delivery_and_missing_credentials_feedback(
+    client: TestClient, monkeypatch
+) -> None:
+    """Verify Gmail App Password spacing, From fallback, and clear 502 error when SMTP fails."""
+    import smtplib
+    from app.config import settings
+
+    client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "SMTP Tester",
+            "email": "smtp@example.com",
+            "mobile_number": "9000088888",
+            "password": "SmtpPassword1",
+            "confirm_password": "SmtpPassword1",
+        },
+    )
+
+    # Missing Gmail credentials in SMTP mode surfaces 502 error clearly
+    monkeypatch.setattr(settings, "EMAIL_BACKEND", "smtp")
+    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.gmail.com")
+    monkeypatch.setattr(settings, "SMTP_USERNAME", "")
+    monkeypatch.setattr(settings, "SMTP_PASSWORD", "")
+
+    bad_smtp = client.post("/api/auth/forgot-password", json={"email": "smtp@example.com"})
+    assert bad_smtp.status_code == 502
+
+    # Valid Gmail App Password with spaces works and strips spaces + defaults From address
+    captured: dict = {}
+
+    class DummySMTP:
+        def __init__(self, host, port, timeout=15):
+            captured["host"] = host
+            captured["port"] = port
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def starttls(self):
+            captured["tls"] = True
+
+        def login(self, user, password):
+            captured["user"] = user
+            captured["password"] = password
+
+        def send_message(self, msg):
+            captured["from"] = msg["From"]
+            captured["to"] = msg["To"]
+
+    monkeypatch.setattr(smtplib, "SMTP", DummySMTP)
+    monkeypatch.setattr(settings, "SMTP_USERNAME", "sender@gmail.com")
+    monkeypatch.setattr(settings, "SMTP_PASSWORD", "abcd efgh ijkl mnop")
+    monkeypatch.setattr(settings, "SMTP_FROM_EMAIL", "no-reply@apnamarket.com")
+
+    ok_smtp = client.post("/api/auth/forgot-password", json={"email": "smtp@example.com"})
+    assert ok_smtp.status_code == 200
+    assert captured["password"] == "abcdefghijklmnop"
+    assert "sender@gmail.com" in captured["from"]
+    assert captured["to"] == "smtp@example.com"
+    assert captured.get("tls") is True
+

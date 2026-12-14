@@ -469,6 +469,100 @@ button, input, select, textarea {
   background: #fff;
 }
 
+/* ==================== SHOP BY CATEGORY SHOWCASE GRID ==================== */
+.category-showcase {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 34px 28px 42px;
+  box-shadow: var(--shadow-sm);
+  scroll-margin-top: 90px;
+}
+
+.category-showcase-header {
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.category-showcase-header h2 {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.3px;
+}
+
+.category-showcase-header p {
+  margin: 6px 0 0;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+}
+
+.category-showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(120px, 190px));
+  justify-content: center;
+  gap: 32px 40px;
+}
+
+.category-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: var(--text);
+  text-decoration: none;
+  padding: 8px 6px;
+  border-radius: var(--radius-md);
+  transition: transform 0.18s ease;
+}
+
+.category-tile:hover {
+  transform: translateY(-4px);
+}
+
+.category-tile-icon {
+  width: 98px;
+  height: 98px;
+  border-radius: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.category-tile:hover .category-tile-icon {
+  transform: scale(1.04);
+}
+
+.category-tile-icon img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 20px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+}
+
+.category-tile-name {
+  margin-top: 12px;
+  font-weight: 800;
+  font-size: 1.05rem;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.category-tile:hover .category-tile-name {
+  color: var(--primary);
+}
+
+.category-tile-count {
+  margin-top: 3px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
 /* ==================== WIREFRAME 3-CATEGORY SECTION ==================== */
 .wireframe-categories {
   display: grid;
@@ -1049,6 +1143,30 @@ button, input, select, textarea {
 }
 
 @media (max-width: 767px) {
+  .category-showcase {
+    padding: 24px 16px 30px;
+  }
+  .category-showcase-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 22px 14px;
+  }
+  .category-tile-icon {
+    width: 78px;
+    height: 78px;
+    border-radius: 24px;
+  }
+  .category-tile-icon svg {
+    width: 38px;
+    height: 38px;
+  }
+  .category-tile-icon img {
+    width: 58px;
+    height: 58px;
+    border-radius: 16px;
+  }
+  .category-tile-name {
+    font-size: 0.92rem;
+  }
   .category-products-grid,
   .catalog-grid {
     grid-template-columns: repeat(2, 1fr);

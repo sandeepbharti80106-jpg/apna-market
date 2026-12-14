@@ -39,7 +39,7 @@ def _seed_storefront(db: Session) -> dict[str, int]:
             subtitle="Save up to 35% on Grocery, Hardware and Gifts",
             badge_text="MEGA SALE",
             image_url="/static/customer/images/banner-placeholder.svg",
-            link_url="/products",
+            link_url="/#shop-by-category",
             display_order=1,
             is_active=True,
         )
@@ -48,16 +48,17 @@ def _seed_storefront(db: Session) -> dict[str, int]:
     return cats
 
 
-def test_wireframe_homepage_shows_three_categories_with_12_products_each(
+def test_homepage_shows_category_icon_grid_and_disables_all_products(
     client: TestClient, db_session: Session
 ) -> None:
-    """Verify homepage renders Grocery, Hardware, Gift each capped at 12 cards."""
+    """Verify homepage shows Shop by Category icon grid and removes/disables All Products."""
     cats = _seed_storefront(db_session)
     resp = client.get("/")
     assert resp.status_code == 200
     html = resp.text
 
     assert "Grand Opening Deals" in html
+    assert "Shop by Category" in html
     assert "Grocery" in html
     assert "Hardware" in html
     assert "Gift" in html
@@ -65,23 +66,30 @@ def test_wireframe_homepage_shows_three_categories_with_12_products_each(
     assert f'/categories/{cats["Hardware"]}' in html
     assert f'/categories/{cats["Gift"]}' in html
 
-    # Each of the 3 panels shows 12 mini-product-cards (36 total on homepage)
-    assert html.count('class="mini-product-card"') == 36
-    assert html.count('class="mini-order-btn"') == 36
-    assert "Place Order" in html
-    assert "View More Grocery" in html
-    assert "View More Hardware" in html
-    assert "View More Gift" in html
+    # Homepage uses category icon tiles without product cards or All Products links
+    assert html.count('class="category-tile"') == 3
+    assert 'class="mini-product-card"' not in html
+    assert "All Products" not in html
+    assert 'href="/products"' not in html
+
+    # Disabled /products catalog route returns 404
+    all_products_resp = client.get("/products")
+    assert all_products_resp.status_code == 404
 
 
 def test_catalog_search_filter_sort_and_product_detail(
     client: TestClient, db_session: Session
 ) -> None:
-    """Verify /products, /categories/{id}, /products/{id}, and /api/products filtering."""
+    """Verify /search, /categories/{id}, /products/{id}, and /api/products filtering."""
     cats = _seed_storefront(db_session)
 
+    # Empty /search redirects to homepage category grid (no All Products catalog)
+    empty_search = client.get("/search", follow_redirects=False)
+    assert empty_search.status_code == 302
+    assert empty_search.headers["location"] == "/#shop-by-category"
+
     # Search query
-    search_resp = client.get("/products?q=Hardware+Item+5")
+    search_resp = client.get("/search?q=Hardware+Item+5")
     assert search_resp.status_code == 200
     assert "Hardware Item 5" in search_resp.text
 

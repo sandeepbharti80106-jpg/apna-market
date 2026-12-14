@@ -6,7 +6,8 @@
   <div class="banner-slides">
     {% if banners %}
       {% for banner in banners %}
-      <a href="{{ banner.link_url or '/products' }}" class="banner-slide">
+      {% set banner_href = banner.link_url if banner.link_url and banner.link_url != '/products' else '#shop-by-category' %}
+      <a href="{{ banner_href }}" class="banner-slide">
         <img src="{{ banner.image_url }}" alt="{{ banner.title }}">
         <div class="banner-overlay">
           {% if banner.badge_text %}
@@ -21,13 +22,13 @@
       </a>
       {% endfor %}
     {% else %}
-      <a href="/products" class="banner-slide">
+      <a href="#shop-by-category" class="banner-slide">
         <img src="/static/customer/images/banner-placeholder.svg" alt="Apna Market Offers">
         <div class="banner-overlay">
           <span class="banner-badge">WELCOME TO APNA MARKET</span>
           <h1>Daily Grocery, Hardware &amp; Gifts</h1>
           <p>Fresh arrivals, verified quality, fast delivery &amp; Razorpay / COD checkout.</p>
-          <span class="btn btn-accent btn-sm" style="align-self:flex-start;">Explore Store →</span>
+          <span class="btn btn-accent btn-sm" style="align-self:flex-start;">Shop by Category →</span>
         </div>
       </a>
     {% endif %}
@@ -44,117 +45,97 @@
 </section>
 
 {% if category_sections %}
-<section class="wireframe-categories" aria-label="Featured Store Categories">
-  {% for section in category_sections[:3] %}
-  <article class="category-panel" id="category-{{ section.category.slug }}">
-    <div class="category-panel-header">
-      <h2 class="category-panel-title">{{ section.category.name }}</h2>
-      <span class="category-count-pill">{{ section.total_count }} items</span>
-    </div>
+<section class="category-showcase" id="shop-by-category" aria-label="Shop by Category">
+  <div class="category-showcase-header">
+    <h2>Shop by Category</h2>
+    <p>Category ke hisaab se — Pick a category to explore products</p>
+  </div>
 
-    {% if section.products %}
-    <div class="category-products-grid">
-      {% for product in section.products %}
-      <div class="mini-product-card">
-        <div class="mini-thumb">
-          <a href="/products/{{ product.id }}">
-            <img src="{{ product.primary_image_url }}" alt="{{ product.name }}" loading="lazy">
-          </a>
-          {% if product.discount_percentage > 0 %}
-          <span class="discount-pill">-{{ product.discount_percentage }}%</span>
-          {% endif %}
-          <button
-            type="button"
-            class="wish-icon-btn {% if product.id in wishlist_product_ids %}active{% endif %}"
-            data-toggle-wishlist="{{ product.id }}"
-            title="Save to Wishlist"
-            aria-label="Save {{ product.name }} to wishlist"
-          >♥</button>
-        </div>
-
-        <a href="/products/{{ product.id }}" class="mini-name" title="{{ product.name }}">{{ product.name }}</a>
-
-        <div class="mini-pricing">
-          <span class="price-now">{{ format_inr(product.discounted_price) }}</span>
-          {% if product.discounted_price < product.original_price %}
-          <span class="price-old">{{ format_inr(product.original_price) }}</span>
-          {% endif %}
-        </div>
-
-        {% if product.stock_quantity > 0 %}
-        <button type="button" class="mini-add-btn" data-add-cart="{{ product.id }}">+ Add to Cart</button>
-        <a href="/checkout?buy_now={{ product.id }}&qty=1" class="mini-order-btn" data-place-order="{{ product.id }}">Place Order</a>
+  <div class="category-showcase-grid">
+    {% for section in category_sections %}
+    {% set cat = section.category %}
+    {% set visual = get_category_visual(cat.name, cat.slug, loop.index0) %}
+    <a href="/categories/{{ cat.id }}" class="category-tile" id="category-{{ cat.slug }}">
+      <div class="category-tile-icon" style="background: {{ visual.bg }}; box-shadow: 0 12px 24px -8px {{ visual.shadow }};">
+        {% if cat.image_url %}
+        <img src="{{ cat.image_url }}" alt="{{ cat.name }}" loading="lazy">
+        {% elif visual.icon == 'grocery' %}
+        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
+          <path d="M12 16h8l6 24h22l5-16H22" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="rgba(255,255,255,0.22)"/>
+          <line x1="28" y1="24" x2="29" y2="40" stroke="rgba(255,255,255,0.85)" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="36" y1="24" x2="36" y2="40" stroke="rgba(255,255,255,0.85)" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="44" y1="24" x2="43" y2="40" stroke="rgba(255,255,255,0.85)" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="28" cy="48" r="4" fill="#e2e8f0" stroke="#ffffff" stroke-width="2"/>
+          <circle cx="46" cy="48" r="4" fill="#e2e8f0" stroke="#ffffff" stroke-width="2"/>
+        </svg>
+        {% elif visual.icon == 'hardware' %}
+        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
+          <path d="M41 15a10 10 0 0 0-12.6 12.6L16 40a4.2 4.2 0 1 0 6 6l12.4-12.4A10 10 0 0 0 47 21l-5.2 5.2-4-4L43 17a10 10 0 0 0-2-2z" fill="#ffffff"/>
+          <path d="M22 18l8 8-4 4-8-8 4-4zm17 17l11 11a3 3 0 0 1-4.2 4.2L34.8 39.2 39 35z" fill="rgba(255,255,255,0.82)"/>
+        </svg>
+        {% elif visual.icon == 'gift' %}
+        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
+          <rect x="14" y="26" width="36" height="8" rx="3" fill="#ffffff"/>
+          <rect x="17" y="34" width="30" height="17" rx="3" fill="rgba(255,255,255,0.88)"/>
+          <rect x="29" y="26" width="6" height="25" fill="#fde047"/>
+          <path d="M32 26c-6 0-10-4-10-7.5S25 14 28.5 16c2 1.2 3.5 5 3.5 10zm0 0c6 0 10-4 10-7.5S39 14 35.5 16c-2 1.2-3.5 5-3.5 10z" stroke="#fde047" stroke-width="3.5" fill="rgba(253,224,71,0.35)"/>
+        </svg>
+        {% elif visual.icon == 'dairy' %}
+        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
+          <path d="M20 14h24l-3 36a3 3 0 0 1-3 3H26a3 3 0 0 1-3-3l-3-36z" fill="rgba(255,255,255,0.35)" stroke="#ffffff" stroke-width="3"/>
+          <path d="M22 28h20l-1.8 21a2 2 0 0 1-2 2H25.8a2 2 0 0 1-2-2L22 28z" fill="#ffffff"/>
+        </svg>
+        {% elif visual.icon == 'fruits' %}
+        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
+          <path d="M32 22c-8-3-16 3-16 13 0 9 7 17 12.5 17 2 0 3-.8 3.5-.8s1.5.8 3.5.8c5.5 0 12.5-8 12.5-17 0-10-8-16-16-13z" fill="#ffffff"/>
+          <path d="M32 21c0-5 4-9 9-9 0 5-4 9-9 9z" fill="#a3e635"/>
+          <path d="M32 22v-7" stroke="#fef08a" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        {% elif visual.icon == 'food' %}
+        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
+          <path d="M14 32h36a18 18 0 0 1-36 0z" fill="#ffffff"/>
+          <rect x="24" y="48" width="16" height="4" rx="2" fill="rgba(255,255,255,0.85)"/>
+          <path d="M22 27c2-5 6-8 10-8s8 3 10 8H22z" fill="#fde047"/>
+        </svg>
+        {% elif visual.icon == 'medical' %}
+        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
+          <g transform="rotate(-45 32 32)">
+            <rect x="14" y="24" width="36" height="16" rx="8" fill="#fde047"/>
+            <path d="M32 24h10a8 8 0 0 1 0 16H32V24z" fill="#ffffff"/>
+          </g>
+        </svg>
+        {% elif visual.icon == 'fashion' %}
+        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
+          <path d="M24 14l4 6h8l4-6 6 5-5 11 7 18H16l7-18-5-11 6-5z" fill="#ffffff"/>
+        </svg>
+        {% elif visual.icon == 'electronics' %}
+        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
+          <rect x="20" y="12" width="24" height="40" rx="5" fill="#1e293b" stroke="#ffffff" stroke-width="3"/>
+          <rect x="25" y="18" width="6" height="6" rx="1.5" fill="#facc15"/>
+          <rect x="33" y="18" width="6" height="6" rx="1.5" fill="#38bdf8"/>
+          <rect x="25" y="27" width="6" height="6" rx="1.5" fill="#fb7185"/>
+          <rect x="33" y="27" width="6" height="6" rx="1.5" fill="#4ade80"/>
+          <circle cx="32" cy="45" r="2.2" fill="#e2e8f0"/>
+        </svg>
         {% else %}
-        <button type="button" class="mini-add-btn" disabled>Out of Stock</button>
+        <svg viewBox="0 0 64 64" width="46" height="46" fill="none" aria-hidden="true">
+          <rect x="14" y="14" width="16" height="16" rx="4" fill="#ffffff"/>
+          <rect x="34" y="14" width="16" height="16" rx="4" fill="rgba(255,255,255,0.85)"/>
+          <rect x="14" y="34" width="16" height="16" rx="4" fill="rgba(255,255,255,0.85)"/>
+          <rect x="34" y="34" width="16" height="16" rx="4" fill="#ffffff"/>
+        </svg>
         {% endif %}
       </div>
-      {% endfor %}
-    </div>
-    {% else %}
-    <div class="empty-state">
-      <p style="margin:0;color:var(--text-muted);">No products in {{ section.category.name }} yet.</p>
-    </div>
-    {% endif %}
-
-    <a href="/categories/{{ section.category.id }}" class="category-view-more">
-      View More {{ section.category.name }} →
+      <span class="category-tile-name">{{ cat.name }}</span>
+      <span class="category-tile-count">{{ section.total_count }} item{% if section.total_count != 1 %}s{% endif %}</span>
     </a>
-  </article>
-  {% endfor %}
+    {% endfor %}
+  </div>
 </section>
-
-{% if category_sections|length > 3 %}
-<section class="wireframe-categories" style="margin-top:22px;" aria-label="More Categories">
-  {% for section in category_sections[3:] %}
-  <article class="category-panel" id="category-{{ section.category.slug }}">
-    <div class="category-panel-header">
-      <h2 class="category-panel-title">{{ section.category.name }}</h2>
-      <span class="category-count-pill">{{ section.total_count }} items</span>
-    </div>
-    <div class="category-products-grid">
-      {% for product in section.products %}
-      <div class="mini-product-card">
-        <div class="mini-thumb">
-          <a href="/products/{{ product.id }}">
-            <img src="{{ product.primary_image_url }}" alt="{{ product.name }}" loading="lazy">
-          </a>
-          {% if product.discount_percentage > 0 %}
-          <span class="discount-pill">-{{ product.discount_percentage }}%</span>
-          {% endif %}
-          <button type="button" class="wish-icon-btn {% if product.id in wishlist_product_ids %}active{% endif %}" data-toggle-wishlist="{{ product.id }}" title="Wishlist">♥</button>
-        </div>
-        <a href="/products/{{ product.id }}" class="mini-name">{{ product.name }}</a>
-        <div class="mini-pricing">
-          <span class="price-now">{{ format_inr(product.discounted_price) }}</span>
-          {% if product.discounted_price < product.original_price %}
-          <span class="price-old">{{ format_inr(product.original_price) }}</span>
-          {% endif %}
-        </div>
-        {% if product.stock_quantity > 0 %}
-        <button type="button" class="mini-add-btn" data-add-cart="{{ product.id }}">+ Add to Cart</button>
-        <a href="/checkout?buy_now={{ product.id }}&qty=1" class="mini-order-btn" data-place-order="{{ product.id }}">Place Order</a>
-        {% else %}
-        <button type="button" class="mini-add-btn" disabled>Out of Stock</button>
-        {% endif %}
-      </div>
-      {% endfor %}
-    </div>
-    <a href="/categories/{{ section.category.id }}" class="category-view-more">View More {{ section.category.name }} →</a>
-  </article>
-  {% endfor %}
-</section>
-{% endif %}
-
-<div class="wireframe-explore-cue">
-  <a href="/products" class="explore-pill">
-    <span>Browse All Products</span>
-    <span>▼</span>
-  </a>
-</div>
 {% else %}
 <div class="empty-state">
   <h2>Storefront Catalog Coming Soon</h2>
-  <p>Categories and products added by the store administrator will appear here.</p>
+  <p>Categories added by the store administrator will appear here.</p>
 </div>
 {% endif %}
 {% endblock %}
