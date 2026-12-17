@@ -16,8 +16,8 @@
           <tr>
             <td>
               <div style="display:flex;align-items:center;gap:8px;">
-                {% if cat.image_url %}
-                <img src="{{ cat.image_url }}" style="width:36px;height:36px;border-radius:6px;object-fit:cover;">
+                {% if cat.display_image_url %}
+                <img src="{{ cat.display_image_url }}" alt="{{ cat.name }}" style="width:36px;height:36px;border-radius:6px;object-fit:cover;" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
                 {% endif %}
                 <div>
                   <strong>{{ cat.name }}</strong>

@@ -40,7 +40,7 @@
         <tr>
           <td>
             <div style="display:flex;align-items:center;gap:10px;">
-              <img src="{{ prod.primary_image_url }}" alt="{{ prod.name }}" style="width:42px;height:42px;border-radius:6px;object-fit:cover;border:1px solid var(--admin-border);">
+              <img src="{{ prod.primary_image_url }}" alt="{{ prod.name }}" style="width:42px;height:42px;border-radius:6px;object-fit:cover;border:1px solid var(--admin-border);" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
               <strong>{{ prod.name }}</strong>
             </div>
           </td>

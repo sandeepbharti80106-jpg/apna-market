@@ -9,6 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 from app.models.base import TimestampMixin
+from app.utils.images import PRODUCT_PLACEHOLDER_URL, resolve_image_url
 
 if TYPE_CHECKING:
     from app.models.payment import Payment
@@ -132,8 +133,10 @@ class OrderItem(Base, TimestampMixin):
     @property
     def display_image_url(self) -> str:
         """Return the best available product thumbnail URL for this order item."""
+        candidates: list[str | None] = []
         if self.product_image_url and "product-placeholder.svg" not in self.product_image_url:
-            return self.product_image_url
+            candidates.append(self.product_image_url)
         if self.product is not None and self.product.images:
-            return self.product.primary_image_url
-        return self.product_image_url or "/static/customer/images/product-placeholder.svg"
+            candidates.append(self.product.primary_image_url)
+            candidates.extend(img.image_url for img in self.product.images)
+        return resolve_image_url(candidates, PRODUCT_PLACEHOLDER_URL)

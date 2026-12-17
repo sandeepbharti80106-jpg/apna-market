@@ -64,12 +64,18 @@ class Settings(BaseSettings):
     SMTP_FROM_NAME: str = "Apna Market"
     SMTP_USE_TLS: bool = True
 
-    # File Uploads
+    # File Uploads & Cloudinary Storage
     UPLOAD_DIR: str = "uploads"
     MAX_UPLOAD_SIZE_MB: int = 5
     ALLOWED_IMAGE_TYPES: list[str] = Field(
         default_factory=lambda: ["image/jpeg", "image/png", "image/webp"]
     )
+    IMAGE_STORAGE_BACKEND: str = "auto"  # auto | cloudinary | local
+    CLOUDINARY_URL: str = ""
+    CLOUDINARY_CLOUD_NAME: str = ""
+    CLOUDINARY_API_KEY: str = ""
+    CLOUDINARY_API_SECRET: str = ""
+    CLOUDINARY_FOLDER: str = "apna-market"
 
     # Storefront & Order Business Rules
     FREE_SHIPPING_THRESHOLD: Decimal = Decimal("499.00")
@@ -150,6 +156,39 @@ class Settings(BaseSettings):
     @property
     def max_upload_bytes(self) -> int:
         return self.MAX_UPLOAD_SIZE_MB * 1024 * 1024
+
+    @property
+    def is_cloudinary_configured(self) -> bool:
+        def _has_value(val: str) -> bool:
+            cleaned = (val or "").strip()
+            if not cleaned:
+                return False
+            lowered = cleaned.lower()
+            return not (
+                lowered.startswith("your_")
+                or lowered.startswith("your-")
+                or lowered in {"changeme", "replace_me", "placeholder"}
+            )
+
+        if _has_value(self.CLOUDINARY_URL) and self.CLOUDINARY_URL.strip().startswith(
+            "cloudinary://"
+        ):
+            return True
+        return all(
+            _has_value(value)
+            for value in (
+                self.CLOUDINARY_CLOUD_NAME,
+                self.CLOUDINARY_API_KEY,
+                self.CLOUDINARY_API_SECRET,
+            )
+        )
+
+    @property
+    def resolved_image_storage_backend(self) -> str:
+        mode = (self.IMAGE_STORAGE_BACKEND or "auto").strip().lower()
+        if mode in {"cloudinary", "local"}:
+            return mode
+        return "cloudinary" if self.is_cloudinary_configured else "local"
 
 
 @lru_cache

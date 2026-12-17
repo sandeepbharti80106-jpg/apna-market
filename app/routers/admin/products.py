@@ -21,7 +21,7 @@ from app.schemas.product import (
 )
 from app.services.inventory_service import adjust_product_stock
 from app.utils.helpers import generate_sku, slugify
-from app.utils.images import delete_local_upload, validate_and_save_image
+from app.utils.images import delete_uploaded_image, validate_and_save_image
 
 router = APIRouter(prefix="/api/admin/products", tags=["Admin Products"])
 
@@ -262,6 +262,33 @@ async def admin_upload_product_image(
     return img
 
 
+@router.patch("/{product_id}/images/{image_id}/primary", response_model=ProductImageResponse)
+def admin_set_primary_product_image(
+    product_id: int,
+    image_id: int,
+    db: Session = Depends(get_db),
+    _admin: AdminUser = Depends(require_admin),
+) -> ProductImage:
+    """Mark an existing product image as the primary storefront image."""
+    img = (
+        db.query(ProductImage)
+        .filter(ProductImage.id == image_id, ProductImage.product_id == product_id)
+        .first()
+    )
+    if not img:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found.")
+
+    (
+        db.query(ProductImage)
+        .filter(ProductImage.product_id == product_id)
+        .update({"is_primary": False})
+    )
+    img.is_primary = True
+    db.commit()
+    db.refresh(img)
+    return img
+
+
 @router.delete("/{product_id}/images/{image_id}")
 def admin_delete_product_image(
     product_id: int,
@@ -276,10 +303,20 @@ def admin_delete_product_image(
     )
     if not img:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found.")
+    was_primary = img.is_primary
     image_url = img.image_url
     db.delete(img)
+    if was_primary:
+        replacement = (
+            db.query(ProductImage)
+            .filter(ProductImage.product_id == product_id, ProductImage.id != image_id)
+            .order_by(ProductImage.display_order.asc(), ProductImage.id.asc())
+            .first()
+        )
+        if replacement is not None:
+            replacement.is_primary = True
     db.commit()
-    delete_local_upload(image_url)
+    delete_uploaded_image(image_url)
     return {"message": "Product image deleted."}
 
 

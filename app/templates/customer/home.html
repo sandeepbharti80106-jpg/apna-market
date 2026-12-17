@@ -8,7 +8,7 @@
       {% for banner in banners %}
       {% set banner_href = banner.link_url if banner.link_url and banner.link_url != '/products' else '#shop-by-category' %}
       <a href="{{ banner_href }}" class="banner-slide">
-        <img src="{{ banner.image_url }}" alt="{{ banner.title }}">
+        <img src="{{ banner.display_image_url }}" alt="{{ banner.title }}" onerror="this.onerror=null;this.src='/static/customer/images/banner-placeholder.svg';">
         <div class="banner-overlay">
           {% if banner.badge_text %}
           <span class="banner-badge">{{ banner.badge_text }}</span>
@@ -57,8 +57,8 @@
     {% set visual = get_category_visual(cat.name, cat.slug, loop.index0) %}
     <a href="/categories/{{ cat.id }}" class="category-tile" id="category-{{ cat.slug }}">
       <div class="category-tile-icon" style="background: {{ visual.bg }}; box-shadow: 0 12px 24px -8px {{ visual.shadow }};">
-        {% if cat.image_url %}
-        <img src="{{ cat.image_url }}" alt="{{ cat.name }}" loading="lazy">
+        {% if cat.display_image_url %}
+        <img src="{{ cat.display_image_url }}" alt="{{ cat.name }}" loading="lazy" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
         {% elif visual.icon == 'grocery' %}
         <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
           <path d="M12 16h8l6 24h22l5-16H22" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="rgba(255,255,255,0.22)"/>

@@ -48,13 +48,14 @@
     <div class="form-field">
       <label>Product Image (JPEG/PNG/WebP)</label>
       <input id="p-image" type="file" accept="image/jpeg,image/png,image/webp" class="form-control">
+      <img id="p-image-preview" alt="Selected product preview" style="display:none;margin-top:8px;width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--admin-border);">
     </div>
     <div class="form-field admin-checkbox-row">
       <label class="admin-checkbox-label"><input id="p-active" type="checkbox" checked> Active on Storefront</label>
       <label class="admin-checkbox-label"><input id="p-featured" type="checkbox"> Featured Product</label>
     </div>
     <div class="admin-form-actions">
-      <button type="submit" class="btn btn-primary">Create Product</button>
+      <button type="submit" id="add-prod-submit" class="btn btn-primary">Create Product</button>
       <a href="/admin/products" class="btn btn-outline">Cancel</a>
     </div>
   </form>
@@ -63,40 +64,69 @@
 
 {% block extra_scripts %}
 <script>
+let createdProductId = null;
+
+document.getElementById("p-image").addEventListener("change", function () {
+  const preview = document.getElementById("p-image-preview");
+  const file = this.files && this.files[0];
+  if (!file) {
+    preview.style.display = "none";
+    preview.removeAttribute("src");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = function (ev) {
+    preview.src = ev.target.result;
+    preview.style.display = "block";
+  };
+  reader.readAsDataURL(file);
+});
+
 document.getElementById("add-product-form").addEventListener("submit", async function (e) {
   e.preventDefault();
   const alertBox = document.getElementById("add-prod-alert");
+  const submitBtn = document.getElementById("add-prod-submit");
+  const fileInput = document.getElementById("p-image");
+  const selectedFile = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
   alertBox.style.display = "none";
+  submitBtn.disabled = true;
+  submitBtn.textContent = selectedFile ? "Uploading & Saving..." : "Saving Product...";
   try {
-    const product = await window.AdminApp.adminFetch("/api/admin/products", {
-      method: "POST",
-      body: JSON.stringify({
-        name: document.getElementById("p-name").value,
-        category_id: Number(document.getElementById("p-cat").value),
-        original_price: document.getElementById("p-orig").value,
-        discounted_price: document.getElementById("p-disc").value,
-        stock_quantity: Number(document.getElementById("p-stock").value),
-        sku: document.getElementById("p-sku").value || null,
-        short_description: document.getElementById("p-short").value || null,
-        description: document.getElementById("p-desc").value || null,
-        is_active: document.getElementById("p-active").checked,
-        is_featured: document.getElementById("p-featured").checked
-      })
-    });
+    if (!createdProductId) {
+      const product = await window.AdminApp.adminFetch("/api/admin/products", {
+        method: "POST",
+        body: JSON.stringify({
+          name: document.getElementById("p-name").value,
+          category_id: Number(document.getElementById("p-cat").value),
+          original_price: document.getElementById("p-orig").value,
+          discounted_price: document.getElementById("p-disc").value,
+          stock_quantity: Number(document.getElementById("p-stock").value),
+          sku: document.getElementById("p-sku").value || null,
+          short_description: document.getElementById("p-short").value || null,
+          description: document.getElementById("p-desc").value || null,
+          is_active: document.getElementById("p-active").checked,
+          is_featured: document.getElementById("p-featured").checked
+        })
+      });
+      createdProductId = product.id;
+    }
 
-    const fileInput = document.getElementById("p-image");
-    if (fileInput.files && fileInput.files[0]) {
+    if (selectedFile) {
       const fd = new FormData();
-      fd.append("file", fileInput.files[0]);
-      await window.AdminApp.adminFetch("/api/admin/products/" + product.id + "/images?is_primary=true", {
+      fd.append("file", selectedFile);
+      await window.AdminApp.adminFetch("/api/admin/products/" + createdProductId + "/images?is_primary=true", {
         method: "POST",
         body: fd
       });
     }
     window.location.href = "/admin/products";
   } catch (err) {
-    alertBox.textContent = err.message;
+    alertBox.textContent = createdProductId
+      ? "Product saved, but image upload failed: " + err.message + ". Choose a valid image and submit again to upload."
+      : err.message;
     alertBox.style.display = "block";
+    submitBtn.disabled = false;
+    submitBtn.textContent = createdProductId ? "Retry Image Upload" : "Create Product";
   }
 });
 </script>

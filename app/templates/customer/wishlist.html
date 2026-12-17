@@ -10,7 +10,7 @@
   <article class="product-card">
     <div class="product-card-img">
       <a href="/products/{{ item.product_id }}">
-        <img src="{{ item.image_url }}" alt="{{ item.product_name }}">
+        <img src="{{ item.image_url }}" alt="{{ item.product_name }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
       </a>
       {% if item.discount_percentage > 0 %}
       <span class="discount-pill" style="font-size:0.75rem;">-{{ item.discount_percentage }}%</span>

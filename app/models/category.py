@@ -7,6 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 from app.models.base import SoftDeleteMixin, TimestampMixin
+from app.utils.images import is_image_available
 
 if TYPE_CHECKING:
     from app.models.product import Product
@@ -28,3 +29,10 @@ class Category(Base, TimestampMixin, SoftDeleteMixin):
     products: Mapped[list["Product"]] = relationship(
         "Product", back_populates="category", order_by="Product.id"
     )
+
+    @property
+    def display_image_url(self) -> str | None:
+        """Return the category image URL only if reachable, otherwise None for icon fallback."""
+        if is_image_available(self.image_url):
+            return self.image_url
+        return None

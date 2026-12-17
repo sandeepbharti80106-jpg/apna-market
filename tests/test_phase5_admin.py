@@ -3,10 +3,15 @@
 from io import BytesIO
 from pathlib import Path
 
+import cloudinary.uploader
 from fastapi.testclient import TestClient
 from PIL import Image
+from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.models.banner import Banner
+from app.models.category import Category
+from app.models.product import ProductImage
 
 
 def _make_png_bytes() -> bytes:
@@ -201,4 +206,218 @@ def test_admin_mobile_drawer_markup_and_assets(
     js_res = client.get("/static/admin/js/admin.js")
     assert js_res.status_code == 200
     assert "initAdminDrawer" in js_res.text
+
+
+def test_cloudinary_product_upload_set_primary_and_delete(
+    client: TestClient, admin_account, db_session: Session, monkeypatch
+) -> None:
+    """Admin uploads go to Cloudinary when configured, store HTTPS URL, and never leak secrets."""
+    secret_sentinel = "super-secret-value-never-expose"
+    monkeypatch.setattr(settings, "IMAGE_STORAGE_BACKEND", "auto")
+    monkeypatch.setattr(settings, "CLOUDINARY_URL", "")
+    monkeypatch.setattr(settings, "CLOUDINARY_CLOUD_NAME", "demo-cloud")
+    monkeypatch.setattr(settings, "CLOUDINARY_API_KEY", "123456789012345")
+    monkeypatch.setattr(settings, "CLOUDINARY_API_SECRET", secret_sentinel)
+    monkeypatch.setattr(settings, "CLOUDINARY_FOLDER", "apna-market")
+
+    assert settings.is_cloudinary_configured is True
+    assert settings.resolved_image_storage_backend == "cloudinary"
+
+    upload_calls: list[dict] = []
+    destroy_calls: list[tuple[str, dict]] = []
+    sample_urls = [
+        "https://res.cloudinary.com/demo-cloud/image/upload/v1700000000/apna-market/products/mango_one.png",
+        "https://res.cloudinary.com/demo-cloud/image/upload/v1700000001/apna-market/products/mango_two.png",
+    ]
+
+    def fake_upload(file_obj, **kwargs):
+        upload_calls.append(kwargs)
+        url = sample_urls[len(upload_calls) - 1]
+        return {"secure_url": url, "public_id": f"{kwargs['folder']}/{kwargs['public_id']}"}
+
+    def fake_destroy(public_id, **kwargs):
+        destroy_calls.append((public_id, kwargs))
+        return {"result": "ok"}
+
+    monkeypatch.setattr(cloudinary.uploader, "upload", fake_upload)
+    monkeypatch.setattr(cloudinary.uploader, "destroy", fake_destroy)
+
+    login = client.post(
+        "/api/admin/auth/login",
+        json={"email": "admin@apnamarket.com", "password": "AdminStrongPassword123!"},
+    )
+    token = login.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    cat_res = client.post(
+        "/api/admin/categories",
+        json={"name": "Fresh Fruits", "description": "Daily fruits", "display_order": 1},
+        headers=headers,
+    )
+    assert cat_res.status_code == 201
+    cat_id = cat_res.json()["id"]
+
+    prod_res = client.post(
+        "/api/admin/products",
+        json={
+            "name": "Alphonso Mango",
+            "category_id": cat_id,
+            "original_price": "180.00",
+            "discounted_price": "150.00",
+            "stock_quantity": 25,
+        },
+        headers=headers,
+    )
+    assert prod_res.status_code == 201
+    prod_id = prod_res.json()["id"]
+
+    up1 = client.post(
+        f"/api/admin/products/{prod_id}/images?is_primary=true",
+        files={"file": ("mango1.png", _make_png_bytes(), "image/png")},
+        headers=headers,
+    )
+    assert up1.status_code == 201
+    assert up1.json()["image_url"] == sample_urls[0]
+    assert upload_calls[0]["folder"] == "apna-market/products"
+    assert upload_calls[0]["resource_type"] == "image"
+
+    up2 = client.post(
+        f"/api/admin/products/{prod_id}/images?is_primary=false",
+        files={"file": ("mango2.png", _make_png_bytes(), "image/png")},
+        headers=headers,
+    )
+    assert up2.status_code == 201
+    assert up2.json()["image_url"] == sample_urls[1]
+    img2_id = up2.json()["id"]
+
+    # Switch primary image to the second uploaded Cloudinary image
+    set_primary = client.patch(
+        f"/api/admin/products/{prod_id}/images/{img2_id}/primary",
+        headers=headers,
+    )
+    assert set_primary.status_code == 200
+    assert set_primary.json()["is_primary"] is True
+
+    # Simulate an old ephemeral dead /uploads/... row marked primary alongside a working Cloudinary URL
+    dead_primary = ProductImage(
+        product_id=prod_id,
+        image_url="/uploads/products/ephemeral-missing.png",
+        alt_text="Alphonso Mango",
+        is_primary=True,
+        display_order=99,
+    )
+    db_session.add(dead_primary)
+    db_session.commit()
+
+    # Customer storefront and admin pages must render Cloudinary URLs and never leak API secret
+    for path in (
+        f"/categories/{cat_id}",
+        f"/products/{prod_id}",
+        "/admin/products",
+        "/admin/products/add",
+        f"/admin/products/{prod_id}/edit",
+    ):
+        page = client.get(path)
+        assert page.status_code == 200
+        assert secret_sentinel not in page.text
+        if path in (f"/products/{prod_id}", f"/admin/products/{prod_id}/edit"):
+            assert sample_urls[0] in page.text
+            assert sample_urls[1] in page.text
+
+    # Product detail primary image avoids the dead local file and serves a working Cloudinary URL
+    detail_html = client.get(f"/products/{prod_id}").text
+    assert 'id="main-product-img" src="https://res.cloudinary.com/' in detail_html
+
+    # Delete second Cloudinary image and confirm Cloudinary destroy is invoked
+    del_res = client.delete(
+        f"/api/admin/products/{prod_id}/images/{img2_id}",
+        headers=headers,
+    )
+    assert del_res.status_code == 200
+    assert destroy_calls
+    assert destroy_calls[0][0] == "apna-market/products/mango_two"
+
+
+def test_cloudinary_missing_credentials_returns_503_without_leaking_secrets(
+    client: TestClient, admin_account, monkeypatch
+) -> None:
+    """When IMAGE_STORAGE_BACKEND=cloudinary without credentials, uploads fail cleanly with 503."""
+    monkeypatch.setattr(settings, "IMAGE_STORAGE_BACKEND", "cloudinary")
+    monkeypatch.setattr(settings, "CLOUDINARY_URL", "")
+    monkeypatch.setattr(settings, "CLOUDINARY_CLOUD_NAME", "")
+    monkeypatch.setattr(settings, "CLOUDINARY_API_KEY", "")
+    monkeypatch.setattr(settings, "CLOUDINARY_API_SECRET", "")
+
+    login = client.post(
+        "/api/admin/auth/login",
+        json={"email": "admin@apnamarket.com", "password": "AdminStrongPassword123!"},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    cat_res = client.post(
+        "/api/admin/categories",
+        json={"name": "Dry Fruits", "description": "Almonds", "display_order": 2},
+        headers=headers,
+    )
+    prod_res = client.post(
+        "/api/admin/products",
+        json={
+            "name": "California Almonds",
+            "category_id": cat_res.json()["id"],
+            "original_price": "400.00",
+            "discounted_price": "350.00",
+            "stock_quantity": 10,
+        },
+        headers=headers,
+    )
+    res = client.post(
+        f"/api/admin/products/{prod_res.json()['id']}/images?is_primary=true",
+        files={"file": ("almond.png", _make_png_bytes(), "image/png")},
+        headers=headers,
+    )
+    assert res.status_code == 503
+
+
+def test_legacy_local_upload_and_missing_fallback_behavior(
+    client: TestClient, db_session: Session, tmp_path: Path, monkeypatch
+) -> None:
+    """Existing local upload files keep working while missing category/banner paths fall back cleanly."""
+    upload_dir = tmp_path / "uploads"
+    cat_dir = upload_dir / "categories"
+    cat_dir.mkdir(parents=True, exist_ok=True)
+    (cat_dir / "existing.png").write_bytes(_make_png_bytes())
+    monkeypatch.setattr(settings, "UPLOAD_DIR", str(upload_dir))
+
+    cat_missing = Category(
+        name="Missing Img Cat",
+        slug="missing-img-cat",
+        image_url="/uploads/categories/missing.png",
+        display_order=1,
+        is_active=True,
+    )
+    cat_existing = Category(
+        name="Existing Img Cat",
+        slug="existing-img-cat",
+        image_url="/uploads/categories/existing.png",
+        display_order=2,
+        is_active=True,
+    )
+    banner_missing = Banner(
+        title="Dead Banner",
+        subtitle="Fallback test",
+        image_url="/uploads/banners/missing-banner.png",
+        link_url="/#shop-by-category",
+        display_order=1,
+        is_active=True,
+    )
+    db_session.add_all([cat_missing, cat_existing, banner_missing])
+    db_session.commit()
+
+    assert cat_missing.display_image_url is None
+    assert cat_existing.display_image_url == "/uploads/categories/existing.png"
+    assert banner_missing.display_image_url == "/static/customer/images/banner-placeholder.svg"
+
+    home_html = client.get("/").text
+    assert "/uploads/categories/existing.png" in home_html
+    assert "/uploads/categories/missing.png" not in home_html
+    assert "/static/customer/images/banner-placeholder.svg" in home_html
 

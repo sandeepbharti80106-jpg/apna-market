@@ -11,7 +11,7 @@
       {% for item in cart_summary.items %}
       <div class="cart-row" data-item-id="{{ item.id }}">
         <a href="/products/{{ item.product_id }}" class="cart-row-thumb">
-          <img src="{{ item.image_url }}" alt="{{ item.product_name }}">
+          <img src="{{ item.image_url }}" alt="{{ item.product_name }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
         </a>
         <div class="cart-row-info">
           <a href="/products/{{ item.product_id }}" class="cart-row-title">{{ item.product_name }}</a>

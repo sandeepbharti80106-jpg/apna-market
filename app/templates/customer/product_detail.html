@@ -11,13 +11,13 @@
 <div class="detail-grid">
   <div>
     <div class="gallery-main">
-      <img id="main-product-img" src="{{ product.primary_image_url }}" alt="{{ product.name }}">
+      <img id="main-product-img" src="{{ product.primary_image_url }}" alt="{{ product.name }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
     </div>
     {% if product.images|length > 1 %}
     <div class="gallery-thumbs">
       {% for img in product.images %}
       <button type="button" class="gallery-thumb {% if loop.first %}active{% endif %}" onclick="switchDetailImg('{{ img.image_url }}', this)">
-        <img src="{{ img.image_url }}" alt="{{ img.alt_text or product.name }}">
+        <img src="{{ img.image_url }}" alt="{{ img.alt_text or product.name }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
       </button>
       {% endfor %}
     </div>
@@ -80,7 +80,7 @@
     {% for item in related_products %}
     <article class="product-card">
       <div class="product-card-img">
-        <a href="/products/{{ item.id }}"><img src="{{ item.primary_image_url }}" alt="{{ item.name }}" loading="lazy"></a>
+        <a href="/products/{{ item.id }}"><img src="{{ item.primary_image_url }}" alt="{{ item.name }}" loading="lazy" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';"></a>
         {% if item.discount_percentage > 0 %}
         <span class="discount-pill" style="font-size:0.75rem;">-{{ item.discount_percentage }}%</span>
         {% endif %}

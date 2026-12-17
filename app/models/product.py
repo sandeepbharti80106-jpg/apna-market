@@ -17,6 +17,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 from app.models.base import SoftDeleteMixin, TimestampMixin
+from app.utils.images import PRODUCT_PLACEHOLDER_URL, resolve_image_url
 
 if TYPE_CHECKING:
     from app.models.category import Category
@@ -79,8 +80,11 @@ class Product(Base, TimestampMixin, SoftDeleteMixin):
     @property
     def primary_image_url(self) -> str:
         if self.images:
-            return self.images[0].image_url
-        return "/static/customer/images/product-placeholder.svg"
+            return resolve_image_url(
+                [img.image_url for img in self.images],
+                PRODUCT_PLACEHOLDER_URL,
+            )
+        return PRODUCT_PLACEHOLDER_URL
 
     @property
     def is_in_stock(self) -> bool:
