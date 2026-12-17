@@ -128,3 +128,12 @@ class OrderItem(Base, TimestampMixin):
 
     order: Mapped["Order"] = relationship("Order", back_populates="items")
     product: Mapped["Product"] = relationship("Product", back_populates="order_items")
+
+    @property
+    def display_image_url(self) -> str:
+        """Return the best available product thumbnail URL for this order item."""
+        if self.product_image_url and "product-placeholder.svg" not in self.product_image_url:
+            return self.product_image_url
+        if self.product is not None and self.product.images:
+            return self.product.primary_image_url
+        return self.product_image_url or "/static/customer/images/product-placeholder.svg"

@@ -5,8 +5,8 @@
 {% block content %}
 <div class="panel">
   <div class="panel-header">
-    <form method="get" action="/admin/customers" style="display:flex;gap:8px;">
-      <input class="form-control" style="width:240px;" type="search" name="q" value="{{ q or '' }}" placeholder="Search customer name, email, phone...">
+    <form method="get" action="/admin/customers" class="admin-filter-form">
+      <input class="form-control admin-filter-input-wide" type="search" name="q" value="{{ q or '' }}" placeholder="Search customer name, email, phone...">
       <button type="submit" class="btn btn-outline btn-sm">Search</button>
     </form>
   </div>

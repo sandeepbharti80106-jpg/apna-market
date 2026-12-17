@@ -51,10 +51,10 @@
       <div style="display:grid;gap:10px;margin-bottom:16px;">
         {% for addr in addresses %}
         <div style="padding:12px;border:1px solid var(--border);border-radius:10px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>{{ addr.full_name }} {% if addr.is_default %}<span class="status-badge status-confirmed">Default</span>{% endif %}</strong>
-            <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="deleteAddress({{ addr.id }})">Delete</button>
-          </div>
+        <div class="section-head-row" style="margin-bottom:4px;">
+          <strong>{{ addr.full_name }} {% if addr.is_default %}<span class="status-badge status-confirmed">Default</span>{% endif %}</strong>
+          <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="deleteAddress({{ addr.id }})">Delete</button>
+        </div>
           <div style="font-size:0.88rem;color:var(--text-muted);margin-top:4px;">
             {{ addr.address_line1 }}, {{ addr.city }}, {{ addr.state }} - {{ addr.pincode }}<br>
             Mobile: {{ addr.mobile_number }}
@@ -70,11 +70,11 @@
         <div class="form-field"><label>Recipient Name</label><input id="pa-name" class="form-control" required></div>
         <div class="form-field"><label>Mobile</label><input id="pa-mobile" class="form-control" required></div>
         <div class="form-field"><label>Address Line 1</label><input id="pa-line1" class="form-control" required></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="checkout-grid-2">
           <div class="form-field"><label>City</label><input id="pa-city" class="form-control" required></div>
           <div class="form-field"><label>State</label><input id="pa-state" class="form-control" required></div>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="checkout-grid-2">
           <div class="form-field"><label>PIN Code</label><input id="pa-pin" class="form-control" required></div>
           <div class="form-field">
             <label>Type</label>
@@ -89,7 +89,7 @@
       </form>
     </section>
 
-    <div class="card-box" style="display:flex;justify-content:space-between;align-items:center;">
+    <div class="card-box profile-footer-card">
       <a href="/my-orders" class="btn btn-outline">View My Orders →</a>
       <button type="button" class="btn btn-danger" onclick="logoutNow()">Logout</button>
     </div>

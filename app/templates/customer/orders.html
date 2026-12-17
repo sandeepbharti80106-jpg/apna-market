@@ -5,30 +5,87 @@
 <h1 style="margin:0 0 18px;">My Order History</h1>
 
 {% if orders %}
-<div style="display:grid;gap:16px;">
+<div class="orders-list">
   {% for order in orders %}
-  <article class="card-box">
-    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--border);padding-bottom:12px;">
-      <div>
-        <strong style="font-size:1.05rem;">Order #{{ order.order_number }}</strong>
-        <div style="font-size:0.84rem;color:var(--text-muted);">
+  <article class="card-box order-card">
+    <div class="order-card-header">
+      <div class="order-card-meta">
+        <strong class="order-card-number">Order #{{ order.order_number }}</strong>
+        <div class="order-card-sub">
           Placed on {{ order.created_at.strftime('%d %b %Y, %I:%M %p') }} ·
           Method: <strong>{{ order.payment_method|upper }}</strong> ·
           Payment: <span class="status-badge status-{{ order.payment_status }}">{{ order.payment_status }}</span>
         </div>
       </div>
-      <div style="display:flex;align-items:center;gap:12px;">
+      <div class="order-card-status-total">
         <span class="status-badge status-{{ order.order_status }}">{{ order.order_status }}</span>
-        <strong style="font-size:1.1rem;">{{ format_inr(order.total_amount) }}</strong>
+        <strong class="order-card-amount">{{ format_inr(order.total_amount) }}</strong>
       </div>
     </div>
+
+    <section class="order-products-section" aria-label="Products Ordered">
+      <div class="order-products-header">
+        <h2 class="order-products-title">Products Ordered</h2>
+        <span class="order-products-count">{{ order.items|length }} item{% if order.items|length != 1 %}s{% endif %}</span>
+      </div>
+
+      <div class="order-products-list">
+        {% for item in order.items %}
+        {% set can_link = item.product and item.product.is_active and not item.product.is_deleted %}
+        <div class="order-product-row">
+          {% if can_link %}
+          <a href="/products/{{ item.product_id }}" class="order-product-thumb">
+            <img
+              src="{{ item.display_image_url }}"
+              alt="{{ item.product_name }}"
+              loading="lazy"
+              onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';"
+            >
+          </a>
+          {% else %}
+          <div class="order-product-thumb">
+            <img
+              src="{{ item.display_image_url }}"
+              alt="{{ item.product_name }}"
+              loading="lazy"
+              onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';"
+            >
+          </div>
+          {% endif %}
+          <div class="order-product-info">
+            {% if can_link %}
+            <a href="/products/{{ item.product_id }}" class="order-product-name">{{ item.product_name }}</a>
+            {% else %}
+            <span class="order-product-name" style="color:var(--text);">{{ item.product_name }}</span>
+            {% endif %}
+            <div class="order-product-meta">
+              <span>{{ format_inr(item.unit_price) }} &times; {{ item.quantity }}</span>
+              <span class="order-product-qty">Qty: {{ item.quantity }}</span>
+            </div>
+          </div>
+          <div class="order-product-subtotal">
+            <span class="order-product-subtotal-label">Item Total</span>
+            <strong>{{ format_inr(item.line_total) }}</strong>
+          </div>
+        </div>
+        {% else %}
+        <p style="margin:0;font-size:0.86rem;color:var(--text-muted);">No product items recorded for this order.</p>
+        {% endfor %}
+      </div>
+
+      <div class="order-products-total">
+        <span class="order-summary-item">Subtotal: <strong>{{ format_inr(order.subtotal) }}</strong></span>
+        <span class="order-summary-item">Shipping Charge: <strong>{{ format_inr(order.shipping_charge) }}</strong></span>
+        <span class="order-summary-final">Total: <strong>{{ format_inr(order.total_amount) }}</strong></span>
+      </div>
+    </section>
 
     {% if order.order_status != 'cancelled' %}
     {% set steps = ['pending', 'confirmed', 'processing', 'shipped', 'delivered'] %}
     {% set cur_idx = steps.index(order.order_status) if order.order_status in steps else 0 %}
-    <div style="display:flex;gap:8px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border);font-size:0.78rem;">
+    <div class="order-timeline">
       {% for st in steps %}
-      <span style="padding:3px 10px;border-radius:999px;font-weight:700;{% if loop.index0 <= cur_idx %}background:#dbeafe;color:#1e3a8a;{% else %}background:#f1f5f9;color:#64748b;{% endif %}">
+      <span class="order-timeline-step {% if loop.index0 <= cur_idx %}done{% endif %}">
         {% if loop.index0 <= cur_idx %}✓ {% endif %}{{ st|title }}
       </span>
       {% endfor %}
@@ -36,38 +93,26 @@
     {% endif %}
 
     {% if order.order_status not in ['delivered', 'cancelled'] and delivery_otps.get(order.id) %}
-    <div class="alert alert-info" style="margin:12px 0 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <div class="alert alert-info order-otp-box">
       <div>
         <strong>Delivery Confirmation OTP</strong> (sent to {{ order.masked_shipping_mobile }}):
         <div style="font-size:0.84rem;">Share this PIN with our delivery partner <strong>only after receiving your order</strong>.</div>
       </div>
-      <span style="font-size:1.35rem;font-weight:800;letter-spacing:4px;background:#fff;padding:6px 14px;border-radius:8px;border:1.5px solid #93c5fd;color:#1e3a8a;">
+      <span class="order-otp-code">
         {{ delivery_otps.get(order.id) }}
       </span>
     </div>
     {% elif order.order_status in ['pending', 'confirmed', 'processing', 'shipped'] %}
-    <div style="margin:12px 0 0;padding:8px 12px;border-radius:8px;background:#f8fafc;border:1px dashed var(--border-strong);font-size:0.84rem;color:var(--text-muted);">
+    <div class="order-otp-waiting">
       Delivery Confirmation OTP will appear here once the store marks your order as <strong>Shipped</strong> (or sends the Delivery OTP).
     </div>
     {% elif order.order_status == 'delivered' and order.delivery_otp_verified_at %}
-    <div class="alert alert-success" style="margin:12px 0 0;font-size:0.86rem;">
+    <div class="alert alert-success order-otp-verified">
       ✓ Delivery confirmed via mobile OTP on {{ order.delivery_otp_verified_at.strftime('%d %b %Y, %I:%M %p') }}.
     </div>
     {% endif %}
 
-    <div style="display:grid;gap:8px;padding:12px 0;">
-      {% for item in order.items %}
-      <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.92rem;">
-        <div>
-          <a href="/products/{{ item.product_id }}" style="font-weight:600;color:var(--primary);">{{ item.product_name }}</a>
-          <span style="color:var(--text-muted);">× {{ item.quantity }}</span>
-        </div>
-        <span>{{ format_inr(item.line_total) }}</span>
-      </div>
-      {% endfor %}
-    </div>
-
-    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-top:10px;border-top:1px solid var(--border);font-size:0.86rem;color:var(--text-muted);">
+    <div class="order-card-footer">
       <div>
         Deliver to: <strong>{{ order.shipping_full_name }}</strong>, {{ order.shipping_address_line1 }}, {{ order.shipping_city }} - {{ order.shipping_pincode }}
       </div>

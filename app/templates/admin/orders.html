@@ -5,8 +5,8 @@
 {% block content %}
 <div class="panel">
   <div class="panel-header">
-    <form method="get" action="/admin/orders" style="display:flex;gap:8px;flex-wrap:wrap;">
-      <select class="form-control" style="width:180px;" name="order_status">
+    <form method="get" action="/admin/orders" class="admin-filter-form">
+      <select class="form-control admin-filter-select" name="order_status">
         <option value="">All Order Statuses</option>
         {% for st in ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'] %}
         <option value="{{ st }}" {% if selected_status == st %}selected{% endif %}>{{ st|title }}</option>
@@ -63,7 +63,7 @@
           <td>
             {% if order.order_status not in ['cancelled', 'delivered'] %}
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-              <select class="form-control" style="width:130px;padding:5px 8px;" id="ord-sel-{{ order.id }}">
+              <select class="form-control admin-order-select" id="ord-sel-{{ order.id }}">
                 {% for st in ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'] %}
                 <option value="{{ st }}" {% if order.order_status == st %}selected{% endif %}>{{ st|title }}</option>
                 {% endfor %}
@@ -95,8 +95,8 @@
   </div>
 </div>
 
-<div id="delivery-otp-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:100;align-items:center;justify-content:center;padding:16px;">
-  <div class="panel" style="width:100%;max-width:440px;margin:0;">
+<div id="delivery-otp-modal" class="admin-modal-backdrop">
+  <div class="panel admin-modal-panel" style="max-width:440px;">
     <div class="panel-header">
       <h2 class="panel-title">Confirm Delivery via Mobile OTP</h2>
       <button type="button" class="btn btn-outline btn-sm" onclick="closeDeliveryOtpModal()">✕</button>
@@ -111,7 +111,7 @@
       </div>
       <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
         <button type="button" class="btn btn-outline btn-sm" id="deliv-resend-btn">Send / Resend OTP</button>
-        <div style="display:flex;gap:8px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-outline" onclick="closeDeliveryOtpModal()">Cancel</button>
           <button type="submit" class="btn btn-success">Verify &amp; Mark Delivered</button>
         </div>

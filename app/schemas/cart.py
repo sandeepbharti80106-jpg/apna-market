@@ -39,5 +39,8 @@ class CartSummaryResponse(BaseModel):
     subtotal: Decimal
     shipping_charge: Decimal
     free_shipping_threshold: Decimal
+    minimum_order_amount: Decimal = Decimal("100.00")
+    meets_minimum_order: bool = False
+    minimum_order_message: str | None = None
     final_amount: Decimal
     has_stock_issues: bool

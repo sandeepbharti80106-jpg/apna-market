@@ -14,7 +14,8 @@ from app.database import get_db
 from app.dependencies.auth import get_current_customer_optional
 from app.models.cart import Cart, CartItem
 from app.models.category import Category
-from app.models.order import Order
+from app.models.order import Order, OrderItem
+from app.models.product import Product
 from app.models.user import Address, User
 from app.models.wishlist import Wishlist
 from app.services.product_service import (
@@ -386,7 +387,11 @@ def customer_orders_page(
         return _login_redirect("/my-orders")
     orders = (
         db.query(Order)
-        .options(joinedload(Order.items))
+        .options(
+            joinedload(Order.items)
+            .joinedload(OrderItem.product)
+            .joinedload(Product.images)
+        )
         .filter(Order.user_id == customer.id)
         .order_by(Order.created_at.desc(), Order.id.desc())
         .all()

@@ -68,7 +68,7 @@ def test_reports_analytics_and_customer_deactivation(
     db_session.refresh(addr)
     db_session.refresh(p1)
 
-    # Place one valid order (550.00 >= 499 => free shipping => 550.00) and one cancelled order
+    # Place one valid order (550.00 > 350 => ₹39 shipping => 589.00) and one cancelled order
     client.post("/api/cart/items", json={"product_id": p1.id, "quantity": 1}, headers=cust1_headers)
     ord_ok = client.post(
         "/api/orders/checkout",
@@ -98,12 +98,12 @@ def test_reports_analytics_and_customer_deactivation(
 
     dash = client.get("/api/admin/dashboard", headers=admin_headers).json()
     assert dash["total_orders"] == 2
-    assert Decimal(dash["total_revenue"]) == Decimal("550.00")
+    assert Decimal(dash["total_revenue"]) == Decimal("589.00")
     assert dash["best_sellers"][0]["product_name"] == "Festive Brass Lamp"
     assert dash["best_sellers"][0]["units_sold"] == 1
 
     rep = client.get("/api/admin/reports/summary?days=30", headers=admin_headers).json()
-    assert Decimal(rep["total_revenue"]) == Decimal("550.00")
+    assert Decimal(rep["total_revenue"]) == Decimal("589.00")
     assert rep["cancelled_orders"] == 1
     assert rep["customer_stats"]["total_customers"] == 2
     assert len(rep["daily_sales"]) == 1

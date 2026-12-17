@@ -2,136 +2,80 @@
 {% block title %}{{ page_title or 'Products' }} — Apna Market{% endblock %}
 
 {% block content %}
-<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
+<div class="catalog-header">
   <div>
     <h1 style="margin:0;font-size:1.75rem;">{{ page_title or "Products" }}</h1>
     <p style="margin:4px 0 0;color:var(--text-muted);">{{ total }} product(s) found</p>
   </div>
 </div>
 
-<div class="catalog-layout">
-  <aside class="filter-sidebar">
-    <form method="get" action="{{ form_action or '/' }}">
-      <div class="filter-group">
-        <label for="filter-q">Search Name</label>
-        <input id="filter-q" class="form-control" type="text" name="q" value="{{ search_query or '' }}" placeholder="Rice, hammer, gift box...">
-      </div>
-
-      {% if not locked_category %}
-      <div class="filter-group">
-        <label for="filter-cat">Category</label>
-        <select id="filter-cat" class="form-control" name="category_id">
-          <option value="">Any Category</option>
-          {% for cat in nav_categories %}
-          <option value="{{ cat.id }}" {% if selected_category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
-          {% endfor %}
-        </select>
-      </div>
+{% if products %}
+<div class="catalog-grid">
+  {% for product in products %}
+  <article class="product-card">
+    <div class="product-card-img">
+      <a href="/products/{{ product.id }}">
+        <img src="{{ product.primary_image_url }}" alt="{{ product.name }}" loading="lazy">
+      </a>
+      {% if product.discount_percentage > 0 %}
+      <span class="discount-pill" style="font-size:0.75rem;padding:4px 7px;">-{{ product.discount_percentage }}%</span>
       {% endif %}
-
-      <div class="filter-group">
-        <label for="filter-min">Min Price (₹)</label>
-        <input id="filter-min" class="form-control" type="number" step="0.01" min="0" name="min_price" value="{{ min_price or '' }}">
-      </div>
-
-      <div class="filter-group">
-        <label for="filter-max">Max Price (₹)</label>
-        <input id="filter-max" class="form-control" type="number" step="0.01" min="0" name="max_price" value="{{ max_price or '' }}">
-      </div>
-
-      <div class="filter-group">
-        <label for="filter-sort">Sort By</label>
-        <select id="filter-sort" class="form-control" name="sort">
-          <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest First</option>
-          <option value="price_asc" {% if sort == 'price_asc' %}selected{% endif %}>Price: Low to High</option>
-          <option value="price_desc" {% if sort == 'price_desc' %}selected{% endif %}>Price: High to Low</option>
-          <option value="name_asc" {% if sort == 'name_asc' %}selected{% endif %}>Name: A to Z</option>
-        </select>
-      </div>
-
-      <div class="filter-group">
-        <label style="display:flex;align-items:center;gap:8px;font-weight:500;">
-          <input type="checkbox" name="in_stock_only" value="true" {% if in_stock_only %}checked{% endif %}>
-          In stock only
-        </label>
-      </div>
-
-      <div style="display:flex;gap:8px;">
-        <button type="submit" class="btn btn-primary" style="flex:1;">Apply Filters</button>
-        <a href="{{ form_action if locked_category else '/' }}" class="btn btn-outline">Reset</a>
-      </div>
-    </form>
-  </aside>
-
-  <div>
-    {% if products %}
-    <div class="catalog-grid">
-      {% for product in products %}
-      <article class="product-card">
-        <div class="product-card-img">
-          <a href="/products/{{ product.id }}">
-            <img src="{{ product.primary_image_url }}" alt="{{ product.name }}" loading="lazy">
-          </a>
-          {% if product.discount_percentage > 0 %}
-          <span class="discount-pill" style="font-size:0.75rem;padding:4px 7px;">-{{ product.discount_percentage }}%</span>
-          {% endif %}
-          <button
-            type="button"
-            class="wish-icon-btn {% if product.id in wishlist_product_ids %}active{% endif %}"
-            style="width:30px;height:30px;font-size:0.9rem;"
-            data-toggle-wishlist="{{ product.id }}"
-            title="Save to Wishlist"
-          >♥</button>
-        </div>
-
-        <div style="font-size:0.76rem;color:var(--text-light);font-weight:600;">
-          {{ product.category.name if product.category else '' }}
-        </div>
-
-        <a href="/products/{{ product.id }}" class="product-card-title">{{ product.name }}</a>
-
-        <div class="product-card-prices">
-          <span class="now">{{ format_inr(product.discounted_price) }}</span>
-          {% if product.discounted_price < product.original_price %}
-          <span class="old">{{ format_inr(product.original_price) }}</span>
-          <span class="pct">{{ product.discount_percentage }}% OFF</span>
-          {% endif %}
-        </div>
-
-        <div style="margin-top:auto;display:grid;gap:6px;">
-          <div style="display:flex;gap:8px;">
-            {% if product.stock_quantity > 0 %}
-            <button type="button" class="btn btn-primary btn-sm" style="flex:1;" data-add-cart="{{ product.id }}">Add to Cart</button>
-            {% else %}
-            <button type="button" class="btn btn-outline btn-sm" style="flex:1;" disabled>Out of Stock</button>
-            {% endif %}
-            <a href="/products/{{ product.id }}" class="btn btn-outline btn-sm">Details</a>
-          </div>
-          {% if product.stock_quantity > 0 %}
-          <a href="/checkout?buy_now={{ product.id }}&qty=1" class="btn btn-accent btn-sm" style="width:100%;" data-place-order="{{ product.id }}">Place Order</a>
-          {% endif %}
-        </div>
-      </article>
-      {% endfor %}
+      <button
+        type="button"
+        class="wish-icon-btn {% if product.id in wishlist_product_ids %}active{% endif %}"
+        style="width:32px;height:32px;font-size:0.92rem;"
+        data-toggle-wishlist="{{ product.id }}"
+        title="Save to Wishlist"
+        aria-label="Save {{ product.name }} to wishlist"
+      >♥</button>
     </div>
 
-    {% if total_pages > 1 %}
-    <div style="display:flex;justify-content:center;gap:8px;margin-top:26px;">
-      {% for p in range(1, total_pages + 1) %}
-      <a
-        href="?page={{ p }}{% if search_query %}&q={{ search_query }}{% endif %}{% if selected_category_id and not locked_category %}&category_id={{ selected_category_id }}{% endif %}{% if min_price %}&min_price={{ min_price }}{% endif %}{% if max_price %}&max_price={{ max_price }}{% endif %}&sort={{ sort }}"
-        class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-outline{% endif %}"
-      >{{ p }}</a>
-      {% endfor %}
+    <div style="font-size:0.76rem;color:var(--text-light);font-weight:600;">
+      {{ product.category.name if product.category else '' }}
     </div>
-    {% endif %}
-    {% else %}
-    <div class="empty-state">
-      <h3>No matching products found</h3>
-      <p style="color:var(--text-muted);">Try adjusting your search keywords or clearing price filters.</p>
-      <a href="{{ form_action if locked_category else '/' }}" class="btn btn-primary">{{ 'Clear Filters' if locked_category else 'Browse Categories' }}</a>
+
+    <a href="/products/{{ product.id }}" class="product-card-title">{{ product.name }}</a>
+
+    <div class="product-card-prices">
+      <span class="now">{{ format_inr(product.discounted_price) }}</span>
+      {% if product.discounted_price < product.original_price %}
+      <span class="old">{{ format_inr(product.original_price) }}</span>
+      <span class="pct">{{ product.discount_percentage }}% OFF</span>
+      {% endif %}
     </div>
-    {% endif %}
-  </div>
+
+    <div class="product-card-footer">
+      <div class="product-card-actions">
+        {% if product.stock_quantity > 0 %}
+        <button type="button" class="btn btn-primary btn-sm" style="flex:1;" data-add-cart="{{ product.id }}">Add to Cart</button>
+        {% else %}
+        <button type="button" class="btn btn-outline btn-sm" style="flex:1;" disabled>Out of Stock</button>
+        {% endif %}
+        <a href="/products/{{ product.id }}" class="btn btn-outline btn-sm">Details</a>
+      </div>
+      {% if product.stock_quantity > 0 %}
+      <a href="/checkout?buy_now={{ product.id }}&qty=1" class="btn btn-accent btn-sm" style="width:100%;" data-place-order="{{ product.id }}">Place Order</a>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
 </div>
+
+{% if total_pages > 1 %}
+<div class="catalog-pagination">
+  {% for p in range(1, total_pages + 1) %}
+  <a
+    href="?page={{ p }}{% if search_query %}&q={{ search_query }}{% endif %}"
+    class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-outline{% endif %}"
+  >{{ p }}</a>
+  {% endfor %}
+</div>
+{% endif %}
+{% else %}
+<div class="empty-state">
+  <h3>No matching products found</h3>
+  <p style="color:var(--text-muted);">Try adjusting your search keywords or browsing another category.</p>
+  <a href="/#shop-by-category" class="btn btn-primary">Browse Categories</a>
+</div>
+{% endif %}
 {% endblock %}

@@ -12,7 +12,13 @@ from app.models.order import Order, OrderItem
 from app.models.payment import Payment
 from app.models.product import Product
 from app.models.user import Address, User
-from app.services.cart_service import build_buy_now_summary, build_cart_summary, clear_cart
+from app.services.cart_service import (
+    MINIMUM_ORDER_AMOUNT,
+    MINIMUM_ORDER_MESSAGE,
+    build_buy_now_summary,
+    build_cart_summary,
+    clear_cart,
+)
 from app.services.email_service import (
     send_delivery_otp_email,
     send_order_confirmation_email,
@@ -74,6 +80,11 @@ def _validate_items_for_checkout(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Some items exceed available stock or are unavailable.",
+        )
+    if summary.subtotal < MINIMUM_ORDER_AMOUNT:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=MINIMUM_ORDER_MESSAGE,
         )
     return summary
 

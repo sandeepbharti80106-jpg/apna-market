@@ -4,17 +4,28 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Admin Console — Apna Market{% endblock %}</title>
-  <link rel="stylesheet" href="/static/admin/css/admin.css">
+  <link rel="stylesheet" href="/static/admin/css/admin.css?v=20261217">
 </head>
 <body>
   <div class="admin-shell">
-    <aside class="admin-sidebar">
+    <div id="admin-sidebar-overlay" class="admin-sidebar-overlay" aria-hidden="true"></div>
+
+    <aside id="admin-sidebar" class="admin-sidebar" aria-label="Admin Navigation">
       <div class="admin-brand">
-        <span class="admin-brand-badge">AM</span>
-        <div>
-          <strong style="display:block;font-size:1rem;">Apna Market</strong>
-          <span style="font-size:0.75rem;color:#94a3b8;">Owner Admin Console</span>
+        <div class="admin-brand-info">
+          <span class="admin-brand-badge">AM</span>
+          <div>
+            <strong style="display:block;font-size:1rem;">Apna Market</strong>
+            <span style="font-size:0.75rem;color:#94a3b8;">Owner Admin Console</span>
+          </div>
         </div>
+        <button
+          type="button"
+          id="admin-sidebar-close"
+          class="admin-sidebar-close"
+          aria-label="Close navigation menu"
+          aria-controls="admin-sidebar"
+        >&times;</button>
       </div>
 
       <nav class="admin-nav">
@@ -28,16 +39,26 @@
         <a href="/admin/reports" class="{% if active_page == 'reports' %}active{% endif %}">Reports &amp; Analytics</a>
       </nav>
 
-      <div style="padding-top:14px;border-top:1px solid rgba(255,255,255,0.12);display:grid;gap:8px;">
-        <a href="/" target="_blank" class="btn btn-outline btn-sm" style="background:transparent;color:#cbd5e1;border-color:#475569;">View Storefront ↗</a>
+      <div class="admin-sidebar-footer">
+        <a href="/" target="_blank" class="btn btn-outline btn-sm admin-storefront-link">View Storefront ↗</a>
         <button type="button" class="btn btn-danger btn-sm" onclick="window.AdminApp.adminLogout()">Logout</button>
       </div>
     </aside>
 
     <div class="admin-main">
       <header class="admin-topbar">
-        <strong style="font-size:1.1rem;">{% block page_heading %}Dashboard{% endblock %}</strong>
-        <div style="font-size:0.88rem;color:var(--admin-muted);">
+        <div class="admin-topbar-left">
+          <button
+            type="button"
+            id="admin-menu-toggle"
+            class="admin-menu-toggle"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="admin-sidebar"
+          >&#9776;</button>
+          <strong class="admin-topbar-heading">{% block page_heading %}Dashboard{% endblock %}</strong>
+        </div>
+        <div class="admin-topbar-user">
           Signed in as <strong>{{ current_admin.full_name }}</strong> ({{ current_admin.email }})
         </div>
       </header>
@@ -47,7 +68,7 @@
     </div>
   </div>
 
-  <script src="/static/admin/js/admin.js"></script>
+  <script src="/static/admin/js/admin.js?v=20261217"></script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

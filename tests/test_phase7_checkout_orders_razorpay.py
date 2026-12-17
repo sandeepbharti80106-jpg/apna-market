@@ -72,7 +72,7 @@ def test_cod_checkout_idempotency_and_cancellation_stock_restore(
 
     client.post("/api/cart/items", json={"product_id": prod_id, "quantity": 2}, headers=headers)
 
-    # 2 * 300 = 600 >= 499 => free shipping => total 600.00
+    # 2 * 300 = 600 > 350 => ₹39 shipping => total 639.00
     order1 = client.post(
         "/api/orders/checkout",
         json={
@@ -84,7 +84,8 @@ def test_cod_checkout_idempotency_and_cancellation_stock_restore(
     )
     assert order1.status_code == 201
     o_data = order1.json()
-    assert Decimal(o_data["total_amount"]) == Decimal("600.00")
+    assert Decimal(o_data["shipping_charge"]) == Decimal("39.00")
+    assert Decimal(o_data["total_amount"]) == Decimal("639.00")
     assert o_data["order_status"] == "confirmed"
     assert o_data["payment_status"] == "cod_pending"
 
@@ -128,7 +129,7 @@ def test_razorpay_signature_verification_and_failure_handling(
     monkeypatch.setattr(settings, "RAZORPAY_KEY_SECRET", "rzp_test_unit_secret_456")
 
     def fake_rzp_create(*, amount_paise: int, receipt: str, notes=None):
-        assert amount_paise == 30000  # 300.00 item + 0.00 shipping = 300.00 -> 30000 paise
+        assert amount_paise == 32900  # 300.00 item + 29.00 shipping = 329.00 -> 32900 paise
         return {
             "id": "order_rzp_test_999",
             "amount": amount_paise,
@@ -151,7 +152,7 @@ def test_razorpay_signature_verification_and_failure_handling(
     assert init_res.status_code == 201
     init_data = init_res.json()
     assert init_data["razorpay_order_id"] == "order_rzp_test_999"
-    assert init_data["amount_paise"] == 30000
+    assert init_data["amount_paise"] == 32900
 
     # Forged signature MUST fail and NOT deduct stock
     forged = client.post(
@@ -430,7 +431,7 @@ def test_direct_place_order_buy_now_preserves_cart_and_validates_stock(
     assert "Steel Claw Hammer" in buy_now_page.text
     assert "BUY_NOW_PRODUCT_ID" in buy_now_page.text
 
-    # Direct COD checkout for 2 units of prod_id (600.00)
+    # Direct COD checkout for 2 units of prod_id (600.00 + 39.00 shipping = 639.00)
     buy_res = client.post(
         "/api/orders/checkout",
         json={
@@ -446,7 +447,8 @@ def test_direct_place_order_buy_now_preserves_cart_and_validates_stock(
     assert len(order_data["items"]) == 1
     assert order_data["items"][0]["product_id"] == prod_id
     assert order_data["items"][0]["quantity"] == 2
-    assert Decimal(order_data["total_amount"]) == Decimal("600.00")
+    assert Decimal(order_data["shipping_charge"]) == Decimal("39.00")
+    assert Decimal(order_data["total_amount"]) == Decimal("639.00")
 
     # Stock deducted for prod_id, while unrelated cart item remains intact
     prod = db_session.query(Product).filter(Product.id == prod_id).first()
@@ -469,3 +471,210 @@ def test_direct_place_order_buy_now_preserves_cart_and_validates_stock(
         headers=headers,
     )
     assert oversell.status_code == 400
+
+
+def test_my_orders_displays_products_ordered_details_and_order_sections(
+    client: TestClient, db_session: Session, admin_account
+) -> None:
+    """Verify /my-orders shows Products Ordered (thumbnail, name, qty, unit price, subtotal) before timeline and OTP."""
+    from app.models.product import ProductImage
+
+    headers, addr_id, hammer_id = _setup_buyer_and_product(client, db_session)
+    cat_id = db_session.query(Product).filter(Product.id == hammer_id).first().category_id
+
+    gajar = Product(
+        category_id=cat_id,
+        name="Gajar",
+        slug="gajar",
+        sku="GRC-GAJ-01",
+        original_price=Decimal("60.00"),
+        discounted_price=Decimal("50.00"),
+        stock_quantity=20,
+        is_active=True,
+    )
+    tomato = Product(
+        category_id=cat_id,
+        name="Tomato",
+        slug="tomato",
+        sku="GRC-TOM-01",
+        original_price=Decimal("40.00"),
+        discounted_price=Decimal("30.00"),
+        stock_quantity=20,
+        is_active=True,
+    )
+    db_session.add_all([gajar, tomato])
+    db_session.flush()
+    db_session.add(
+        ProductImage(
+            product_id=gajar.id,
+            image_url="/uploads/products/gajar-thumb.jpg",
+            alt_text="Fresh Gajar",
+            is_primary=True,
+            display_order=0,
+        )
+    )
+    db_session.commit()
+
+    client.post("/api/cart/items", json={"product_id": gajar.id, "quantity": 1}, headers=headers)
+    client.post("/api/cart/items", json={"product_id": tomato.id, "quantity": 2}, headers=headers)
+
+    order_res = client.post(
+        "/api/orders/checkout",
+        json={"address_id": addr_id, "payment_method": "cod"},
+        headers=headers,
+    )
+    assert order_res.status_code == 201
+    order_data = order_res.json()
+    assert Decimal(order_data["subtotal"]) == Decimal("110.00")
+    assert Decimal(order_data["shipping_charge"]) == Decimal("9.00")
+    assert Decimal(order_data["total_amount"]) == Decimal("119.00")
+
+    # Send Delivery OTP so OTP card is also rendered below products & timeline
+    admin_login = client.post(
+        "/api/admin/auth/login",
+        json={"email": "admin@apnamarket.com", "password": "AdminStrongPassword123!"},
+    )
+    admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+    client.post(f"/api/admin/orders/{order_data['id']}/send-delivery-otp", headers=admin_headers)
+    otp = client.get(f"/api/orders/{order_data['id']}", headers=headers).json()["delivery_otp"]
+
+    html = client.get("/my-orders").text
+    assert f"Order #{order_data['order_number']}" in html
+    assert "Products Ordered" in html
+    assert "2 items" in html
+    assert "/uploads/products/gajar-thumb.jpg" in html
+    assert "/static/customer/images/product-placeholder.svg" in html
+    assert "Gajar" in html
+    assert "₹50 &times; 1" in html
+    assert "Item Total" in html
+    assert "Tomato" in html
+    assert "₹30 &times; 2" in html
+    assert "₹60" in html
+    assert "Subtotal: <strong>₹110</strong>" in html
+    assert "Shipping Charge: <strong>₹9</strong>" in html
+    assert "Total: <strong>₹119</strong>" in html
+    assert otp in html
+
+    # Verify ordering inside card: Order Header -> Products Ordered -> Timeline -> Delivery OTP
+    pos_order = html.index(f"Order #{order_data['order_number']}")
+    pos_products = html.index("Products Ordered")
+    pos_timeline = html.index('class="order-timeline"')
+    pos_otp = html.index("Delivery Confirmation OTP")
+    assert pos_order < pos_products < pos_timeline < pos_otp
+
+
+def test_shipping_and_minimum_order_enforced_for_cod_and_razorpay(
+    client: TestClient, db_session: Session, monkeypatch
+) -> None:
+    """Verify minimum ₹100 rule and tiered shipping apply identically to COD and Razorpay."""
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", "rzp_test_unit_key_123")
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_SECRET", "rzp_test_unit_secret_456")
+
+    created_amounts: list[int] = []
+
+    def fake_rzp_create(*, amount_paise: int, receipt: str, notes=None):
+        created_amounts.append(amount_paise)
+        return {
+            "id": f"order_rzp_{len(created_amounts)}",
+            "amount": amount_paise,
+            "currency": "INR",
+            "receipt": receipt,
+        }
+
+    monkeypatch.setattr(
+        "app.services.order_service.create_razorpay_gateway_order", fake_rzp_create
+    )
+
+    headers, addr_id, hammer_id = _setup_buyer_and_product(client, db_session)
+    cat_id = db_session.query(Product).filter(Product.id == hammer_id).first().category_id
+
+    # Create exact-price items to test all boundaries at checkout
+    items_by_price = {}
+    for price in (99, 100, 150, 151, 250, 251, 350, 351):
+        p = Product(
+            category_id=cat_id,
+            name=f"Item {price}",
+            slug=f"item-{price}",
+            sku=f"TST-{price}",
+            original_price=Decimal(f"{price}.00"),
+            discounted_price=Decimal(f"{price}.00"),
+            stock_quantity=20,
+            is_active=True,
+        )
+        db_session.add(p)
+        db_session.flush()
+        items_by_price[price] = p.id
+    db_session.commit()
+
+    # ₹99 is blocked for both COD and Razorpay (cart + buy_now)
+    client.post("/api/cart/items", json={"product_id": items_by_price[99], "quantity": 1}, headers=headers)
+    cod_99 = client.post(
+        "/api/orders/checkout",
+        json={"address_id": addr_id, "payment_method": "cod"},
+        headers=headers,
+    )
+    assert cod_99.status_code == 400
+    assert cod_99.json()["detail"] == "Minimum order amount is ₹100."
+
+    rzp_99 = client.post(
+        "/api/payments/razorpay/create-order",
+        json={"address_id": addr_id},
+        headers=headers,
+    )
+    assert rzp_99.status_code == 400
+    assert rzp_99.json()["detail"] == "Minimum order amount is ₹100."
+
+    buy_now_99 = client.post(
+        "/api/orders/checkout",
+        json={
+            "address_id": addr_id,
+            "payment_method": "cod",
+            "buy_now_product_id": items_by_price[99],
+            "buy_now_quantity": 1,
+        },
+        headers=headers,
+    )
+    assert buy_now_99.status_code == 400
+    assert buy_now_99.json()["detail"] == "Minimum order amount is ₹100."
+    client.delete("/api/cart", headers=headers)
+
+    # All eligible boundaries via COD and Razorpay match exact backend shipping tiers
+    tiers = [
+        (100, Decimal("9.00")),
+        (150, Decimal("9.00")),
+        (151, Decimal("19.00")),
+        (250, Decimal("19.00")),
+        (251, Decimal("29.00")),
+        (350, Decimal("29.00")),
+        (351, Decimal("39.00")),
+    ]
+    for price, expected_ship in tiers:
+        expected_total = Decimal(f"{price}.00") + expected_ship
+        cod_res = client.post(
+            "/api/orders/checkout",
+            json={
+                "address_id": addr_id,
+                "payment_method": "cod",
+                "buy_now_product_id": items_by_price[price],
+                "buy_now_quantity": 1,
+            },
+            headers=headers,
+        )
+        assert cod_res.status_code == 201
+        cod_json = cod_res.json()
+        assert Decimal(cod_json["subtotal"]) == Decimal(f"{price}.00")
+        assert Decimal(cod_json["shipping_charge"]) == expected_ship
+        assert Decimal(cod_json["total_amount"]) == expected_total
+
+        rzp_res = client.post(
+            "/api/payments/razorpay/create-order",
+            json={
+                "address_id": addr_id,
+                "buy_now_product_id": items_by_price[price],
+                "buy_now_quantity": 1,
+            },
+            headers=headers,
+        )
+        assert rzp_res.status_code == 201
+        assert rzp_res.json()["amount_paise"] == int(expected_total * 100)
+

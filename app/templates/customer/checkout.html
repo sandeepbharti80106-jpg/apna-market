@@ -19,18 +19,18 @@
 <div class="two-col-layout">
   <div style="display:flex;flex-direction:column;gap:20px;">
     <section class="card-box">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div class="section-head-row">
         <h2 style="margin:0;font-size:1.2rem;">1. Select Delivery Address</h2>
         <button type="button" class="btn btn-outline btn-sm" onclick="toggleAddressForm()">+ Add New Address</button>
       </div>
 
       <div id="address-list" style="display:grid;gap:10px;">
         {% for addr in addresses %}
-        <label style="display:flex;gap:12px;padding:12px;border:1.5px solid var(--border);border-radius:10px;cursor:pointer;">
+        <label class="choice-card">
           <input type="radio" name="selected_address_id" value="{{ addr.id }}" {% if addr.is_default or loop.first %}checked{% endif %}>
-          <div>
+          <div style="min-width:0;">
             <strong>{{ addr.full_name }}</strong> ({{ addr.address_type|upper }}) · {{ addr.mobile_number }}
-            <div style="font-size:0.9rem;color:var(--text-muted);">
+            <div style="font-size:0.9rem;color:var(--text-muted);overflow-wrap:anywhere;">
               {{ addr.address_line1 }}{% if addr.address_line2 %}, {{ addr.address_line2 }}{% endif %}
               {% if addr.landmark %} ({{ addr.landmark }}){% endif %},
               {{ addr.city }}, {{ addr.state }} - {{ addr.pincode }}
@@ -45,16 +45,16 @@
 
       <form id="checkout-new-address-form" style="display:{% if addresses %}none{% else %}block{% endif %};margin-top:16px;padding-top:16px;border-top:1px solid var(--border);">
         <h3 style="margin:0 0 12px;font-size:1rem;">Add Delivery Address</h3>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="checkout-grid-2">
           <div class="form-field"><label>Full Name</label><input id="na-name" class="form-control" required></div>
           <div class="form-field"><label>Mobile Number</label><input id="na-mobile" class="form-control" required></div>
         </div>
         <div class="form-field"><label>Address Line 1</label><input id="na-line1" class="form-control" required></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="checkout-grid-2">
           <div class="form-field"><label>Address Line 2</label><input id="na-line2" class="form-control"></div>
           <div class="form-field"><label>Landmark</label><input id="na-landmark" class="form-control"></div>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+        <div class="checkout-grid-3">
           <div class="form-field"><label>City</label><input id="na-city" class="form-control" required></div>
           <div class="form-field"><label>State</label><input id="na-state" class="form-control" required></div>
           <div class="form-field"><label>PIN Code</label><input id="na-pin" class="form-control" required></div>
@@ -66,16 +66,16 @@
     <section class="card-box">
       <h2 style="margin:0 0 12px;font-size:1.2rem;">2. Payment Method</h2>
       <div style="display:grid;gap:10px;">
-        <label style="display:flex;align-items:center;gap:10px;padding:12px;border:1.5px solid var(--border);border-radius:10px;cursor:pointer;">
+        <label class="choice-card choice-card-center">
           <input type="radio" name="payment_method" value="razorpay" checked>
-          <div>
+          <div style="min-width:0;">
             <strong>Online Payment (Razorpay)</strong>
             <div style="font-size:0.85rem;color:var(--text-muted);">UPI, Cards, NetBanking &amp; Wallets (Verified securely on backend)</div>
           </div>
         </label>
-        <label style="display:flex;align-items:center;gap:10px;padding:12px;border:1.5px solid var(--border);border-radius:10px;cursor:pointer;">
+        <label class="choice-card choice-card-center">
           <input type="radio" name="payment_method" value="cod">
-          <div>
+          <div style="min-width:0;">
             <strong>Cash on Delivery (COD)</strong>
             <div style="font-size:0.85rem;color:var(--text-muted);">Pay in cash or UPI when your order arrives</div>
           </div>
@@ -91,28 +91,38 @@
   <aside class="card-box">
     <h2 style="margin:0 0 12px;font-size:1.2rem;">Order Summary</h2>
     {% for item in cart_summary.items %}
-    <div style="display:flex;justify-content:space-between;font-size:0.9rem;margin-bottom:8px;">
+    <div class="summary-line" style="font-size:0.9rem;">
       <span>{{ item.product_name }} × {{ item.quantity }}</span>
       <strong>{{ format_inr(item.line_total) }}</strong>
     </div>
     {% endfor %}
-    <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;">
-    <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+    <hr class="summary-divider">
+    <div class="summary-line">
       <span>Total MRP</span><span>{{ format_inr(cart_summary.subtotal_mrp) }}</span>
     </div>
-    <div style="display:flex;justify-content:space-between;margin-bottom:6px;color:var(--success);">
+    <div class="summary-line" style="color:var(--success);">
       <span>Savings</span><span>−{{ format_inr(cart_summary.discount_amount) }}</span>
     </div>
-    <div style="display:flex;justify-content:space-between;margin-bottom:10px;">
-      <span>Shipping</span>
-      <span>{% if cart_summary.shipping_charge == 0 %}FREE{% else %}{{ format_inr(cart_summary.shipping_charge) }}{% endif %}</span>
+    <div class="summary-line">
+      <span>Cart Subtotal</span><span>{{ format_inr(cart_summary.subtotal) }}</span>
     </div>
-    <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;">
-    <div style="display:flex;justify-content:space-between;font-size:1.2rem;font-weight:800;margin-bottom:16px;">
-      <span>Total Payable</span><span>{{ format_inr(cart_summary.final_amount) }}</span>
+    <div class="summary-line">
+      <span>Shipping Charge</span>
+      <span>{% if not cart_summary.meets_minimum_order %}Not applicable{% else %}{{ format_inr(cart_summary.shipping_charge) }}{% endif %}</span>
+    </div>
+    <hr class="summary-divider">
+    <div class="summary-total">
+      <span>Final Payable</span><span>{{ format_inr(cart_summary.final_amount) }}</span>
     </div>
 
-    <button type="button" id="place-order-btn" class="btn btn-accent" style="width:100%;" {% if cart_summary.has_stock_issues %}disabled{% endif %}>Place Order</button>
+    {% if not cart_summary.meets_minimum_order %}
+    <div class="alert alert-error" id="checkout-min-order-alert" style="margin-bottom:12px;">
+      <strong>Minimum order amount is ₹100.</strong>
+      Add {{ format_inr(cart_summary.minimum_order_amount - cart_summary.subtotal) }} more to confirm your order.
+    </div>
+    {% endif %}
+
+    <button type="button" id="place-order-btn" class="btn btn-accent" style="width:100%;" {% if cart_summary.has_stock_issues or not cart_summary.meets_minimum_order %}disabled{% endif %}>Place Order</button>
     {% if cart_summary.has_stock_issues %}
     <div class="alert alert-error" style="margin-top:12px;">Requested quantity is currently unavailable in stock.</div>
     {% endif %}
@@ -125,6 +135,7 @@
 <script>
 const BUY_NOW_PRODUCT_ID = {{ buy_now_product_id if buy_now_product_id else 'null' }};
 const BUY_NOW_QUANTITY = {{ buy_now_quantity if buy_now_quantity else 1 }};
+const MEETS_MINIMUM_ORDER = {{ 'true' if cart_summary.meets_minimum_order else 'false' }};
 function toggleAddressForm() {
   const form = document.getElementById("checkout-new-address-form");
   if (form) form.style.display = form.style.display === "none" ? "block" : "none";
@@ -162,6 +173,11 @@ if (placeBtn) {
   placeBtn.addEventListener("click", async function () {
     const alertBox = document.getElementById("checkout-alert");
     alertBox.style.display = "none";
+    if (!MEETS_MINIMUM_ORDER) {
+      alertBox.textContent = "Minimum order amount is ₹100.";
+      alertBox.style.display = "block";
+      return;
+    }
     const selectedAddr = document.querySelector("input[name='selected_address_id']:checked");
     if (!selectedAddr) {
       alertBox.textContent = "Please select or add a delivery address.";

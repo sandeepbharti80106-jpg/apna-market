@@ -23,7 +23,7 @@
       <span class="old">{{ format_inr(item.original_price) }}</span>
       {% endif %}
     </div>
-    <div style="display:flex;gap:8px;margin-top:auto;">
+    <div class="product-card-actions" style="margin-top:auto;">
       {% if item.is_in_stock %}
       <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="moveToCart({{ item.product_id }})">Move to Cart</button>
       {% else %}

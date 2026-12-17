@@ -49,12 +49,14 @@
       <label>Product Image (JPEG/PNG/WebP)</label>
       <input id="p-image" type="file" accept="image/jpeg,image/png,image/webp" class="form-control">
     </div>
-    <div class="form-field" style="display:flex;gap:18px;">
-      <label style="display:flex;align-items:center;gap:6px;"><input id="p-active" type="checkbox" checked> Active on Storefront</label>
-      <label style="display:flex;align-items:center;gap:6px;"><input id="p-featured" type="checkbox"> Featured Product</label>
+    <div class="form-field admin-checkbox-row">
+      <label class="admin-checkbox-label"><input id="p-active" type="checkbox" checked> Active on Storefront</label>
+      <label class="admin-checkbox-label"><input id="p-featured" type="checkbox"> Featured Product</label>
     </div>
-    <button type="submit" class="btn btn-primary">Create Product</button>
-    <a href="/admin/products" class="btn btn-outline">Cancel</a>
+    <div class="admin-form-actions">
+      <button type="submit" class="btn btn-primary">Create Product</button>
+      <a href="/admin/products" class="btn btn-outline">Cancel</a>
+    </div>
   </form>
 </div>
 {% endblock %}

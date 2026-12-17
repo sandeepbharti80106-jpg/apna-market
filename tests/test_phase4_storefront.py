@@ -88,15 +88,19 @@ def test_catalog_search_filter_sort_and_product_detail(
     assert empty_search.status_code == 302
     assert empty_search.headers["location"] == "/#shop-by-category"
 
-    # Search query
+    # Search query (filter sidebar removed, search bar & product cards intact)
     search_resp = client.get("/search?q=Hardware+Item+5")
     assert search_resp.status_code == 200
     assert "Hardware Item 5" in search_resp.text
+    assert 'class="filter-sidebar"' not in search_resp.text
+    assert "Apply Filters" not in search_resp.text
 
-    # Category page shows all 13 items in Hardware
+    # Category page shows all 13 items in Hardware without filter sidebar
     cat_resp = client.get(f'/categories/{cats["Hardware"]}')
     assert cat_resp.status_code == 200
     assert "13 product(s) found" in cat_resp.text
+    assert 'class="filter-sidebar"' not in cat_resp.text
+    assert "Apply Filters" not in cat_resp.text
 
     # API price range & sorting
     api_resp = client.get("/api/products?category_id=" + str(cats["Gift"]) + "&sort=price_asc&max_price=100")

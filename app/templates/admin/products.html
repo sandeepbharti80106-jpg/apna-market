@@ -5,15 +5,15 @@
 {% block content %}
 <div class="panel">
   <div class="panel-header">
-    <form method="get" action="/admin/products" style="display:flex;gap:8px;flex-wrap:wrap;">
-      <input class="form-control" style="width:220px;" type="search" name="q" value="{{ q or '' }}" placeholder="Search name or SKU...">
-      <select class="form-control" style="width:180px;" name="category_id">
+    <form method="get" action="/admin/products" class="admin-filter-form">
+      <input class="form-control admin-filter-input" type="search" name="q" value="{{ q or '' }}" placeholder="Search name or SKU...">
+      <select class="form-control admin-filter-select" name="category_id">
         <option value="">All Categories</option>
         {% for cat in categories %}
         <option value="{{ cat.id }}" {% if selected_category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
         {% endfor %}
       </select>
-      <label style="display:flex;align-items:center;gap:6px;font-size:0.88rem;">
+      <label class="admin-checkbox-label" style="font-size:0.88rem;">
         <input type="checkbox" name="low_stock" value="1" {% if low_stock %}checked{% endif %}> Low Stock Only
       </label>
       <button type="submit" class="btn btn-outline btn-sm">Filter</button>

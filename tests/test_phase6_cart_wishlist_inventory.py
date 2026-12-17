@@ -75,7 +75,7 @@ def test_cart_calculations_and_stock_limits(
     )
     assert oos.status_code == 400
 
-    # Add 2 units of p1 (subtotal = 400.00; shipping skipped by default => 0.00)
+    # Add 2 units of p1 (subtotal = 400.00 > 350 => shipping = 39.00, final = 439.00)
     add1 = client.post(
         "/api/cart/items",
         json={"product_id": p1.id, "quantity": 2},
@@ -87,14 +87,9 @@ def test_cart_calculations_and_stock_limits(
     assert Decimal(summary["subtotal_mrp"]) == Decimal("500.00")
     assert Decimal(summary["discount_amount"]) == Decimal("100.00")
     assert Decimal(summary["subtotal"]) == Decimal("400.00")
-    assert Decimal(summary["shipping_charge"]) == Decimal("0.00")
-    assert Decimal(summary["final_amount"]) == Decimal("400.00")
-
-    # Verify future shipping charge re-enabling works via DEFAULT_SHIPPING_CHARGE setting
-    monkeypatch.setattr(settings, "DEFAULT_SHIPPING_CHARGE", Decimal("49.00"))
-    with_shipping = client.get("/api/cart", headers=headers).json()
-    assert Decimal(with_shipping["shipping_charge"]) == Decimal("49.00")
-    assert Decimal(with_shipping["final_amount"]) == Decimal("449.00")
+    assert Decimal(summary["shipping_charge"]) == Decimal("39.00")
+    assert Decimal(summary["final_amount"]) == Decimal("439.00")
+    assert summary["meets_minimum_order"] is True
 
     # Exceeding available stock (3) is blocked
     too_many = client.post(
@@ -104,7 +99,7 @@ def test_cart_calculations_and_stock_limits(
     )
     assert too_many.status_code == 400
 
-    # Update quantity to 3 (subtotal = 600.00 >= 499.00 => FREE shipping even when fee enabled)
+    # Update quantity to 3 (subtotal = 600.00 > 350 => shipping = 39.00, final = 639.00)
     item_id = summary["items"][0]["id"]
     upd = client.patch(
         f"/api/cart/items/{item_id}",
@@ -112,8 +107,8 @@ def test_cart_calculations_and_stock_limits(
         headers=headers,
     )
     assert upd.status_code == 200
-    assert Decimal(upd.json()["shipping_charge"]) == Decimal("0.00")
-    assert Decimal(upd.json()["final_amount"]) == Decimal("600.00")
+    assert Decimal(upd.json()["shipping_charge"]) == Decimal("39.00")
+    assert Decimal(upd.json()["final_amount"]) == Decimal("639.00")
 
     # Cart page renders cleanly
     cart_page = client.get("/cart")
@@ -149,3 +144,74 @@ def test_wishlist_add_remove_and_move_to_cart(
     assert move.status_code == 200
     assert move.json()["wishlist"]["total_items"] == 0
     assert move.json()["cart"]["total_items"] == 1
+
+
+def test_tiered_shipping_and_minimum_order_boundaries(
+    client: TestClient, db_session: Session
+) -> None:
+    """Test shipping calculation and order eligibility at all boundaries: 99, 100, 150, 151, 250, 251, 350, 351."""
+    from app.services.cart_service import calculate_shipping_charge
+
+    expected_tiers = [
+        (Decimal("99.00"), Decimal("0.00"), False),
+        (Decimal("100.00"), Decimal("9.00"), True),
+        (Decimal("150.00"), Decimal("9.00"), True),
+        (Decimal("151.00"), Decimal("19.00"), True),
+        (Decimal("250.00"), Decimal("19.00"), True),
+        (Decimal("251.00"), Decimal("29.00"), True),
+        (Decimal("350.00"), Decimal("29.00"), True),
+        (Decimal("351.00"), Decimal("39.00"), True),
+    ]
+    for amount, expected_ship, _eligible in expected_tiers:
+        assert calculate_shipping_charge(amount) == expected_ship
+
+    cat = Category(name="Grocery", slug="grocery-bounds", display_order=2, is_active=True)
+    db_session.add(cat)
+    db_session.flush()
+    re1 = Product(
+        category_id=cat.id,
+        name="1-Rupee Item",
+        slug="one-rupee-item",
+        sku="GRC-1RS",
+        original_price=Decimal("2.00"),
+        discounted_price=Decimal("1.00"),
+        stock_quantity=1000,
+        is_active=True,
+    )
+    db_session.add(re1)
+    db_session.commit()
+    db_session.refresh(re1)
+
+    headers = _register_and_login_customer(client)
+    # Build cart using 50-unit increments (schema max=50 per request) and test API + UI at each boundary
+    for amount, expected_ship, eligible in expected_tiers:
+        client.delete("/api/cart", headers=headers)
+        remaining = int(amount)
+        while remaining > 0:
+            chunk = min(remaining, 50)
+            r = client.post(
+                "/api/cart/items",
+                json={"product_id": re1.id, "quantity": chunk},
+                headers=headers,
+            )
+            assert r.status_code == 201
+            remaining -= chunk
+
+        cart = client.get("/api/cart", headers=headers).json()
+        assert Decimal(cart["subtotal"]) == amount
+        assert Decimal(cart["shipping_charge"]) == expected_ship
+        assert Decimal(cart["final_amount"]) == amount + expected_ship
+        assert cart["meets_minimum_order"] is eligible
+
+        if not eligible:
+            assert cart["minimum_order_message"] == "Minimum order amount is ₹100."
+            cart_html = client.get("/cart").text
+            assert "Minimum order amount is ₹100." in cart_html
+            assert "Not applicable" in cart_html
+            chk_html = client.get("/checkout").text
+            assert "Minimum order amount is ₹100." in chk_html
+        else:
+            assert cart["minimum_order_message"] is None
+            cart_html = client.get("/cart").text
+            assert f"₹{int(expected_ship)}" in cart_html
+            assert f"₹{int(amount + expected_ship)}" in cart_html

@@ -161,3 +161,44 @@ def test_admin_crud_categories_products_banners_and_image_validation(
     )
     assert upd_banner.status_code == 200
     assert upd_banner.json()["title"] == "Updated Harvest Deals"
+
+
+def test_admin_mobile_drawer_markup_and_assets(
+    client: TestClient, admin_account
+) -> None:
+    """Verify admin shell includes responsive slide-in drawer markup, nav items, and assets."""
+    login = client.post(
+        "/api/admin/auth/login",
+        json={"email": "admin@apnamarket.com", "password": "AdminStrongPassword123!"},
+    )
+    assert login.status_code == 200
+
+    dash_html = client.get("/admin/dashboard").text
+    for marker in (
+        'id="admin-sidebar"',
+        'id="admin-sidebar-overlay"',
+        'id="admin-menu-toggle"',
+        'id="admin-sidebar-close"',
+        'href="/admin/dashboard"',
+        'href="/admin/products"',
+        'href="/admin/products/add"',
+        'href="/admin/categories"',
+        'href="/admin/orders"',
+        'href="/admin/customers"',
+        'href="/admin/banners"',
+        'href="/admin/reports"',
+        'href="/"',
+        "adminLogout()",
+    ):
+        assert marker in dash_html
+
+    css_res = client.get("/static/admin/css/admin.css")
+    assert css_res.status_code == 200
+    assert "@media (max-width: 900px)" in css_res.text
+    assert ".admin-sidebar.is-open" in css_res.text
+    assert ".admin-sidebar-overlay.is-open" in css_res.text
+
+    js_res = client.get("/static/admin/js/admin.js")
+    assert js_res.status_code == 200
+    assert "initAdminDrawer" in js_res.text
+

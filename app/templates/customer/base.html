@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Apna Market - Grocery, Hardware & Gifts{% endblock %}</title>
-  <link rel="stylesheet" href="/static/customer/css/storefront.css?v=20261212">
+  <link rel="stylesheet" href="/static/customer/css/storefront.css?v=20261217">
   {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -40,13 +40,13 @@
             <span class="badge-count" id="nav-wishlist-count">{{ wishlist_count or 0 }}</span>
           </a>
 
-          <a href="/cart" class="nav-icon-btn" title="Shopping Cart">
+          <a href="/cart" class="nav-icon-btn" title="Shopping Cart" aria-label="Shopping Cart">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="9" cy="21" r="1"></circle>
               <circle cx="20" cy="21" r="1"></circle>
               <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
             </svg>
-            <span>Cart</span>
+            <span class="nav-cart-label">Cart</span>
             <span class="badge-count" id="nav-cart-count">{{ cart_count or 0 }}</span>
           </a>
 

@@ -11,6 +11,23 @@ from app.models.category import Category
 from app.models.product import Product
 from app.schemas.cart import CartItemResponse, CartSummaryResponse
 
+MINIMUM_ORDER_AMOUNT = Decimal("100.00")
+MINIMUM_ORDER_MESSAGE = "Minimum order amount is ₹100."
+
+
+def calculate_shipping_charge(subtotal: Decimal) -> Decimal:
+    """Compute backend shipping charge strictly from cart subtotal tiers."""
+    amount = Decimal(str(subtotal)).quantize(Decimal("0.01"))
+    if amount < MINIMUM_ORDER_AMOUNT:
+        return Decimal("0.00")
+    if amount <= Decimal("150.00"):
+        return Decimal("9.00")
+    if amount <= Decimal("250.00"):
+        return Decimal("19.00")
+    if amount <= Decimal("350.00"):
+        return Decimal("29.00")
+    return Decimal("39.00")
+
 
 def get_or_create_cart(db: Session, user_id: int) -> Cart:
     """Return user's Cart or create one if missing."""
@@ -75,11 +92,13 @@ def _summarize_line_items(
         )
 
     discount_amount = (subtotal_mrp - subtotal).quantize(Decimal("0.01"))
-    if subtotal == Decimal("0.00") or subtotal >= settings.FREE_SHIPPING_THRESHOLD:
-        shipping_charge = Decimal("0.00")
-    else:
-        shipping_charge = settings.DEFAULT_SHIPPING_CHARGE
-
+    shipping_charge = calculate_shipping_charge(subtotal)
+    meets_minimum_order = subtotal >= MINIMUM_ORDER_AMOUNT
+    minimum_order_message = (
+        MINIMUM_ORDER_MESSAGE
+        if Decimal("0.00") < subtotal < MINIMUM_ORDER_AMOUNT
+        else None
+    )
     final_amount = (subtotal + shipping_charge).quantize(Decimal("0.01"))
 
     return CartSummaryResponse(
@@ -90,6 +109,9 @@ def _summarize_line_items(
         subtotal=subtotal,
         shipping_charge=shipping_charge,
         free_shipping_threshold=settings.FREE_SHIPPING_THRESHOLD,
+        minimum_order_amount=MINIMUM_ORDER_AMOUNT,
+        meets_minimum_order=meets_minimum_order,
+        minimum_order_message=minimum_order_message,
         final_amount=final_amount,
         has_stock_issues=has_stock_issues,
     )

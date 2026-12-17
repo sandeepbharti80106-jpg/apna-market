@@ -27,9 +27,9 @@
       </div>
       <div class="form-field"><label>Short Description</label><input id="ep-short" class="form-control" value="{{ product.short_description or '' }}"></div>
       <div class="form-field"><label>Full Description</label><textarea id="ep-desc" class="form-control" rows="4">{{ product.description or '' }}</textarea></div>
-      <div class="form-field" style="display:flex;gap:18px;">
-        <label><input id="ep-active" type="checkbox" {% if product.is_active %}checked{% endif %}> Active</label>
-        <label><input id="ep-featured" type="checkbox" {% if product.is_featured %}checked{% endif %}> Featured</label>
+      <div class="form-field admin-checkbox-row">
+        <label class="admin-checkbox-label"><input id="ep-active" type="checkbox" {% if product.is_active %}checked{% endif %}> Active</label>
+        <label class="admin-checkbox-label"><input id="ep-featured" type="checkbox" {% if product.is_featured %}checked{% endif %}> Featured</label>
       </div>
       <button type="submit" class="btn btn-primary">Save Changes</button>
     </form>
