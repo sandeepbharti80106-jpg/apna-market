@@ -52,6 +52,7 @@ EXPECTED_TABLES = {
     "orders",
     "order_items",
     "payments",
+    "store_settings",
 }
 
 

@@ -1,8 +1,8 @@
 {% extends "customer/base.html" %}
-{% block title %}Shopping Cart — Apna Market{% endblock %}
+{% block title %}{{ t('cart.title') }} — Apna Market{% endblock %}
 
 {% block content %}
-<h1 style="margin:0 0 18px;">Shopping Cart</h1>
+<h1 style="margin:0 0 18px;">{{ t('cart.title') }}</h1>
 
 <div id="cart-root">
   {% if cart_summary and cart_summary.items %}
@@ -24,7 +24,7 @@
           </div>
           {% if not item.is_available %}
           <div class="cart-row-stock-err">
-            Only {{ item.stock_quantity }} in stock. Please reduce quantity.
+            {{ t('cart.stock_limit_msg', count=item.stock_quantity) }}
           </div>
           {% endif %}
         </div>
@@ -37,31 +37,31 @@
           <div class="cart-row-total">
             {{ format_inr(item.line_total) }}
           </div>
-          <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="removeCartItem({{ item.id }})">Remove</button>
+          <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="removeCartItem({{ item.id }})">{{ t('cart.remove') }}</button>
         </div>
       </div>
       {% endfor %}
     </div>
 
     <aside class="card-box">
-      <h2 style="margin:0 0 14px;font-size:1.25rem;">Order Summary</h2>
+      <h2 style="margin:0 0 14px;font-size:1.25rem;">{{ t('cart.order_summary') }}</h2>
       <div class="summary-line">
-        <span>Total MRP</span>
+        <span>{{ t('cart.total_mrp') }}</span>
         <span id="sum-mrp">{{ format_inr(cart_summary.subtotal_mrp) }}</span>
       </div>
       <div class="summary-line" style="color:var(--success);">
-        <span>Product Discount</span>
+        <span>{{ t('cart.product_discount') }}</span>
         <span id="sum-disc">−{{ format_inr(cart_summary.discount_amount) }}</span>
       </div>
       <div class="summary-line">
-        <span>Cart Subtotal</span>
+        <span>{{ t('cart.cart_subtotal') }}</span>
         <span id="sum-sub">{{ format_inr(cart_summary.subtotal) }}</span>
       </div>
       <div class="summary-line">
-        <span>Shipping Charge</span>
+        <span>{{ t('cart.shipping_charge') }}</span>
         <span id="sum-ship">
           {% if not cart_summary.meets_minimum_order %}
-          Not applicable
+          {{ t('cart.not_applicable') }}
           {% else %}
           {{ format_inr(cart_summary.shipping_charge) }}
           {% endif %}
@@ -69,29 +69,29 @@
       </div>
       <hr class="summary-divider">
       <div class="summary-total">
-        <span>Final Payable</span>
+        <span>{{ t('cart.final_payable') }}</span>
         <span id="sum-final">{{ format_inr(cart_summary.final_amount) }}</span>
       </div>
 
       {% if not cart_summary.meets_minimum_order %}
       <div class="alert alert-error" id="cart-min-order-alert">
-        <strong>Minimum order amount is ₹100.</strong>
-        Add {{ format_inr(cart_summary.minimum_order_amount - cart_summary.subtotal) }} more to place your order.
+        <strong>{{ t('cart.min_order_title', amount=format_inr(cart_summary.minimum_order_amount)) }}</strong>
+        {{ t('cart.min_order_add_place', remaining=format_inr(cart_summary.remaining_for_minimum_order)) }}
       </div>
-      <button type="button" class="btn btn-primary" style="width:100%;" disabled>Proceed to Checkout</button>
+      <button type="button" class="btn btn-primary" style="width:100%;" disabled>{{ t('cart.proceed_checkout') }}</button>
       {% elif cart_summary.has_stock_issues %}
-      <div class="alert alert-error">Some items exceed available stock. Adjust quantities before checkout.</div>
-      <button type="button" class="btn btn-primary" style="width:100%;" disabled>Proceed to Checkout</button>
+      <div class="alert alert-error">{{ t('cart.stock_issue_checkout') }}</div>
+      <button type="button" class="btn btn-primary" style="width:100%;" disabled>{{ t('cart.proceed_checkout') }}</button>
       {% else %}
-      <a href="/checkout" class="btn btn-accent" style="width:100%;">Proceed to Checkout →</a>
+      <a href="/checkout" class="btn btn-accent" style="width:100%;">{{ t('cart.proceed_checkout_arrow') }}</a>
       {% endif %}
     </aside>
   </div>
   {% else %}
   <div class="empty-state">
-    <h2>Your Shopping Cart is Empty</h2>
-    <p style="color:var(--text-muted);">Add fresh Grocery, Hardware, or Gift items to begin checkout.</p>
-    <a href="/" class="btn btn-primary">Continue Shopping</a>
+    <h2>{{ t('cart.empty_title') }}</h2>
+    <p style="color:var(--text-muted);">{{ t('cart.empty_desc') }}</p>
+    <a href="/" class="btn btn-primary">{{ t('cart.continue_shopping') }}</a>
   </div>
   {% endif %}
 </div>

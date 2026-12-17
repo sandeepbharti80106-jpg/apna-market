@@ -16,6 +16,7 @@ from app.models.order import Order
 from app.models.product import Product
 from app.models.user import AdminUser, User
 from app.services.report_service import get_dashboard_metrics, get_sales_reports
+from app.services.settings_service import build_admin_settings_payload, get_store_settings
 from app.utils.helpers import format_inr
 from app.utils.security import ADMIN_COOKIE_NAME, CUSTOMER_COOKIE_NAME
 
@@ -332,6 +333,30 @@ def admin_reports_page(
             "current_admin": guard,
             "active_page": "reports",
             "report": report,
+            "format_inr": format_inr,
+        },
+    )
+
+
+@router.get("/settings", response_class=HTMLResponse)
+def admin_settings_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: AdminUser | None = Depends(get_current_admin_optional),
+):
+    guard = _require_admin_page(request, admin)
+    if isinstance(guard, RedirectResponse):
+        return guard
+    row = get_store_settings(db)
+    store_settings = build_admin_settings_payload(row)
+    return templates.TemplateResponse(
+        request,
+        "admin/settings.html",
+        {
+            "request": request,
+            "current_admin": guard,
+            "active_page": "settings",
+            "store_settings": store_settings,
             "format_inr": format_inr,
         },
     )

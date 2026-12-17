@@ -27,6 +27,7 @@ from app.services.order_service import (
     place_cod_order,
 )
 from app.services.payment_service import verify_razorpay_webhook_signature
+from app.services.settings_service import get_store_settings
 from app.utils.security import decrypt_delivery_otp
 
 orders_router = APIRouter(prefix="/api/orders", tags=["Orders"])
@@ -82,6 +83,11 @@ def checkout_cod_order(
     customer: User = Depends(require_customer),
 ) -> Order:
     if payload.payment_method != "cod":
+        if not get_store_settings(db).online_payment_enabled:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Online payment is temporarily unavailable. Please choose Cash on Delivery.",
+            )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Use /api/payments/razorpay/create-order for online payments.",

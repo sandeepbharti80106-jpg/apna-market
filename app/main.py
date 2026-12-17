@@ -5,12 +5,15 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import __version__
 from app.config import settings
@@ -24,6 +27,7 @@ from app.routers.admin.orders import router as admin_orders_router
 from app.routers.admin.pages import router as admin_pages_router
 from app.routers.admin.products import router as admin_products_router
 from app.routers.admin.reports import router as admin_reports_router
+from app.routers.admin.settings import router as admin_settings_router
 from app.routers.customer.auth import router as customer_auth_router
 from app.routers.customer.cart import router as customer_cart_router
 from app.routers.customer.orders import orders_router, payments_router
@@ -31,6 +35,11 @@ from app.routers.customer.pages import router as customer_pages_router
 from app.routers.customer.products import categories_router, products_router
 from app.routers.customer.profile import router as customer_profile_router
 from app.routers.customer.wishlist import router as customer_wishlist_router
+from app.utils.i18n import (
+    get_request_language,
+    localize_api_message,
+    localize_validation_error_msg,
+)
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -84,6 +93,40 @@ def create_app() -> FastAPI:
         )
         return response
 
+    @application.exception_handler(StarletteHTTPException)
+    async def localized_http_exception_handler(
+        request: Request, exc: StarletteHTTPException
+    ) -> JSONResponse:
+        detail = exc.detail
+        if (
+            isinstance(detail, str)
+            and not request.url.path.startswith("/api/admin")
+            and not request.url.path.startswith("/admin")
+        ):
+            lang = get_request_language(request)
+            detail = localize_api_message(detail, lang)
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": detail},
+            headers=getattr(exc, "headers", None),
+        )
+
+    @application.exception_handler(RequestValidationError)
+    async def localized_validation_exception_handler(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        errors = jsonable_encoder(exc.errors())
+        if (
+            not request.url.path.startswith("/api/admin")
+            and not request.url.path.startswith("/admin")
+        ):
+            lang = get_request_language(request)
+            if lang != "en":
+                for item in errors:
+                    if isinstance(item, dict) and isinstance(item.get("msg"), str):
+                        item["msg"] = localize_validation_error_msg(item["msg"], lang)
+        return JSONResponse(status_code=422, content={"detail": errors})
+
     application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
     application.mount(
         "/uploads", StaticFiles(directory=str(settings.upload_path)), name="uploads"
@@ -105,6 +148,7 @@ def create_app() -> FastAPI:
     application.include_router(admin_customers_router)
     application.include_router(admin_banners_router)
     application.include_router(admin_reports_router)
+    application.include_router(admin_settings_router)
     application.include_router(admin_pages_router)
     application.include_router(customer_pages_router)
 

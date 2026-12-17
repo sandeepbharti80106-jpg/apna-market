@@ -1,8 +1,8 @@
 {% extends "customer/base.html" %}
-{% block title %}Apna Market — Fresh Grocery, Hardware & Gifts{% endblock %}
+{% block title %}{{ t('home.title') }}{% endblock %}
 
 {% block content %}
-<section class="banner-carousel" id="banner-carousel" aria-label="Promotional Offers">
+<section class="banner-carousel" id="banner-carousel" aria-label="{{ t('home.promotional_offers') }}">
   <div class="banner-slides">
     {% if banners %}
       {% for banner in banners %}
@@ -17,25 +17,25 @@
           {% if banner.subtitle %}
           <p>{{ banner.subtitle }}</p>
           {% endif %}
-          <span class="btn btn-accent btn-sm" style="align-self:flex-start;">Shop Deals →</span>
+          <span class="btn btn-accent btn-sm" style="align-self:flex-start;">{{ t('home.shop_deals') }}</span>
         </div>
       </a>
       {% endfor %}
     {% else %}
       <a href="#shop-by-category" class="banner-slide">
-        <img src="/static/customer/images/banner-placeholder.svg" alt="Apna Market Offers">
+        <img src="/static/customer/images/banner-placeholder.svg" alt="{{ t('home.banner_alt') }}">
         <div class="banner-overlay">
-          <span class="banner-badge">WELCOME TO APNA MARKET</span>
-          <h1>Daily Grocery, Hardware &amp; Gifts</h1>
-          <p>Fresh arrivals, verified quality, fast delivery &amp; Razorpay / COD checkout.</p>
-          <span class="btn btn-accent btn-sm" style="align-self:flex-start;">Shop by Category →</span>
+          <span class="banner-badge">{{ t('home.banner_badge') }}</span>
+          <h1>{{ t('home.banner_title') }}</h1>
+          <p>{{ t('home.banner_subtitle') }}</p>
+          <span class="btn btn-accent btn-sm" style="align-self:flex-start;">{{ t('home.shop_by_category_cta') }}</span>
         </div>
       </a>
     {% endif %}
   </div>
   {% if banners|length > 1 %}
-  <button type="button" class="banner-nav-btn banner-prev" aria-label="Previous banner">‹</button>
-  <button type="button" class="banner-nav-btn banner-next" aria-label="Next banner">›</button>
+  <button type="button" class="banner-nav-btn banner-prev" aria-label="{{ t('home.prev_banner') }}">‹</button>
+  <button type="button" class="banner-nav-btn banner-next" aria-label="{{ t('home.next_banner') }}">›</button>
   <div class="banner-dots">
     {% for banner in banners %}
     <button type="button" class="banner-dot {% if loop.first %}active{% endif %}" aria-label="Slide {{ loop.index }}"></button>
@@ -45,10 +45,10 @@
 </section>
 
 {% if category_sections %}
-<section class="category-showcase" id="shop-by-category" aria-label="Shop by Category">
+<section class="category-showcase" id="shop-by-category" aria-label="{{ t('home.shop_by_category') }}">
   <div class="category-showcase-header">
-    <h2>Shop by Category</h2>
-    <p>Category ke hisaab se — Pick a category to explore products</p>
+    <h2>{{ t('home.shop_by_category') }}</h2>
+    <p>{{ t('home.pick_category') }}</p>
   </div>
 
   <div class="category-showcase-grid">
@@ -127,15 +127,15 @@
         {% endif %}
       </div>
       <span class="category-tile-name">{{ cat.name }}</span>
-      <span class="category-tile-count">{{ section.total_count }} item{% if section.total_count != 1 %}s{% endif %}</span>
+      <span class="category-tile-count">{{ section.total_count }} {{ t('home.item_singular') if section.total_count == 1 else t('home.item_plural') }}</span>
     </a>
     {% endfor %}
   </div>
 </section>
 {% else %}
 <div class="empty-state">
-  <h2>Storefront Catalog Coming Soon</h2>
-  <p>Categories added by the store administrator will appear here.</p>
+  <h2>{{ t('home.coming_soon') }}</h2>
+  <p>{{ t('home.coming_soon_desc') }}</p>
 </div>
 {% endif %}
 {% endblock %}

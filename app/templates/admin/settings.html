@@ -1,0 +1,226 @@
+{% extends "admin/base.html" %}
+{% block title %}Store Settings — Apna Market Admin{% endblock %}
+{% block page_heading %}Settings &rarr; Order &amp; Payment Configuration{% endblock %}
+
+{% block content %}
+<div class="form-grid-2">
+  <section class="panel" id="order-settings-panel">
+    <div class="panel-header">
+      <div>
+        <h2 class="panel-title">Order Settings</h2>
+        <div style="font-size:0.84rem;color:var(--admin-muted);margin-top:2px;">
+          Configure store-wide minimum order threshold
+        </div>
+      </div>
+      <span class="pill admin-settings-badge-blue" id="current-min-order-pill">
+        Current: {{ format_inr(store_settings.minimum_order_amount) }}
+      </span>
+    </div>
+
+    <div id="order-settings-alert" class="alert" style="display:none;" role="status"></div>
+
+    <form id="order-settings-form">
+      <div class="form-field">
+        <label for="setting-min-order">Minimum Order Amount (&#8377;)</label>
+        <input
+          id="setting-min-order"
+          type="number"
+          class="form-control"
+          min="0"
+          max="100000"
+          step="0.01"
+          required
+          value="{{ '%.2f'|format(store_settings.minimum_order_amount) }}"
+        >
+      </div>
+
+      <div class="admin-settings-note">
+        <strong>Active Shipping Tiers (Unchanged):</strong>
+        &#8377;100&ndash;&#8377;150 = &#8377;9 &middot;
+        Above &#8377;150&ndash;&#8377;250 = &#8377;19 &middot;
+        Above &#8377;250&ndash;&#8377;350 = &#8377;29 &middot;
+        Above &#8377;350 = &#8377;39.
+        Cart subtotals below the minimum order amount cannot proceed to checkout.
+      </div>
+
+      <button type="submit" id="save-order-settings-btn" class="btn btn-primary">
+        Save Order Settings
+      </button>
+    </form>
+  </section>
+
+  <section class="panel" id="payment-settings-panel">
+    <div class="panel-header">
+      <div>
+        <h2 class="panel-title">Payment Settings</h2>
+        <div style="font-size:0.84rem;color:var(--admin-muted);margin-top:2px;">
+          Control customer Razorpay checkout availability
+        </div>
+      </div>
+      <span
+        id="razorpay-status-badge"
+        class="pill {% if store_settings.online_payment_enabled %}pill-green{% else %}pill-red{% endif %}"
+      >
+        {% if store_settings.online_payment_enabled %}ENABLED{% else %}DISABLED{% endif %}
+      </span>
+    </div>
+
+    <div id="payment-settings-alert" class="alert" style="display:none;" role="status"></div>
+
+    <div
+      id="razorpay-warning-box"
+      class="alert alert-warning"
+      style="display:{% if store_settings.razorpay_warning %}block{% else %}none{% endif %};"
+      role="alert"
+    >
+      <strong>Warning:</strong>
+      <span id="razorpay-warning-text">
+        {{ store_settings.razorpay_warning or 'Razorpay Online Payment is enabled, but RAZORPAY_KEY_ID or RAZORPAY_KEY_SECRET is not configured. Customers will not be able to pay online until credentials are added.' }}
+      </span>
+    </div>
+
+    <form id="payment-settings-form">
+      <div class="admin-toggle-row">
+        <div class="admin-toggle-meta">
+          <label for="setting-online-payment" style="font-weight:700;cursor:pointer;">
+            Online Payment (Razorpay)
+          </label>
+          <span id="online-payment-desc" style="font-size:0.83rem;color:var(--admin-muted);">
+            {% if store_settings.online_payment_enabled %}
+              Customers can pay using Razorpay (UPI, Cards, NetBanking) or Cash on Delivery.
+            {% else %}
+              Razorpay is hidden at checkout. Only Cash on Delivery (COD) is available.
+            {% endif %}
+          </span>
+        </div>
+
+        <label class="admin-switch" aria-label="Toggle Online Payment (Razorpay)">
+          <input
+            id="setting-online-payment"
+            type="checkbox"
+            {% if store_settings.online_payment_enabled %}checked{% endif %}
+          >
+          <span class="admin-switch-slider"></span>
+        </label>
+      </div>
+
+      <div class="admin-settings-note">
+        <strong>Backend Security:</strong>
+        Disabling online payment immediately blocks all <code>/api/payments/razorpay/create-order</code>
+        API requests with HTTP 403 while keeping Cash on Delivery active. Razorpay keys remain untouched.
+      </div>
+
+      <button type="submit" id="save-payment-settings-btn" class="btn btn-accent">
+        Save Payment Settings
+      </button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const RAZORPAY_CONFIGURED = {{ 'true' if store_settings.razorpay_configured else 'false' }};
+
+function formatInrDisplay(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return "₹" + val;
+  if (Math.abs(num - Math.round(num)) < 0.001) {
+    return "₹" + Math.round(num).toLocaleString("en-IN");
+  }
+  return "₹" + num.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function syncPaymentStatusPreview(enabled) {
+  const badge = document.getElementById("razorpay-status-badge");
+  const desc = document.getElementById("online-payment-desc");
+  const warnBox = document.getElementById("razorpay-warning-box");
+  if (badge) {
+    badge.textContent = enabled ? "ENABLED" : "DISABLED";
+    badge.className = "pill " + (enabled ? "pill-green" : "pill-red");
+  }
+  if (desc) {
+    desc.textContent = enabled
+      ? "Customers can pay using Razorpay (UPI, Cards, NetBanking) or Cash on Delivery."
+      : "Razorpay is hidden at checkout. Only Cash on Delivery (COD) is available.";
+  }
+  if (warnBox) {
+    warnBox.style.display = enabled && !RAZORPAY_CONFIGURED ? "block" : "none";
+  }
+}
+
+document.getElementById("setting-online-payment").addEventListener("change", function () {
+  syncPaymentStatusPreview(this.checked);
+});
+
+document.getElementById("order-settings-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const alertBox = document.getElementById("order-settings-alert");
+  const btn = document.getElementById("save-order-settings-btn");
+  const input = document.getElementById("setting-min-order");
+  const parsed = Number(input.value);
+  alertBox.style.display = "none";
+
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    alertBox.className = "alert alert-error";
+    alertBox.textContent = "Please enter a valid minimum order amount (0 or higher).";
+    alertBox.style.display = "block";
+    return;
+  }
+
+  btn.disabled = true;
+  try {
+    const updated = await window.AdminApp.adminFetch("/api/admin/settings", {
+      method: "PUT",
+      body: JSON.stringify({ minimum_order_amount: parsed.toFixed(2) })
+    });
+    input.value = Number(updated.minimum_order_amount).toFixed(2);
+    document.getElementById("current-min-order-pill").textContent =
+      "Current: " + formatInrDisplay(updated.minimum_order_amount);
+    alertBox.className = "alert alert-success";
+    alertBox.textContent = "Order settings saved successfully. Minimum order amount updated to " +
+      formatInrDisplay(updated.minimum_order_amount) + ".";
+    alertBox.style.display = "block";
+  } catch (err) {
+    alertBox.className = "alert alert-error";
+    alertBox.textContent = err.message;
+    alertBox.style.display = "block";
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("payment-settings-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const alertBox = document.getElementById("payment-settings-alert");
+  const btn = document.getElementById("save-payment-settings-btn");
+  const toggle = document.getElementById("setting-online-payment");
+  alertBox.style.display = "none";
+  btn.disabled = true;
+
+  try {
+    const updated = await window.AdminApp.adminFetch("/api/admin/settings", {
+      method: "PUT",
+      body: JSON.stringify({ online_payment_enabled: Boolean(toggle.checked) })
+    });
+    toggle.checked = Boolean(updated.online_payment_enabled);
+    syncPaymentStatusPreview(toggle.checked);
+    const warnText = document.getElementById("razorpay-warning-text");
+    if (warnText && updated.razorpay_warning) {
+      warnText.textContent = updated.razorpay_warning;
+    }
+    alertBox.className = "alert alert-success";
+    alertBox.textContent = updated.online_payment_enabled
+      ? "Payment settings saved: Online Payment (Razorpay) is now ENABLED."
+      : "Payment settings saved: Online Payment (Razorpay) is now DISABLED (Cash on Delivery only).";
+    alertBox.style.display = "block";
+  } catch (err) {
+    alertBox.className = "alert alert-error";
+    alertBox.textContent = err.message;
+    alertBox.style.display = "block";
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
+{% endblock %}

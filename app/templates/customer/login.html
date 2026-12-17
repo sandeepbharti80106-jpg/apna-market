@@ -1,32 +1,32 @@
 {% extends "customer/base.html" %}
-{% block title %}Customer Login — Apna Market{% endblock %}
+{% block title %}{{ t('auth.login_title') }}{% endblock %}
 
 {% block content %}
 <div class="auth-card">
-  <h1 style="margin:0 0 6px;font-size:1.6rem;">Welcome Back</h1>
-  <p style="margin:0 0 18px;color:var(--text-muted);">Sign in to your Apna Market customer account.</p>
+  <h1 style="margin:0 0 6px;font-size:1.6rem;">{{ t('auth.login_heading') }}</h1>
+  <p style="margin:0 0 18px;color:var(--text-muted);">{{ t('auth.login_subtitle') }}</p>
 
   <div id="login-alert" class="alert alert-error" style="display:none;"></div>
 
   <form id="customer-login-form">
     <div class="form-field">
-      <label for="login-email">Email Address</label>
-      <input id="login-email" class="form-control" type="email" required placeholder="you@example.com">
+      <label for="login-email">{{ t('auth.email_label') }}</label>
+      <input id="login-email" class="form-control" type="email" required placeholder="{{ t('auth.email_placeholder') }}">
     </div>
     <div class="form-field">
-      <label for="login-password">Password</label>
-      <input id="login-password" class="form-control" type="password" required placeholder="Enter password">
+      <label for="login-password">{{ t('auth.password_label') }}</label>
+      <input id="login-password" class="form-control" type="password" required placeholder="{{ t('auth.password_placeholder') }}">
     </div>
-    <button type="submit" class="btn btn-primary" style="width:100%;">Login</button>
+    <button type="submit" class="btn btn-primary" style="width:100%;">{{ t('auth.login_btn') }}</button>
   </form>
 
-  <div style="display:flex;justify-content:space-between;margin-top:16px;font-size:0.88rem;">
-    <a href="/forgot-password" style="color:var(--primary);font-weight:600;">Forgot password?</a>
-    <a href="/verify-email" style="color:var(--text-muted);">Verify Email OTP</a>
+  <div style="display:flex;justify-content:space-between;margin-top:16px;font-size:0.88rem;gap:10px;flex-wrap:wrap;">
+    <a href="/forgot-password" style="color:var(--primary);font-weight:600;">{{ t('auth.forgot_password_link') }}</a>
+    <a href="/verify-email" style="color:var(--text-muted);">{{ t('auth.verify_otp_link') }}</a>
   </div>
   <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;">
   <p style="margin:0;text-align:center;font-size:0.9rem;">
-    New to Apna Market? <a href="/register" style="color:var(--accent);font-weight:700;">Create an account</a>
+    {{ t('auth.new_here') }} <a href="/register" style="color:var(--accent);font-weight:700;">{{ t('auth.create_account_link') }}</a>
   </p>
 </div>
 {% endblock %}

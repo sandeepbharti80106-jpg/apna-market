@@ -1,26 +1,26 @@
 {% extends "customer/base.html" %}
-{% block title %}Verify Email OTP — Apna Market{% endblock %}
+{% block title %}{{ t('auth.verify_title') }}{% endblock %}
 
 {% block content %}
 <div class="auth-card">
-  <h1 style="margin:0 0 6px;font-size:1.5rem;">Verify Your Email</h1>
-  <p style="margin:0 0 18px;color:var(--text-muted);">Enter the 6-digit OTP sent to your registered email address.</p>
+  <h1 style="margin:0 0 6px;font-size:1.5rem;">{{ t('auth.verify_heading') }}</h1>
+  <p style="margin:0 0 18px;color:var(--text-muted);">{{ t('auth.verify_subtitle') }}</p>
 
   <div id="verify-alert" class="alert" style="display:none;"></div>
 
   <form id="verify-otp-form">
     <div class="form-field">
-      <label for="verify-email">Email Address</label>
+      <label for="verify-email">{{ t('auth.email_label') }}</label>
       <input id="verify-email" class="form-control" type="email" required value="{{ prefill_email or '' }}">
     </div>
     <div class="form-field">
-      <label for="verify-otp">6-Digit OTP</label>
+      <label for="verify-otp">{{ t('auth.otp_label') }}</label>
       <input id="verify-otp" class="form-control" type="text" maxlength="6" pattern="\d{6}" required placeholder="123456">
     </div>
-    <button type="submit" class="btn btn-primary" style="width:100%;">Verify Email</button>
+    <button type="submit" class="btn btn-primary" style="width:100%;">{{ t('auth.verify_btn') }}</button>
   </form>
 
-  <button type="button" id="resend-otp-btn" class="btn btn-outline" style="width:100%;margin-top:10px;">Resend OTP</button>
+  <button type="button" id="resend-otp-btn" class="btn btn-outline" style="width:100%;margin-top:10px;">{{ t('auth.resend_btn') }}</button>
 </div>
 {% endblock %}
 
@@ -39,7 +39,7 @@ document.getElementById("verify-otp-form").addEventListener("submit", async func
       })
     });
     verifyAlert.className = "alert alert-success";
-    verifyAlert.textContent = res.message + " Redirecting to login...";
+    verifyAlert.textContent = res.message + " " + window.ApnaMarket.t("js.redirecting_login", "Redirecting to login...");
     verifyAlert.style.display = "block";
     setTimeout(() => { window.location.href = "/login"; }, 1100);
   } catch (err) {
@@ -51,7 +51,7 @@ document.getElementById("verify-otp-form").addEventListener("submit", async func
 
 document.getElementById("resend-otp-btn").addEventListener("click", async function () {
   const email = document.getElementById("verify-email").value;
-  if (!email) { window.ApnaMarket.showToast("Enter your email first.", "error"); return; }
+  if (!email) { window.ApnaMarket.showToast(window.ApnaMarket.t("js.enter_email_first", "Enter your email first."), "error"); return; }
   try {
     const res = await window.ApnaMarket.apiFetch("/api/auth/resend-otp", {
       method: "POST",

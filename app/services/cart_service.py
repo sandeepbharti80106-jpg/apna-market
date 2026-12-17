@@ -10,15 +10,24 @@ from app.models.cart import Cart, CartItem
 from app.models.category import Category
 from app.models.product import Product
 from app.schemas.cart import CartItemResponse, CartSummaryResponse
+from app.services.settings_service import DEFAULT_MINIMUM_ORDER_AMOUNT, get_store_settings
+from app.utils.helpers import format_inr
 
-MINIMUM_ORDER_AMOUNT = Decimal("100.00")
-MINIMUM_ORDER_MESSAGE = "Minimum order amount is ₹100."
+
+def format_minimum_order_message(minimum_order_amount: Decimal) -> str:
+    """Format canonical customer-facing minimum order warning message."""
+    return f"Minimum order amount is {format_inr(minimum_order_amount)}."
 
 
-def calculate_shipping_charge(subtotal: Decimal) -> Decimal:
+def calculate_shipping_charge(
+    subtotal: Decimal,
+    *,
+    minimum_order_amount: Decimal = DEFAULT_MINIMUM_ORDER_AMOUNT,
+) -> Decimal:
     """Compute backend shipping charge strictly from cart subtotal tiers."""
     amount = Decimal(str(subtotal)).quantize(Decimal("0.01"))
-    if amount < MINIMUM_ORDER_AMOUNT:
+    min_amount = Decimal(str(minimum_order_amount)).quantize(Decimal("0.01"))
+    if amount < min_amount or amount < Decimal("100.00"):
         return Decimal("0.00")
     if amount <= Decimal("150.00"):
         return Decimal("9.00")
@@ -48,6 +57,8 @@ def get_or_create_cart(db: Session, user_id: int) -> Cart:
 
 def _summarize_line_items(
     line_tuples: list[tuple[int, Product | None, int]],
+    *,
+    minimum_order_amount: Decimal = DEFAULT_MINIMUM_ORDER_AMOUNT,
 ) -> CartSummaryResponse:
     """Compute server-side Decimal pricing, discounts, shipping, and stock availability."""
     item_responses: list[CartItemResponse] = []
@@ -91,12 +102,16 @@ def _summarize_line_items(
             )
         )
 
+    min_order = Decimal(str(minimum_order_amount)).quantize(Decimal("0.01"))
     discount_amount = (subtotal_mrp - subtotal).quantize(Decimal("0.01"))
-    shipping_charge = calculate_shipping_charge(subtotal)
-    meets_minimum_order = subtotal >= MINIMUM_ORDER_AMOUNT
+    shipping_charge = calculate_shipping_charge(subtotal, minimum_order_amount=min_order)
+    meets_minimum_order = subtotal >= min_order
+    remaining_for_minimum_order = max(
+        Decimal("0.00"), (min_order - subtotal).quantize(Decimal("0.01"))
+    )
     minimum_order_message = (
-        MINIMUM_ORDER_MESSAGE
-        if Decimal("0.00") < subtotal < MINIMUM_ORDER_AMOUNT
+        format_minimum_order_message(min_order)
+        if Decimal("0.00") < subtotal < min_order
         else None
     )
     final_amount = (subtotal + shipping_charge).quantize(Decimal("0.01"))
@@ -109,7 +124,8 @@ def _summarize_line_items(
         subtotal=subtotal,
         shipping_charge=shipping_charge,
         free_shipping_threshold=settings.FREE_SHIPPING_THRESHOLD,
-        minimum_order_amount=MINIMUM_ORDER_AMOUNT,
+        minimum_order_amount=min_order,
+        remaining_for_minimum_order=remaining_for_minimum_order,
         meets_minimum_order=meets_minimum_order,
         minimum_order_message=minimum_order_message,
         final_amount=final_amount,
@@ -120,7 +136,11 @@ def _summarize_line_items(
 def build_cart_summary(db: Session, user_id: int) -> CartSummaryResponse:
     """Compute server-side Decimal pricing for the customer's cart."""
     cart = get_or_create_cart(db, user_id)
-    return _summarize_line_items([(ci.id, ci.product, ci.quantity) for ci in cart.items])
+    store_settings = get_store_settings(db)
+    return _summarize_line_items(
+        [(ci.id, ci.product, ci.quantity) for ci in cart.items],
+        minimum_order_amount=Decimal(store_settings.minimum_order_amount),
+    )
 
 
 def build_buy_now_summary(
@@ -128,7 +148,11 @@ def build_buy_now_summary(
 ) -> CartSummaryResponse:
     """Compute server-side Decimal summary for direct single-product Buy Now checkout."""
     product = _get_sellable_product(db, product_id)
-    return _summarize_line_items([(product.id, product, quantity)])
+    store_settings = get_store_settings(db)
+    return _summarize_line_items(
+        [(product.id, product, quantity)],
+        minimum_order_amount=Decimal(store_settings.minimum_order_amount),
+    )
 
 
 def _get_sellable_product(db: Session, product_id: int) -> Product:

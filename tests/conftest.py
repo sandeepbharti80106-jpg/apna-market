@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.config import settings
 from app.database import Base, build_engine, get_db
 import app.models  # noqa: F401
 from app.main import app as fastapi_app
@@ -35,6 +36,8 @@ def db_session(tmp_path: Path) -> Generator[Session, None, None]:
             session.close()
 
     fastapi_app.dependency_overrides[get_db] = _override_get_db
+    prev_image_backend = settings.IMAGE_STORAGE_BACKEND
+    settings.IMAGE_STORAGE_BACKEND = "local"
     rate_limiter.clear()
     rate_limiter.enabled = False
     email_outbox.clear()
@@ -46,6 +49,7 @@ def db_session(tmp_path: Path) -> Generator[Session, None, None]:
     finally:
         session.close()
         fastapi_app.dependency_overrides.clear()
+        settings.IMAGE_STORAGE_BACKEND = prev_image_backend
         rate_limiter.clear()
         rate_limiter.enabled = True
         Base.metadata.drop_all(bind=test_engine)

@@ -13,12 +13,12 @@ from app.models.payment import Payment
 from app.models.product import Product
 from app.models.user import Address, User
 from app.services.cart_service import (
-    MINIMUM_ORDER_AMOUNT,
-    MINIMUM_ORDER_MESSAGE,
     build_buy_now_summary,
     build_cart_summary,
     clear_cart,
+    format_minimum_order_message,
 )
+from app.services.settings_service import get_store_settings
 from app.services.email_service import (
     send_delivery_otp_email,
     send_order_confirmation_email,
@@ -81,10 +81,10 @@ def _validate_items_for_checkout(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Some items exceed available stock or are unavailable.",
         )
-    if summary.subtotal < MINIMUM_ORDER_AMOUNT:
+    if summary.subtotal < summary.minimum_order_amount:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=MINIMUM_ORDER_MESSAGE,
+            detail=format_minimum_order_message(summary.minimum_order_amount),
         )
     return summary
 
@@ -258,6 +258,12 @@ def initiate_razorpay_checkout(
     buy_now_quantity: int = 1,
 ) -> dict:
     """Create pending order and backend Razorpay order (no stock deducted until verified)."""
+    store_settings = get_store_settings(db)
+    if not store_settings.online_payment_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Online payment is temporarily unavailable. Please choose Cash on Delivery.",
+        )
     if idempotency_key:
         existing = (
             db.query(Order)

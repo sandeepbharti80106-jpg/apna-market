@@ -1,17 +1,19 @@
 {% extends "customer/base.html" %}
-{% block title %}Checkout — Apna Market{% endblock %}
+{% block title %}{{ t('checkout.title') }}{% endblock %}
 
 {% block extra_head %}
+{% if online_payment_enabled %}
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+{% endif %}
 {% endblock %}
 
 {% block content %}
-<h1 style="margin:0 0 18px;">Secure Checkout</h1>
+<h1 style="margin:0 0 18px;">{{ t('checkout.heading') }}</h1>
 
 {% if not cart_summary or not cart_summary.items %}
 <div class="empty-state">
-  <h2>Your cart is empty</h2>
-  <a href="/" class="btn btn-primary">Shop Now</a>
+  <h2>{{ t('checkout.empty_title') }}</h2>
+  <a href="/" class="btn btn-primary">{{ t('checkout.shop_now') }}</a>
 </div>
 {% else %}
 <div id="checkout-alert" class="alert alert-error" style="display:none;"></div>
@@ -20,8 +22,8 @@
   <div style="display:flex;flex-direction:column;gap:20px;">
     <section class="card-box">
       <div class="section-head-row">
-        <h2 style="margin:0;font-size:1.2rem;">1. Select Delivery Address</h2>
-        <button type="button" class="btn btn-outline btn-sm" onclick="toggleAddressForm()">+ Add New Address</button>
+        <h2 style="margin:0;font-size:1.2rem;">{{ t('checkout.step_address') }}</h2>
+        <button type="button" class="btn btn-outline btn-sm" onclick="toggleAddressForm()">{{ t('checkout.add_new_address') }}</button>
       </div>
 
       <div id="address-list" style="display:grid;gap:10px;">
@@ -39,57 +41,66 @@
         </label>
         {% endfor %}
         {% if not addresses %}
-        <p style="color:var(--text-muted);margin:0;">No saved delivery address yet. Please add one below.</p>
+        <p style="color:var(--text-muted);margin:0;">{{ t('checkout.no_saved_addr') }}</p>
         {% endif %}
       </div>
 
       <form id="checkout-new-address-form" style="display:{% if addresses %}none{% else %}block{% endif %};margin-top:16px;padding-top:16px;border-top:1px solid var(--border);">
-        <h3 style="margin:0 0 12px;font-size:1rem;">Add Delivery Address</h3>
+        <h3 style="margin:0 0 12px;font-size:1rem;">{{ t('checkout.add_addr_heading') }}</h3>
         <div class="checkout-grid-2">
-          <div class="form-field"><label>Full Name</label><input id="na-name" class="form-control" required></div>
-          <div class="form-field"><label>Mobile Number</label><input id="na-mobile" class="form-control" required></div>
+          <div class="form-field"><label>{{ t('checkout.full_name') }}</label><input id="na-name" class="form-control" required></div>
+          <div class="form-field"><label>{{ t('checkout.mobile') }}</label><input id="na-mobile" class="form-control" required></div>
         </div>
-        <div class="form-field"><label>Address Line 1</label><input id="na-line1" class="form-control" required></div>
+        <div class="form-field"><label>{{ t('checkout.addr_line1') }}</label><input id="na-line1" class="form-control" required></div>
         <div class="checkout-grid-2">
-          <div class="form-field"><label>Address Line 2</label><input id="na-line2" class="form-control"></div>
-          <div class="form-field"><label>Landmark</label><input id="na-landmark" class="form-control"></div>
+          <div class="form-field"><label>{{ t('checkout.addr_line2') }}</label><input id="na-line2" class="form-control"></div>
+          <div class="form-field"><label>{{ t('checkout.landmark') }}</label><input id="na-landmark" class="form-control"></div>
         </div>
         <div class="checkout-grid-3">
-          <div class="form-field"><label>City</label><input id="na-city" class="form-control" required></div>
-          <div class="form-field"><label>State</label><input id="na-state" class="form-control" required></div>
-          <div class="form-field"><label>PIN Code</label><input id="na-pin" class="form-control" required></div>
+          <div class="form-field"><label>{{ t('checkout.city') }}</label><input id="na-city" class="form-control" required></div>
+          <div class="form-field"><label>{{ t('checkout.state') }}</label><input id="na-state" class="form-control" required></div>
+          <div class="form-field"><label>{{ t('checkout.pincode') }}</label><input id="na-pin" class="form-control" required></div>
         </div>
-        <button type="submit" class="btn btn-primary btn-sm">Save Address</button>
+        <button type="submit" class="btn btn-primary btn-sm">{{ t('checkout.save_addr') }}</button>
       </form>
     </section>
 
     <section class="card-box">
-      <h2 style="margin:0 0 12px;font-size:1.2rem;">2. Payment Method</h2>
+      <h2 style="margin:0 0 12px;font-size:1.2rem;">{{ t('checkout.step_payment') }}</h2>
+
+      {% if not online_payment_enabled %}
+      <div class="alert alert-warning" id="online-payment-disabled-banner" role="alert">
+        {{ t('checkout.online_disabled_msg') }}
+      </div>
+      {% endif %}
+
       <div style="display:grid;gap:10px;">
-        <label class="choice-card choice-card-center">
+        {% if online_payment_enabled %}
+        <label class="choice-card choice-card-center" id="payment-opt-razorpay">
           <input type="radio" name="payment_method" value="razorpay" checked>
           <div style="min-width:0;">
-            <strong>Online Payment (Razorpay)</strong>
-            <div style="font-size:0.85rem;color:var(--text-muted);">UPI, Cards, NetBanking &amp; Wallets (Verified securely on backend)</div>
+            <strong>{{ t('checkout.rzp_title') }}</strong>
+            <div style="font-size:0.85rem;color:var(--text-muted);">{{ t('checkout.rzp_desc') }}</div>
           </div>
         </label>
-        <label class="choice-card choice-card-center">
-          <input type="radio" name="payment_method" value="cod">
+        {% endif %}
+        <label class="choice-card choice-card-center" id="payment-opt-cod">
+          <input type="radio" name="payment_method" value="cod" {% if not online_payment_enabled %}checked{% endif %}>
           <div style="min-width:0;">
-            <strong>Cash on Delivery (COD)</strong>
-            <div style="font-size:0.85rem;color:var(--text-muted);">Pay in cash or UPI when your order arrives</div>
+            <strong>{{ t('checkout.cod_title') }}</strong>
+            <div style="font-size:0.85rem;color:var(--text-muted);">{{ t('checkout.cod_desc') }}</div>
           </div>
         </label>
       </div>
       <div class="form-field" style="margin-top:14px;">
-        <label for="order-notes">Delivery Instructions (Optional)</label>
-        <input id="order-notes" class="form-control" placeholder="Call before arriving...">
+        <label for="order-notes">{{ t('checkout.delivery_notes') }}</label>
+        <input id="order-notes" class="form-control" placeholder="{{ t('checkout.notes_placeholder') }}">
       </div>
     </section>
   </div>
 
   <aside class="card-box">
-    <h2 style="margin:0 0 12px;font-size:1.2rem;">Order Summary</h2>
+    <h2 style="margin:0 0 12px;font-size:1.2rem;">{{ t('checkout.order_summary') }}</h2>
     {% for item in cart_summary.items %}
     <div class="summary-line" style="font-size:0.9rem;">
       <span>{{ item.product_name }} × {{ item.quantity }}</span>
@@ -98,33 +109,33 @@
     {% endfor %}
     <hr class="summary-divider">
     <div class="summary-line">
-      <span>Total MRP</span><span>{{ format_inr(cart_summary.subtotal_mrp) }}</span>
+      <span>{{ t('checkout.total_mrp') }}</span><span>{{ format_inr(cart_summary.subtotal_mrp) }}</span>
     </div>
     <div class="summary-line" style="color:var(--success);">
-      <span>Savings</span><span>−{{ format_inr(cart_summary.discount_amount) }}</span>
+      <span>{{ t('checkout.savings') }}</span><span>−{{ format_inr(cart_summary.discount_amount) }}</span>
     </div>
     <div class="summary-line">
-      <span>Cart Subtotal</span><span>{{ format_inr(cart_summary.subtotal) }}</span>
+      <span>{{ t('checkout.cart_subtotal') }}</span><span>{{ format_inr(cart_summary.subtotal) }}</span>
     </div>
     <div class="summary-line">
-      <span>Shipping Charge</span>
-      <span>{% if not cart_summary.meets_minimum_order %}Not applicable{% else %}{{ format_inr(cart_summary.shipping_charge) }}{% endif %}</span>
+      <span>{{ t('checkout.shipping_charge') }}</span>
+      <span>{% if not cart_summary.meets_minimum_order %}{{ t('checkout.not_applicable') }}{% else %}{{ format_inr(cart_summary.shipping_charge) }}{% endif %}</span>
     </div>
     <hr class="summary-divider">
     <div class="summary-total">
-      <span>Final Payable</span><span>{{ format_inr(cart_summary.final_amount) }}</span>
+      <span>{{ t('checkout.final_payable') }}</span><span>{{ format_inr(cart_summary.final_amount) }}</span>
     </div>
 
     {% if not cart_summary.meets_minimum_order %}
     <div class="alert alert-error" id="checkout-min-order-alert" style="margin-bottom:12px;">
-      <strong>Minimum order amount is ₹100.</strong>
-      Add {{ format_inr(cart_summary.minimum_order_amount - cart_summary.subtotal) }} more to confirm your order.
+      <strong>{{ t('checkout.min_order_title', amount=format_inr(cart_summary.minimum_order_amount)) }}</strong>
+      {{ t('checkout.min_order_add_confirm', remaining=format_inr(cart_summary.remaining_for_minimum_order)) }}
     </div>
     {% endif %}
 
-    <button type="button" id="place-order-btn" class="btn btn-accent" style="width:100%;" {% if cart_summary.has_stock_issues or not cart_summary.meets_minimum_order %}disabled{% endif %}>Place Order</button>
+    <button type="button" id="place-order-btn" class="btn btn-accent" style="width:100%;" {% if cart_summary.has_stock_issues or not cart_summary.meets_minimum_order %}disabled{% endif %}>{{ t('checkout.place_order') }}</button>
     {% if cart_summary.has_stock_issues %}
-    <div class="alert alert-error" style="margin-top:12px;">Requested quantity is currently unavailable in stock.</div>
+    <div class="alert alert-error" style="margin-top:12px;">{{ t('checkout.stock_unavailable') }}</div>
     {% endif %}
   </aside>
 </div>
@@ -135,7 +146,10 @@
 <script>
 const BUY_NOW_PRODUCT_ID = {{ buy_now_product_id if buy_now_product_id else 'null' }};
 const BUY_NOW_QUANTITY = {{ buy_now_quantity if buy_now_quantity else 1 }};
-const MEETS_MINIMUM_ORDER = {{ 'true' if cart_summary.meets_minimum_order else 'false' }};
+const MEETS_MINIMUM_ORDER = {{ 'true' if (cart_summary and cart_summary.meets_minimum_order) else 'false' }};
+const ONLINE_PAYMENT_ENABLED = {{ 'true' if online_payment_enabled else 'false' }};
+const MIN_ORDER_ERROR_MSG = {{ (t('checkout.min_order_title', amount=format_inr(cart_summary.minimum_order_amount)) ~ ' ' ~ t('checkout.min_order_add_confirm', remaining=format_inr(cart_summary.remaining_for_minimum_order)))|tojson if cart_summary else '""' }};
+
 function toggleAddressForm() {
   const form = document.getElementById("checkout-new-address-form");
   if (form) form.style.display = form.style.display === "none" ? "block" : "none";
@@ -174,17 +188,18 @@ if (placeBtn) {
     const alertBox = document.getElementById("checkout-alert");
     alertBox.style.display = "none";
     if (!MEETS_MINIMUM_ORDER) {
-      alertBox.textContent = "Minimum order amount is ₹100.";
+      alertBox.textContent = MIN_ORDER_ERROR_MSG;
       alertBox.style.display = "block";
       return;
     }
     const selectedAddr = document.querySelector("input[name='selected_address_id']:checked");
     if (!selectedAddr) {
-      alertBox.textContent = "Please select or add a delivery address.";
+      alertBox.textContent = window.ApnaMarket.t("js.select_address", "Please select or add a delivery address.");
       alertBox.style.display = "block";
       return;
     }
-    const method = document.querySelector("input[name='payment_method']:checked").value;
+    const checkedMethod = document.querySelector("input[name='payment_method']:checked");
+    const method = ONLINE_PAYMENT_ENABLED && checkedMethod ? checkedMethod.value : "cod";
     const notes = document.getElementById("order-notes").value || null;
     placeBtn.disabled = true;
 
@@ -217,7 +232,7 @@ if (placeBtn) {
       });
 
       if (typeof Razorpay === "undefined") {
-        throw new Error("Razorpay checkout library failed to load.");
+        throw new Error(window.ApnaMarket.t("js.rzp_load_failed", "Razorpay checkout library failed to load."));
       }
 
       const options = {
@@ -240,7 +255,7 @@ if (placeBtn) {
             });
             window.location.href = "/my-orders";
           } catch (vErr) {
-            alertBox.textContent = "Payment verification failed: " + vErr.message;
+            alertBox.textContent = window.ApnaMarket.t("js.payment_verify_failed", "Payment verification failed: ") + vErr.message;
             alertBox.style.display = "block";
             placeBtn.disabled = false;
           }
@@ -269,7 +284,7 @@ if (placeBtn) {
             reason: (resp.error && resp.error.description) || "Payment failed"
           })
         }).catch(() => {});
-        alertBox.textContent = "Payment failed. You can retry checkout.";
+        alertBox.textContent = window.ApnaMarket.t("js.payment_failed", "Payment failed. You can retry checkout.");
         alertBox.style.display = "block";
         placeBtn.disabled = false;
       });

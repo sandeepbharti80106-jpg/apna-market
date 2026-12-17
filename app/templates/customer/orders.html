@@ -1,8 +1,8 @@
 {% extends "customer/base.html" %}
-{% block title %}My Orders — Apna Market{% endblock %}
+{% block title %}{{ t('orders.title') }}{% endblock %}
 
 {% block content %}
-<h1 style="margin:0 0 18px;">My Order History</h1>
+<h1 style="margin:0 0 18px;">{{ t('orders.heading') }}</h1>
 
 {% if orders %}
 <div class="orders-list">
@@ -10,23 +10,23 @@
   <article class="card-box order-card">
     <div class="order-card-header">
       <div class="order-card-meta">
-        <strong class="order-card-number">Order #{{ order.order_number }}</strong>
+        <strong class="order-card-number">{{ t('orders.order_prefix') }}{{ order.order_number }}</strong>
         <div class="order-card-sub">
-          Placed on {{ order.created_at.strftime('%d %b %Y, %I:%M %p') }} ·
-          Method: <strong>{{ order.payment_method|upper }}</strong> ·
-          Payment: <span class="status-badge status-{{ order.payment_status }}">{{ order.payment_status }}</span>
+          {{ t('orders.placed_on') }} {{ order.created_at.strftime('%d %b %Y, %I:%M %p') }} ·
+          {{ t('orders.method') }} <strong>{{ order.payment_method|upper }}</strong> ·
+          {{ t('orders.payment') }} <span class="status-badge status-{{ order.payment_status }}">{{ t('payment_status.' + order.payment_status) }}</span>
         </div>
       </div>
       <div class="order-card-status-total">
-        <span class="status-badge status-{{ order.order_status }}">{{ order.order_status }}</span>
+        <span class="status-badge status-{{ order.order_status }}">{{ t('status.' + order.order_status) }}</span>
         <strong class="order-card-amount">{{ format_inr(order.total_amount) }}</strong>
       </div>
     </div>
 
-    <section class="order-products-section" aria-label="Products Ordered">
+    <section class="order-products-section" aria-label="{{ t('orders.products_ordered') }}">
       <div class="order-products-header">
-        <h2 class="order-products-title">Products Ordered</h2>
-        <span class="order-products-count">{{ order.items|length }} item{% if order.items|length != 1 %}s{% endif %}</span>
+        <h2 class="order-products-title">{{ t('orders.products_ordered') }}</h2>
+        <span class="order-products-count">{{ order.items|length }} {{ t('orders.item_singular') if order.items|length == 1 else t('orders.item_plural') }}</span>
       </div>
 
       <div class="order-products-list">
@@ -60,23 +60,23 @@
             {% endif %}
             <div class="order-product-meta">
               <span>{{ format_inr(item.unit_price) }} &times; {{ item.quantity }}</span>
-              <span class="order-product-qty">Qty: {{ item.quantity }}</span>
+              <span class="order-product-qty">{{ t('orders.qty') }} {{ item.quantity }}</span>
             </div>
           </div>
           <div class="order-product-subtotal">
-            <span class="order-product-subtotal-label">Item Total</span>
+            <span class="order-product-subtotal-label">{{ t('orders.item_total') }}</span>
             <strong>{{ format_inr(item.line_total) }}</strong>
           </div>
         </div>
         {% else %}
-        <p style="margin:0;font-size:0.86rem;color:var(--text-muted);">No product items recorded for this order.</p>
+        <p style="margin:0;font-size:0.86rem;color:var(--text-muted);">{{ t('orders.no_items') }}</p>
         {% endfor %}
       </div>
 
       <div class="order-products-total">
-        <span class="order-summary-item">Subtotal: <strong>{{ format_inr(order.subtotal) }}</strong></span>
-        <span class="order-summary-item">Shipping Charge: <strong>{{ format_inr(order.shipping_charge) }}</strong></span>
-        <span class="order-summary-final">Total: <strong>{{ format_inr(order.total_amount) }}</strong></span>
+        <span class="order-summary-item">{{ t('orders.subtotal_label') }} <strong>{{ format_inr(order.subtotal) }}</strong></span>
+        <span class="order-summary-item">{{ t('orders.shipping_label') }} <strong>{{ format_inr(order.shipping_charge) }}</strong></span>
+        <span class="order-summary-final">{{ t('orders.total_label') }} <strong>{{ format_inr(order.total_amount) }}</strong></span>
       </div>
     </section>
 
@@ -86,7 +86,7 @@
     <div class="order-timeline">
       {% for st in steps %}
       <span class="order-timeline-step {% if loop.index0 <= cur_idx %}done{% endif %}">
-        {% if loop.index0 <= cur_idx %}✓ {% endif %}{{ st|title }}
+        {% if loop.index0 <= cur_idx %}✓ {% endif %}{{ t('status.' + st) }}
       </span>
       {% endfor %}
     </div>
@@ -95,8 +95,8 @@
     {% if order.order_status not in ['delivered', 'cancelled'] and delivery_otps.get(order.id) %}
     <div class="alert alert-info order-otp-box">
       <div>
-        <strong>Delivery Confirmation OTP</strong> (sent to {{ order.masked_shipping_mobile }}):
-        <div style="font-size:0.84rem;">Share this PIN with our delivery partner <strong>only after receiving your order</strong>.</div>
+        <strong>{{ t('orders.otp_heading') }}</strong> {{ t('orders.otp_sent_to', mobile=order.masked_shipping_mobile) }}
+        <div style="font-size:0.84rem;">{{ t('orders.otp_share_before') }}<strong>{{ t('orders.otp_share_strong') }}</strong>.</div>
       </div>
       <span class="order-otp-code">
         {{ delivery_otps.get(order.id) }}
@@ -104,20 +104,20 @@
     </div>
     {% elif order.order_status in ['pending', 'confirmed', 'processing', 'shipped'] %}
     <div class="order-otp-waiting">
-      Delivery Confirmation OTP will appear here once the store marks your order as <strong>Shipped</strong> (or sends the Delivery OTP).
+      {{ t('orders.otp_waiting') }}<strong>{{ t('status.shipped') }}</strong>{{ t('orders.otp_waiting_or') }}
     </div>
     {% elif order.order_status == 'delivered' and order.delivery_otp_verified_at %}
     <div class="alert alert-success order-otp-verified">
-      ✓ Delivery confirmed via mobile OTP on {{ order.delivery_otp_verified_at.strftime('%d %b %Y, %I:%M %p') }}.
+      ✓ {{ t('orders.otp_verified_prefix') }} {{ order.delivery_otp_verified_at.strftime('%d %b %Y, %I:%M %p') }}.
     </div>
     {% endif %}
 
     <div class="order-card-footer">
       <div>
-        Deliver to: <strong>{{ order.shipping_full_name }}</strong>, {{ order.shipping_address_line1 }}, {{ order.shipping_city }} - {{ order.shipping_pincode }}
+        {{ t('orders.deliver_to') }} <strong>{{ order.shipping_full_name }}</strong>, {{ order.shipping_address_line1 }}, {{ order.shipping_city }} - {{ order.shipping_pincode }}
       </div>
       {% if order.order_status in ['pending', 'confirmed', 'processing'] %}
-      <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="cancelOrder({{ order.id }})">Cancel Order</button>
+      <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="cancelOrder({{ order.id }})">{{ t('orders.cancel_order') }}</button>
       {% endif %}
     </div>
   </article>
@@ -125,9 +125,9 @@
 </div>
 {% else %}
 <div class="empty-state">
-  <h2>No Orders Placed Yet</h2>
-  <p style="color:var(--text-muted);">Browse our store and place your first order!</p>
-  <a href="/" class="btn btn-primary">Start Shopping</a>
+  <h2>{{ t('orders.empty_title') }}</h2>
+  <p style="color:var(--text-muted);">{{ t('orders.empty_desc') }}</p>
+  <a href="/" class="btn btn-primary">{{ t('orders.start_shopping') }}</a>
 </div>
 {% endif %}
 {% endblock %}
@@ -135,7 +135,7 @@
 {% block extra_scripts %}
 <script>
 async function cancelOrder(orderId) {
-  if (!confirm("Are you sure you want to cancel this order?")) return;
+  if (!confirm(window.ApnaMarket.t("js.confirm_cancel_order", "Are you sure you want to cancel this order?"))) return;
   try {
     await window.ApnaMarket.apiFetch("/api/orders/" + orderId + "/cancel", {
       method: "POST",

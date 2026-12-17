@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -16,6 +16,7 @@ from app.schemas.user import (
     CustomerResponse,
     ProfileUpdateRequest,
 )
+from app.utils.i18n import get_request_language, localize_api_message
 from app.utils.security import hash_password, verify_password
 
 router = APIRouter(prefix="/api/profile", tags=["Customer Profile"])
@@ -56,6 +57,7 @@ def update_my_profile(
 @router.post("/change-password")
 def change_my_password(
     payload: ChangePasswordRequest,
+    request: Request,
     db: Session = Depends(get_db),
     customer: User = Depends(require_customer),
 ) -> dict:
@@ -67,7 +69,11 @@ def change_my_password(
 
     customer.password_hash = hash_password(payload.new_password)
     db.commit()
-    return {"message": "Password changed successfully."}
+    return {
+        "message": localize_api_message(
+            "Password changed successfully.", get_request_language(request)
+        )
+    }
 
 
 @router.get("/addresses", response_model=list[AddressResponse])
@@ -169,6 +175,7 @@ def update_address(
 @router.delete("/addresses/{address_id}")
 def delete_address(
     address_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     customer: User = Depends(require_customer),
 ) -> dict:
@@ -188,4 +195,4 @@ def delete_address(
     address.is_default = False
     address.deleted_at = datetime.now(timezone.utc)
     db.commit()
-    return {"message": "Address deleted."}
+    return {"message": localize_api_message("Address deleted.", get_request_language(request))}

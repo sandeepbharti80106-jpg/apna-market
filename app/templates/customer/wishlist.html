@@ -1,8 +1,8 @@
 {% extends "customer/base.html" %}
-{% block title %}My Wishlist — Apna Market{% endblock %}
+{% block title %}{{ t('wishlist.title') }}{% endblock %}
 
 {% block content %}
-<h1 style="margin:0 0 18px;">My Wishlist</h1>
+<h1 style="margin:0 0 18px;">{{ t('wishlist.heading') }}</h1>
 
 {% if wishlist_items %}
 <div class="catalog-grid">
@@ -25,20 +25,20 @@
     </div>
     <div class="product-card-actions" style="margin-top:auto;">
       {% if item.is_in_stock %}
-      <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="moveToCart({{ item.product_id }})">Move to Cart</button>
+      <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="moveToCart({{ item.product_id }})">{{ t('wishlist.move_to_cart') }}</button>
       {% else %}
-      <button type="button" class="btn btn-outline btn-sm" style="flex:1;" disabled>Out of Stock</button>
+      <button type="button" class="btn btn-outline btn-sm" style="flex:1;" disabled>{{ t('wishlist.out_of_stock') }}</button>
       {% endif %}
-      <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="removeWishlist({{ item.product_id }})">Remove</button>
+      <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="removeWishlist({{ item.product_id }})">{{ t('wishlist.remove') }}</button>
     </div>
   </article>
   {% endfor %}
 </div>
 {% else %}
 <div class="empty-state">
-  <h2>Your Wishlist is Empty</h2>
-  <p style="color:var(--text-muted);">Tap the heart icon on any product to save it for later.</p>
-  <a href="/" class="btn btn-primary">Explore Categories</a>
+  <h2>{{ t('wishlist.empty_title') }}</h2>
+  <p style="color:var(--text-muted);">{{ t('wishlist.empty_desc') }}</p>
+  <a href="/" class="btn btn-primary">{{ t('wishlist.explore_categories') }}</a>
 </div>
 {% endif %}
 {% endblock %}

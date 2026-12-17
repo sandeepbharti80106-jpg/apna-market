@@ -1,5 +1,12 @@
 /* Apna Market - Customer Storefront Client JS */
 (function () {
+  function tr(key, fallback) {
+    if (window.APNA_I18N && Object.prototype.hasOwnProperty.call(window.APNA_I18N, key)) {
+      return window.APNA_I18N[key];
+    }
+    return fallback !== undefined ? fallback : key;
+  }
+
   function getCookie(name) {
     const match = document.cookie.match(new RegExp("(^| )" + name + "=([^;]+)"));
     return match ? decodeURIComponent(match[2]) : "";
@@ -20,6 +27,22 @@
     setTimeout(() => toast.remove(), 3500);
   }
 
+  function extractErrorMessage(data) {
+    if (data) {
+      if (typeof data.detail === "string" && data.detail.trim()) {
+        return data.detail;
+      }
+      if (Array.isArray(data.detail) && data.detail.length > 0) {
+        const msgs = data.detail.map((item) => (item && item.msg ? String(item.msg) : "")).filter(Boolean);
+        if (msgs.length > 0) return msgs.join(" ");
+      }
+      if (typeof data.message === "string" && data.message.trim()) {
+        return data.message;
+      }
+    }
+    return tr("js.request_failed", "Request failed");
+  }
+
   async function apiFetch(url, options) {
     const opts = Object.assign({ headers: {} }, options || {});
     const method = (opts.method || "GET").toUpperCase();
@@ -38,7 +61,7 @@
       data = {};
     }
     if (!res.ok) {
-      const err = new Error(data.detail || data.message || "Request failed");
+      const err = new Error(extractErrorMessage(data));
       err.status = res.status;
       err.data = data;
       throw err;
@@ -64,11 +87,11 @@
         body: JSON.stringify({ product_id: Number(productId), quantity: Number(quantity || 1) }),
       });
       updateBadges(res.total_items);
-      showToast("Added to cart!", "success");
+      showToast(tr("js.added_to_cart", "Added to cart!"), "success");
       return res;
     } catch (err) {
       if (err.status === 401) {
-        showToast("Please log in to add items to your cart.", "error");
+        showToast(tr("js.login_to_add_cart", "Please log in to add items to your cart."), "error");
         setTimeout(() => {
           window.location.href = "/login?next=" + encodeURIComponent(window.location.pathname + window.location.search);
         }, 700);
@@ -86,7 +109,7 @@
         const res = await apiFetch("/api/wishlist/items/" + Number(productId), { method: "DELETE" });
         btn.classList.remove("active");
         updateBadges(undefined, res.total_items);
-        showToast("Removed from wishlist.");
+        showToast(tr("js.removed_from_wishlist", "Removed from wishlist."));
       } else {
         const res = await apiFetch("/api/wishlist/items", {
           method: "POST",
@@ -94,11 +117,11 @@
         });
         if (btn) btn.classList.add("active");
         updateBadges(undefined, res.total_items);
-        showToast("Saved to wishlist!", "success");
+        showToast(tr("js.saved_to_wishlist", "Saved to wishlist!"), "success");
       }
     } catch (err) {
       if (err.status === 401) {
-        showToast("Please log in to save items to your wishlist.", "error");
+        showToast(tr("js.login_to_save_wishlist", "Please log in to save items to your wishlist."), "error");
         setTimeout(() => {
           window.location.href = "/login?next=" + encodeURIComponent(window.location.pathname);
         }, 700);
@@ -106,6 +129,28 @@
       }
       showToast(err.message, "error");
     }
+  }
+
+  function initLanguageSelector() {
+    const select = document.getElementById("lang-select");
+    if (!select) return;
+    let prevVal = select.value;
+    select.addEventListener("change", async function () {
+      const nextLang = select.value;
+      select.disabled = true;
+      try {
+        await apiFetch("/api/language", {
+          method: "POST",
+          body: JSON.stringify({ language: nextLang }),
+        });
+        document.cookie = "am_lang=" + encodeURIComponent(nextLang) + "; path=/; max-age=31536000; SameSite=Lax";
+        window.location.reload();
+      } catch (err) {
+        select.value = prevVal;
+        select.disabled = false;
+        showToast(err.message || tr("js.lang_change_failed", "Unable to switch language right now."), "error");
+      }
+    });
   }
 
   function initProfileMenu() {
@@ -180,12 +225,14 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
+    initLanguageSelector();
     initProfileMenu();
     initBannerCarousel();
     initGlobalButtons();
   });
 
   window.ApnaMarket = {
+    t: tr,
     apiFetch: apiFetch,
     showToast: showToast,
     addToCart: addToCart,

@@ -5,11 +5,13 @@ import math
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
 from sqlalchemy.orm import Session, joinedload
 
+from app.config import settings
 from app.database import get_db
 from app.dependencies.auth import get_current_customer_optional
 from app.models.cart import Cart, CartItem
@@ -26,7 +28,15 @@ from app.services.product_service import (
     get_related_products,
     search_products,
 )
+from app.services.settings_service import get_store_settings
 from app.utils.helpers import format_inr, get_category_visual
+from app.utils.i18n import (
+    LANG_COOKIE_NAME,
+    SUPPORTED_LANGUAGES,
+    build_client_i18n_bundle,
+    get_request_language,
+    translate,
+)
 from app.utils.security import decrypt_delivery_otp
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent.parent / "templates"
@@ -69,6 +79,7 @@ def _base_context(
             wishlist_product_ids = {item.product_id for item in wishlist.items}
             wishlist_count = len(wishlist_product_ids)
 
+    lang = get_request_language(request)
     return {
         "request": request,
         "current_customer": customer,
@@ -81,7 +92,35 @@ def _base_context(
         "search_query": search_query,
         "format_inr": format_inr,
         "get_category_visual": get_category_visual,
+        "current_lang": lang,
+        "t": lambda key, **kw: translate(key, lang, **kw),
+        "ui_i18n": build_client_i18n_bundle(lang),
     }
+
+
+class _LanguageRequest(BaseModel):
+    language: str
+
+
+@router.post("/api/language")
+def set_customer_language(payload: _LanguageRequest, response: Response) -> dict:
+    """Persist selected customer UI language preference in an HTTP cookie."""
+    lang = (payload.language or "").strip().lower()
+    if lang not in SUPPORTED_LANGUAGES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported language selection.",
+        )
+    response.set_cookie(
+        key=LANG_COOKIE_NAME,
+        value=lang,
+        httponly=False,
+        secure=settings.COOKIE_SECURE,
+        samesite=settings.COOKIE_SAMESITE,
+        max_age=365 * 86400,
+        path="/",
+    )
+    return {"language": lang}
 
 
 def _login_redirect(path: str) -> RedirectResponse:
@@ -145,7 +184,7 @@ def customer_search_page(
     )
     ctx.update(
         {
-            "page_title": f'Search: "{q.strip()}"',
+            "page_title": f'{ctx["t"]("catalog.search_prefix")}: "{q.strip()}"',
             "form_action": "/search",
             "locked_category": False,
             "selected_category_id": parsed_cat_id,
@@ -346,6 +385,7 @@ def customer_checkout_page(
         .order_by(Address.is_default.desc(), Address.id.desc())
         .all()
     )
+    store_settings = get_store_settings(db)
     ctx = _base_context(request, db, customer)
     ctx.update(
         {
@@ -353,6 +393,7 @@ def customer_checkout_page(
             "addresses": addresses,
             "buy_now_product_id": buy_now,
             "buy_now_quantity": qty if buy_now is not None else None,
+            "online_payment_enabled": bool(store_settings.online_payment_enabled),
         }
     )
     return templates.TemplateResponse(request, "customer/checkout.html", ctx)

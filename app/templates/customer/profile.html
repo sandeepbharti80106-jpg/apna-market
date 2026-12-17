@@ -1,97 +1,97 @@
 {% extends "customer/base.html" %}
-{% block title %}My Profile — Apna Market{% endblock %}
+{% block title %}{{ t('profile.title') }}{% endblock %}
 
 {% block content %}
-<h1 style="margin:0 0 18px;">My Profile &amp; Addresses</h1>
+<h1 style="margin:0 0 18px;">{{ t('profile.heading') }}</h1>
 
 <div class="two-col-layout">
   <div style="display:flex;flex-direction:column;gap:20px;">
     <section class="card-box">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <h2 style="margin:0;font-size:1.2rem;">Personal Information</h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
+        <h2 style="margin:0;font-size:1.2rem;">{{ t('profile.personal_info') }}</h2>
         {% if current_customer.is_email_verified %}
-        <span class="status-badge status-delivered">Email Verified</span>
+        <span class="status-badge status-delivered">{{ t('profile.email_verified') }}</span>
         {% else %}
-        <a href="/verify-email?email={{ current_customer.email }}" class="status-badge status-pending">Verify Email OTP →</a>
+        <a href="/verify-email?email={{ current_customer.email }}" class="status-badge status-pending">{{ t('profile.verify_email_cta') }}</a>
         {% endif %}
       </div>
       <div id="profile-alert" class="alert" style="display:none;"></div>
       <form id="profile-update-form">
         <div class="form-field">
-          <label>Full Name</label>
+          <label>{{ t('profile.full_name') }}</label>
           <input id="prof-name" class="form-control" value="{{ current_customer.full_name }}" required>
         </div>
         <div class="form-field">
-          <label>Email</label>
+          <label>{{ t('profile.email') }}</label>
           <input class="form-control" value="{{ current_customer.email }}" disabled>
         </div>
         <div class="form-field">
-          <label>Mobile Number</label>
+          <label>{{ t('profile.mobile') }}</label>
           <input id="prof-mobile" class="form-control" value="{{ current_customer.mobile_number }}" required>
         </div>
-        <button type="submit" class="btn btn-primary">Save Changes</button>
+        <button type="submit" class="btn btn-primary">{{ t('profile.save_changes') }}</button>
       </form>
     </section>
 
     <section class="card-box">
-      <h2 style="margin:0 0 12px;font-size:1.2rem;">Change Password</h2>
+      <h2 style="margin:0 0 12px;font-size:1.2rem;">{{ t('profile.change_password') }}</h2>
       <div id="pwd-alert" class="alert" style="display:none;"></div>
       <form id="change-password-form">
-        <div class="form-field"><label>Current Password</label><input id="cp-current" type="password" class="form-control" required></div>
-        <div class="form-field"><label>New Password</label><input id="cp-new" type="password" class="form-control" minlength="8" required></div>
-        <div class="form-field"><label>Confirm New Password</label><input id="cp-confirm" type="password" class="form-control" minlength="8" required></div>
-        <button type="submit" class="btn btn-outline">Update Password</button>
+        <div class="form-field"><label>{{ t('profile.current_password') }}</label><input id="cp-current" type="password" class="form-control" required></div>
+        <div class="form-field"><label>{{ t('profile.new_password') }}</label><input id="cp-new" type="password" class="form-control" minlength="8" required></div>
+        <div class="form-field"><label>{{ t('profile.confirm_new_password') }}</label><input id="cp-confirm" type="password" class="form-control" minlength="8" required></div>
+        <button type="submit" class="btn btn-outline">{{ t('profile.update_password') }}</button>
       </form>
     </section>
   </div>
 
   <div style="display:flex;flex-direction:column;gap:20px;">
     <section class="card-box">
-      <h2 style="margin:0 0 12px;font-size:1.2rem;">Delivery Addresses</h2>
+      <h2 style="margin:0 0 12px;font-size:1.2rem;">{{ t('profile.delivery_addresses') }}</h2>
       <div style="display:grid;gap:10px;margin-bottom:16px;">
         {% for addr in addresses %}
         <div style="padding:12px;border:1px solid var(--border);border-radius:10px;">
-        <div class="section-head-row" style="margin-bottom:4px;">
-          <strong>{{ addr.full_name }} {% if addr.is_default %}<span class="status-badge status-confirmed">Default</span>{% endif %}</strong>
-          <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="deleteAddress({{ addr.id }})">Delete</button>
-        </div>
+          <div class="section-head-row" style="margin-bottom:4px;">
+            <strong>{{ addr.full_name }} {% if addr.is_default %}<span class="status-badge status-confirmed">{{ t('profile.default_badge') }}</span>{% endif %}</strong>
+            <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="deleteAddress({{ addr.id }})">{{ t('profile.delete') }}</button>
+          </div>
           <div style="font-size:0.88rem;color:var(--text-muted);margin-top:4px;">
             {{ addr.address_line1 }}, {{ addr.city }}, {{ addr.state }} - {{ addr.pincode }}<br>
-            Mobile: {{ addr.mobile_number }}
+            {{ t('profile.mobile_short') }}: {{ addr.mobile_number }}
           </div>
         </div>
         {% else %}
-        <p style="color:var(--text-muted);margin:0;">No saved addresses yet.</p>
+        <p style="color:var(--text-muted);margin:0;">{{ t('profile.no_addresses') }}</p>
         {% endfor %}
       </div>
 
       <form id="profile-add-address-form" style="padding-top:12px;border-top:1px solid var(--border);">
-        <h3 style="margin:0 0 10px;font-size:1rem;">Add New Address</h3>
-        <div class="form-field"><label>Recipient Name</label><input id="pa-name" class="form-control" required></div>
-        <div class="form-field"><label>Mobile</label><input id="pa-mobile" class="form-control" required></div>
-        <div class="form-field"><label>Address Line 1</label><input id="pa-line1" class="form-control" required></div>
+        <h3 style="margin:0 0 10px;font-size:1rem;">{{ t('profile.add_new_address') }}</h3>
+        <div class="form-field"><label>{{ t('profile.recipient_name') }}</label><input id="pa-name" class="form-control" required></div>
+        <div class="form-field"><label>{{ t('profile.mobile_short') }}</label><input id="pa-mobile" class="form-control" required></div>
+        <div class="form-field"><label>{{ t('profile.addr_line1') }}</label><input id="pa-line1" class="form-control" required></div>
         <div class="checkout-grid-2">
-          <div class="form-field"><label>City</label><input id="pa-city" class="form-control" required></div>
-          <div class="form-field"><label>State</label><input id="pa-state" class="form-control" required></div>
+          <div class="form-field"><label>{{ t('profile.city') }}</label><input id="pa-city" class="form-control" required></div>
+          <div class="form-field"><label>{{ t('profile.state') }}</label><input id="pa-state" class="form-control" required></div>
         </div>
         <div class="checkout-grid-2">
-          <div class="form-field"><label>PIN Code</label><input id="pa-pin" class="form-control" required></div>
+          <div class="form-field"><label>{{ t('profile.pincode') }}</label><input id="pa-pin" class="form-control" required></div>
           <div class="form-field">
-            <label>Type</label>
+            <label>{{ t('profile.type') }}</label>
             <select id="pa-type" class="form-control">
-              <option value="home">Home</option>
-              <option value="work">Work</option>
-              <option value="other">Other</option>
+              <option value="home">{{ t('profile.type_home') }}</option>
+              <option value="work">{{ t('profile.type_work') }}</option>
+              <option value="other">{{ t('profile.type_other') }}</option>
             </select>
           </div>
         </div>
-        <button type="submit" class="btn btn-primary btn-sm">Add Address</button>
+        <button type="submit" class="btn btn-primary btn-sm">{{ t('profile.add_address') }}</button>
       </form>
     </section>
 
     <div class="card-box profile-footer-card">
-      <a href="/my-orders" class="btn btn-outline">View My Orders →</a>
-      <button type="button" class="btn btn-danger" onclick="logoutNow()">Logout</button>
+      <a href="/my-orders" class="btn btn-outline">{{ t('profile.view_orders') }}</a>
+      <button type="button" class="btn btn-danger" onclick="logoutNow()">{{ t('profile.logout') }}</button>
     </div>
   </div>
 </div>
@@ -111,7 +111,7 @@ document.getElementById("profile-update-form").addEventListener("submit", async 
       })
     });
     box.className = "alert alert-success";
-    box.textContent = "Profile updated successfully.";
+    box.textContent = window.ApnaMarket.t("js.profile_updated", "Profile updated successfully.");
     box.style.display = "block";
   } catch (err) {
     box.className = "alert alert-error";
@@ -133,7 +133,7 @@ document.getElementById("change-password-form").addEventListener("submit", async
       })
     });
     box.className = "alert alert-success";
-    box.textContent = "Password updated successfully.";
+    box.textContent = window.ApnaMarket.t("js.password_updated", "Password updated successfully.");
     box.style.display = "block";
     e.target.reset();
   } catch (err) {

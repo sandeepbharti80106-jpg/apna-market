@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ current_lang or 'en' }}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Apna Market - Grocery, Hardware & Gifts{% endblock %}</title>
-  <link rel="stylesheet" href="/static/customer/css/storefront.css?v=20261217">
+  <title>{% block title %}{{ t('home.title') }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/customer/css/storefront.css?v=20261217b">
   {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -21,10 +21,10 @@
             type="search"
             name="q"
             value="{{ search_query or '' }}"
-            placeholder="Search grocery, hardware, gift items..."
-            aria-label="Search products"
+            placeholder="{{ t('nav.search_placeholder') }}"
+            aria-label="{{ t('nav.search_label') }}"
           >
-          <button type="submit" aria-label="Search">
+          <button type="submit" aria-label="{{ t('nav.search_btn') }}">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
@@ -33,20 +33,33 @@
         </form>
 
         <div class="nav-actions">
-          <a href="/wishlist" class="nav-icon-btn" title="Wishlist">
+          <div class="lang-selector-wrap">
+            <select
+              id="lang-select"
+              class="lang-select"
+              aria-label="{{ t('nav.language') }}"
+              title="{{ t('nav.language') }}"
+            >
+              <option value="en" {% if current_lang == 'en' %}selected{% endif %}>EN</option>
+              <option value="hi" {% if current_lang == 'hi' %}selected{% endif %}>हिंदी</option>
+              <option value="mr" {% if current_lang == 'mr' %}selected{% endif %}>मराठी</option>
+            </select>
+          </div>
+
+          <a href="/wishlist" class="nav-icon-btn" title="{{ t('nav.wishlist') }}" aria-label="{{ t('nav.wishlist') }}">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
             </svg>
             <span class="badge-count" id="nav-wishlist-count">{{ wishlist_count or 0 }}</span>
           </a>
 
-          <a href="/cart" class="nav-icon-btn" title="Shopping Cart" aria-label="Shopping Cart">
+          <a href="/cart" class="nav-icon-btn" title="{{ t('nav.cart') }}" aria-label="{{ t('nav.cart') }}">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="9" cy="21" r="1"></circle>
               <circle cx="20" cy="21" r="1"></circle>
               <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
             </svg>
-            <span class="nav-cart-label">Cart</span>
+            <span class="nav-cart-label">{{ t('nav.cart_short') }}</span>
             <span class="badge-count" id="nav-cart-count">{{ cart_count or 0 }}</span>
           </a>
 
@@ -58,17 +71,17 @@
               <span>▾</span>
             </button>
             <div class="profile-dropdown">
-              <a href="/profile">My Profile</a>
-              <a href="/my-orders">My Orders</a>
-              <a href="/wishlist">Saved Wishlist</a>
-              <button type="button" id="nav-logout-btn">Logout</button>
+              <a href="/profile">{{ t('nav.my_profile') }}</a>
+              <a href="/my-orders">{{ t('nav.my_orders') }}</a>
+              <a href="/wishlist">{{ t('nav.saved_wishlist') }}</a>
+              <button type="button" id="nav-logout-btn">{{ t('nav.logout') }}</button>
             </div>
           </div>
           {% else %}
           <div class="auth-links">
-            <a href="/login" class="btn btn-outline btn-sm">Login</a>
-            <a href="/register" class="btn btn-primary btn-sm">Register</a>
-            <a href="/profile" class="nav-icon-btn" title="Customer Profile" aria-label="Customer Profile">
+            <a href="/login" class="btn btn-outline btn-sm">{{ t('nav.login') }}</a>
+            <a href="/register" class="btn btn-primary btn-sm">{{ t('nav.register') }}</a>
+            <a href="/profile" class="nav-icon-btn" title="{{ t('nav.profile') }}" aria-label="{{ t('nav.profile') }}">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                 <circle cx="12" cy="7" r="4"></circle>
@@ -80,12 +93,12 @@
       </nav>
 
       <div class="sub-nav">
-        <a href="/" class="{% if active_nav == 'home' %}active{% endif %}">Home</a>
+        <a href="/" class="{% if active_nav == 'home' %}active{% endif %}">{{ t('nav.home') }}</a>
         {% for cat in nav_categories %}
         <a href="/categories/{{ cat.id }}" class="{% if active_category_id == cat.id %}active{% endif %}">{{ cat.name }}</a>
         {% endfor %}
         {% if current_customer %}
-        <a href="/my-orders" class="{% if active_nav == 'orders' %}active{% endif %}">My Orders</a>
+        <a href="/my-orders" class="{% if active_nav == 'orders' %}active{% endif %}">{{ t('nav.my_orders') }}</a>
         {% endif %}
       </div>
     </div>
@@ -100,18 +113,21 @@
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong>Apna Market</strong> — Your trusted single-seller store for Grocery, Hardware & Gifts.
+        <strong>Apna Market</strong> — {{ t('nav.brand_tagline') }}
       </div>
       <div>
-        <a href="/#shop-by-category">Categories</a> ·
-        <a href="/cart">Cart</a> ·
-        <a href="/wishlist">Wishlist</a> ·
-        <a href="/my-orders">Track Orders</a>
+        <a href="/#shop-by-category">{{ t('nav.categories') }}</a> ·
+        <a href="/cart">{{ t('nav.cart_short') }}</a> ·
+        <a href="/wishlist">{{ t('nav.wishlist') }}</a> ·
+        <a href="/my-orders">{{ t('nav.track_orders') }}</a>
       </div>
     </div>
   </footer>
 
-  <script src="/static/customer/js/storefront.js?v=20261210"></script>
+  <script>
+    window.APNA_I18N = {{ ui_i18n|tojson }};
+  </script>
+  <script src="/static/customer/js/storefront.js?v=20261217b"></script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

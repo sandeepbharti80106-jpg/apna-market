@@ -1,11 +1,11 @@
 {% extends "customer/base.html" %}
-{% block title %}{{ page_title or 'Products' }} — Apna Market{% endblock %}
+{% block title %}{{ page_title or t('catalog.products_title') }} — Apna Market{% endblock %}
 
 {% block content %}
 <div class="catalog-header">
   <div>
-    <h1 style="margin:0;font-size:1.75rem;">{{ page_title or "Products" }}</h1>
-    <p style="margin:4px 0 0;color:var(--text-muted);">{{ total }} product(s) found</p>
+    <h1 style="margin:0;font-size:1.75rem;">{{ page_title or t('catalog.products_title') }}</h1>
+    <p style="margin:4px 0 0;color:var(--text-muted);">{{ t('catalog.products_found', total=total) }}</p>
   </div>
 </div>
 
@@ -25,8 +25,8 @@
         class="wish-icon-btn {% if product.id in wishlist_product_ids %}active{% endif %}"
         style="width:32px;height:32px;font-size:0.92rem;"
         data-toggle-wishlist="{{ product.id }}"
-        title="Save to Wishlist"
-        aria-label="Save {{ product.name }} to wishlist"
+        title="{{ t('catalog.save_wishlist') }}"
+        aria-label="{{ t('catalog.save_wishlist_aria', name=product.name) }}"
       >♥</button>
     </div>
 
@@ -40,21 +40,21 @@
       <span class="now">{{ format_inr(product.discounted_price) }}</span>
       {% if product.discounted_price < product.original_price %}
       <span class="old">{{ format_inr(product.original_price) }}</span>
-      <span class="pct">{{ product.discount_percentage }}% OFF</span>
+      <span class="pct">{{ t('catalog.off_badge', pct=product.discount_percentage) }}</span>
       {% endif %}
     </div>
 
     <div class="product-card-footer">
       <div class="product-card-actions">
         {% if product.stock_quantity > 0 %}
-        <button type="button" class="btn btn-primary btn-sm" style="flex:1;" data-add-cart="{{ product.id }}">Add to Cart</button>
+        <button type="button" class="btn btn-primary btn-sm" style="flex:1;" data-add-cart="{{ product.id }}">{{ t('catalog.add_to_cart') }}</button>
         {% else %}
-        <button type="button" class="btn btn-outline btn-sm" style="flex:1;" disabled>Out of Stock</button>
+        <button type="button" class="btn btn-outline btn-sm" style="flex:1;" disabled>{{ t('catalog.out_of_stock') }}</button>
         {% endif %}
-        <a href="/products/{{ product.id }}" class="btn btn-outline btn-sm">Details</a>
+        <a href="/products/{{ product.id }}" class="btn btn-outline btn-sm">{{ t('catalog.details') }}</a>
       </div>
       {% if product.stock_quantity > 0 %}
-      <a href="/checkout?buy_now={{ product.id }}&qty=1" class="btn btn-accent btn-sm" style="width:100%;" data-place-order="{{ product.id }}">Place Order</a>
+      <a href="/checkout?buy_now={{ product.id }}&qty=1" class="btn btn-accent btn-sm" style="width:100%;" data-place-order="{{ product.id }}">{{ t('catalog.place_order') }}</a>
       {% endif %}
     </div>
   </article>
@@ -73,9 +73,9 @@
 {% endif %}
 {% else %}
 <div class="empty-state">
-  <h3>No matching products found</h3>
-  <p style="color:var(--text-muted);">Try adjusting your search keywords or browsing another category.</p>
-  <a href="/#shop-by-category" class="btn btn-primary">Browse Categories</a>
+  <h3>{{ t('catalog.no_products') }}</h3>
+  <p style="color:var(--text-muted);">{{ t('catalog.no_products_desc') }}</p>
+  <a href="/#shop-by-category" class="btn btn-primary">{{ t('catalog.browse_categories') }}</a>
 </div>
 {% endif %}
 {% endblock %}
