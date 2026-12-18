@@ -48,7 +48,13 @@ from app.utils.i18n import (
     translate_product_name,
     translate_product_short_desc,
 )
-from app.utils.security import decrypt_delivery_otp
+from app.utils.security import (
+    ADMIN_COOKIE_NAME,
+    CUSTOMER_COOKIE_NAME,
+    apply_no_store_headers,
+    clear_customer_auth_cookies,
+    decrypt_delivery_otp,
+)
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -64,6 +70,7 @@ def _base_context(
     active_nav: str = "",
     active_category_id: int | None = None,
     search_query: str | None = None,
+    auth_page_role: str = "public",
 ) -> dict:
     nav_categories = get_active_categories(db)
     cart_count = 0
@@ -94,6 +101,8 @@ def _base_context(
     return {
         "request": request,
         "current_customer": customer,
+        "is_customer_authenticated": bool(customer),
+        "auth_page_role": auth_page_role,
         "nav_categories": nav_categories,
         "cart_count": cart_count,
         "wishlist_count": wishlist_count,
@@ -143,8 +152,43 @@ def set_customer_language(payload: _LanguageRequest, response: Response) -> dict
     return {"language": lang}
 
 
-def _login_redirect(path: str) -> RedirectResponse:
-    return RedirectResponse(url=f"/login?next={quote(path)}", status_code=status.HTTP_302_FOUND)
+def _clear_invalid_customer_cookie_if_needed(
+    request: Request, response: Response, customer: User | None
+) -> None:
+    """Clear an invalid/expired customer cookie without disturbing active admin sessions."""
+    if customer is None and request.cookies.get(CUSTOMER_COOKIE_NAME):
+        has_admin_cookie = bool(request.cookies.get(ADMIN_COOKIE_NAME))
+        clear_customer_auth_cookies(response, include_csrf=not has_admin_cookie)
+
+
+def _render_customer_page(
+    request: Request,
+    template_name: str,
+    ctx: dict,
+    *,
+    customer: User | None = None,
+) -> Response:
+    response = templates.TemplateResponse(request, template_name, ctx)
+    apply_no_store_headers(response)
+    _clear_invalid_customer_cookie_if_needed(request, response, customer)
+    return response
+
+
+def _redirect_customer(
+    url: str,
+    *,
+    request: Request | None = None,
+    customer: User | None = None,
+) -> RedirectResponse:
+    response = RedirectResponse(url=url, status_code=status.HTTP_302_FOUND)
+    apply_no_store_headers(response)
+    if request is not None:
+        _clear_invalid_customer_cookie_if_needed(request, response, customer)
+    return response
+
+
+def _login_redirect(path: str, request: Request | None = None) -> RedirectResponse:
+    return _redirect_customer(f"/login?next={quote(path)}", request=request, customer=None)
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -165,7 +209,7 @@ def customer_home_page(
             "category_sections": sections,
         }
     )
-    return templates.TemplateResponse(request, "customer/home.html", ctx)
+    return _render_customer_page(request, "customer/home.html", ctx, customer=customer)
 
 
 @router.get("/search", response_class=HTMLResponse)
@@ -182,7 +226,7 @@ def customer_search_page(
     customer: User | None = Depends(get_current_customer_optional),
 ):
     if not q or not q.strip():
-        return RedirectResponse(url="/#shop-by-category", status_code=status.HTTP_302_FOUND)
+        return _redirect_customer("/#shop-by-category", request=request, customer=customer)
 
     parsed_cat_id = int(category_id) if category_id and category_id.isdigit() else None
     parsed_min = Decimal(min_price) if min_price and min_price.strip() else None
@@ -227,7 +271,7 @@ def customer_search_page(
             "total_pages": total_pages,
         }
     )
-    return templates.TemplateResponse(request, "customer/products.html", ctx)
+    return _render_customer_page(request, "customer/products.html", ctx, customer=customer)
 
 
 @router.get("/categories/{category_id}", response_class=HTMLResponse)
@@ -314,7 +358,7 @@ def customer_category_page(
             "total_pages": total_pages,
         }
     )
-    return templates.TemplateResponse(request, "customer/products.html", ctx)
+    return _render_customer_page(request, "customer/products.html", ctx, customer=customer)
 
 
 @router.get("/shops/{shop_ref}", response_class=HTMLResponse)
@@ -360,7 +404,7 @@ def customer_shop_detail_page(
             "total_pages": total_pages,
         }
     )
-    return templates.TemplateResponse(request, "customer/shop_detail.html", ctx)
+    return _render_customer_page(request, "customer/shop_detail.html", ctx, customer=customer)
 
 
 @router.get("/products/{product_id}", response_class=HTMLResponse)
@@ -376,7 +420,7 @@ def customer_product_detail_page(
     related = get_related_products(db, product=product, limit=8)
     ctx = _base_context(request, db, customer, active_category_id=product.category_id)
     ctx.update({"product": product, "related_products": related})
-    return templates.TemplateResponse(request, "customer/product_detail.html", ctx)
+    return _render_customer_page(request, "customer/product_detail.html", ctx, customer=customer)
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -386,9 +430,9 @@ def customer_login_page(
     customer: User | None = Depends(get_current_customer_optional),
 ):
     if customer:
-        return RedirectResponse(url="/", status_code=status.HTTP_302_FOUND)
-    ctx = _base_context(request, db, None)
-    return templates.TemplateResponse(request, "customer/login.html", ctx)
+        return _redirect_customer("/", request=request, customer=customer)
+    ctx = _base_context(request, db, None, auth_page_role="guest")
+    return _render_customer_page(request, "customer/login.html", ctx, customer=None)
 
 
 @router.get("/register", response_class=HTMLResponse)
@@ -398,9 +442,9 @@ def customer_register_page(
     customer: User | None = Depends(get_current_customer_optional),
 ):
     if customer:
-        return RedirectResponse(url="/", status_code=status.HTTP_302_FOUND)
-    ctx = _base_context(request, db, None)
-    return templates.TemplateResponse(request, "customer/register.html", ctx)
+        return _redirect_customer("/", request=request, customer=customer)
+    ctx = _base_context(request, db, None, auth_page_role="guest")
+    return _render_customer_page(request, "customer/register.html", ctx, customer=None)
 
 
 @router.get("/verify-email", response_class=HTMLResponse)
@@ -410,9 +454,16 @@ def customer_verify_email_page(
     db: Session = Depends(get_db),
     customer: User | None = Depends(get_current_customer_optional),
 ):
-    ctx = _base_context(request, db, customer)
+    if customer and customer.is_email_verified:
+        return _redirect_customer("/", request=request, customer=customer)
+    ctx = _base_context(
+        request,
+        db,
+        customer,
+        auth_page_role="verify_email" if customer else "guest",
+    )
     ctx["prefill_email"] = email or (customer.email if customer else "")
-    return templates.TemplateResponse(request, "customer/verify_email.html", ctx)
+    return _render_customer_page(request, "customer/verify_email.html", ctx, customer=customer)
 
 
 @router.get("/forgot-password", response_class=HTMLResponse)
@@ -421,8 +472,10 @@ def customer_forgot_password_page(
     db: Session = Depends(get_db),
     customer: User | None = Depends(get_current_customer_optional),
 ):
-    ctx = _base_context(request, db, customer)
-    return templates.TemplateResponse(request, "customer/forgot_password.html", ctx)
+    if customer:
+        return _redirect_customer("/", request=request, customer=customer)
+    ctx = _base_context(request, db, None, auth_page_role="guest")
+    return _render_customer_page(request, "customer/forgot_password.html", ctx, customer=None)
 
 
 @router.get("/cart", response_class=HTMLResponse)
@@ -432,15 +485,15 @@ def customer_cart_page(
     customer: User | None = Depends(get_current_customer_optional),
 ):
     if not customer:
-        return _login_redirect("/cart")
+        return _login_redirect("/cart", request=request)
     from app.services.cart_service import build_cart_summary
 
     cart_summary = build_cart_summary(db, customer.id)
     store_settings = get_store_settings(db)
-    ctx = _base_context(request, db, customer)
+    ctx = _base_context(request, db, customer, auth_page_role="protected")
     ctx["cart_summary"] = cart_summary
     ctx["store_settings"] = store_settings
-    return templates.TemplateResponse(request, "customer/cart.html", ctx)
+    return _render_customer_page(request, "customer/cart.html", ctx, customer=customer)
 
 
 @router.get("/wishlist", response_class=HTMLResponse)
@@ -450,13 +503,13 @@ def customer_wishlist_page(
     customer: User | None = Depends(get_current_customer_optional),
 ):
     if not customer:
-        return _login_redirect("/wishlist")
+        return _login_redirect("/wishlist", request=request)
     from app.services.wishlist_service import get_wishlist_summary
 
     wishlist_summary = get_wishlist_summary(db, customer.id)
-    ctx = _base_context(request, db, customer)
+    ctx = _base_context(request, db, customer, auth_page_role="protected")
     ctx["wishlist_items"] = wishlist_summary.items
-    return templates.TemplateResponse(request, "customer/wishlist.html", ctx)
+    return _render_customer_page(request, "customer/wishlist.html", ctx, customer=customer)
 
 
 @router.get("/checkout", response_class=HTMLResponse)
@@ -469,7 +522,7 @@ def customer_checkout_page(
 ):
     if not customer:
         target = f"/checkout?buy_now={buy_now}&qty={qty}" if buy_now else "/checkout"
-        return _login_redirect(target)
+        return _login_redirect(target, request=request)
     from app.services.cart_service import build_buy_now_summary, build_cart_summary
 
     if buy_now is not None:
@@ -483,7 +536,7 @@ def customer_checkout_page(
         .all()
     )
     store_settings = get_store_settings(db)
-    ctx = _base_context(request, db, customer)
+    ctx = _base_context(request, db, customer, auth_page_role="protected")
     ctx.update(
         {
             "cart_summary": cart_summary,
@@ -494,7 +547,7 @@ def customer_checkout_page(
             "store_settings": store_settings,
         }
     )
-    return templates.TemplateResponse(request, "customer/checkout.html", ctx)
+    return _render_customer_page(request, "customer/checkout.html", ctx, customer=customer)
 
 
 @router.get("/profile", response_class=HTMLResponse)
@@ -504,16 +557,16 @@ def customer_profile_page(
     customer: User | None = Depends(get_current_customer_optional),
 ):
     if not customer:
-        return _login_redirect("/profile")
+        return _login_redirect("/profile", request=request)
     addresses = (
         db.query(Address)
         .filter(Address.user_id == customer.id, Address.is_deleted.is_(False))
         .order_by(Address.is_default.desc(), Address.id.desc())
         .all()
     )
-    ctx = _base_context(request, db, customer)
+    ctx = _base_context(request, db, customer, auth_page_role="protected")
     ctx["addresses"] = addresses
-    return templates.TemplateResponse(request, "customer/profile.html", ctx)
+    return _render_customer_page(request, "customer/profile.html", ctx, customer=customer)
 
 
 @router.get("/my-orders", response_class=HTMLResponse)
@@ -523,7 +576,7 @@ def customer_orders_page(
     customer: User | None = Depends(get_current_customer_optional),
 ):
     if not customer:
-        return _login_redirect("/my-orders")
+        return _login_redirect("/my-orders", request=request)
     orders = (
         db.query(Order)
         .options(
@@ -540,6 +593,6 @@ def customer_orders_page(
         for o in orders
         if o.order_status not in ("delivered", "cancelled") and o.delivery_otp_encrypted
     }
-    ctx = _base_context(request, db, customer, active_nav="orders")
+    ctx = _base_context(request, db, customer, active_nav="orders", auth_page_role="protected")
     ctx.update({"orders": orders, "delivery_otps": delivery_otps})
-    return templates.TemplateResponse(request, "customer/orders.html", ctx)
+    return _render_customer_page(request, "customer/orders.html", ctx, customer=customer)

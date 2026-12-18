@@ -232,12 +232,22 @@ def test_dynamic_shops_crud_storefront_isolation_safe_delete_and_i18n(
     assert "Electrical Hardware Shop" in home_html
     assert "Hidden Draft Store" not in home_html
     assert "Visit Shop" in home_html
+    assert 'class="shop-tile"' in home_html
+    assert 'class="category-tile-icon shop-tile-icon"' in home_html
+    assert "shop-visit-btn" in home_html
+    assert 'class="category-tile"' in home_html
     assert home_html.index('id="shop-by-store"') < home_html.index('id="shop-by-category"')
+
+    css_text = client.get("/static/customer/css/storefront.css").text
+    assert "repeat(auto-fill, minmax(210px, 1fr))" in css_text
+    assert "repeat(3, minmax(0, 1fr))" in css_text
+    assert "repeat(2, minmax(0, 1fr))" in css_text
 
     # Category page shows only its associated active shops (supports search)
     veg_cat_html = client.get(f"/categories/{cat_veg.id}").text
     assert "Shops in this Category" in veg_cat_html
     assert "Fresh Vegetable Shop" in veg_cat_html
+    assert 'class="shop-tile"' in veg_cat_html
     assert "Electrical Hardware Shop" not in veg_cat_html
     assert "Hidden Draft Store" not in veg_cat_html
     assert "Secret Farm Onion" not in veg_cat_html

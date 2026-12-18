@@ -180,8 +180,12 @@ async function deleteAddress(addrId) {
 }
 
 async function logoutNow() {
+  if (window.ApnaMarket && typeof window.ApnaMarket.logout === "function") {
+    await window.ApnaMarket.logout();
+    return;
+  }
   await window.ApnaMarket.apiFetch("/api/auth/logout", { method: "POST" });
-  window.location.href = "/";
+  window.location.replace("/");
 }
 </script>
 {% endblock %}

@@ -42,7 +42,9 @@ document.getElementById("verify-otp-form").addEventListener("submit", async func
     verifyAlert.className = "alert alert-success";
     verifyAlert.textContent = res.message + " " + window.ApnaMarket.t("js.redirecting_login", "Redirecting to login...");
     verifyAlert.style.display = "block";
-    setTimeout(() => { window.location.href = "/login"; }, 1100);
+    setTimeout(() => {
+      window.location.replace(window.APNA_IS_AUTHENTICATED ? "/profile" : "/login");
+    }, 1100);
   } catch (err) {
     verifyAlert.className = "alert alert-error";
     verifyAlert.textContent = err.message;

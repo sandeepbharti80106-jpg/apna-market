@@ -266,3 +266,124 @@ def test_smtp_gmail_delivery_and_missing_credentials_feedback(
     assert captured["to"] == "smtp@example.com"
     assert captured.get("tls") is True
 
+
+def test_authenticated_customer_navigation_guards_and_session_expiry(
+    client: TestClient, admin_account
+) -> None:
+    """Verify guest/protected route guards, no-store headers, logout clearing, and expired sessions."""
+    from app.utils.security import CUSTOMER_COOKIE_NAME, create_access_token
+
+    # 1. Guest-only auth pages return 200 with strict anti-cache headers when logged out
+    for path in ("/login", "/register", "/forgot-password", "/verify-email"):
+        resp = client.get(path)
+        assert resp.status_code == 200
+        cc = resp.headers.get("cache-control", "")
+        assert "no-store" in cc
+        assert "no-cache" in cc
+        assert resp.headers.get("pragma") == "no-cache"
+        assert "Cookie" in resp.headers.get("vary", "")
+
+    sess_guest = client.get("/api/auth/session")
+    assert sess_guest.status_code == 200
+    assert sess_guest.json() == {"authenticated": False, "email_verified": False}
+    assert "no-store" in sess_guest.headers.get("cache-control", "")
+
+    # 2. Register and log in customer
+    client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Nav Guard User",
+            "email": "navguard@example.com",
+            "mobile_number": "9822233344",
+            "password": "NavPassword123",
+            "confirm_password": "NavPassword123",
+        },
+    )
+    login_resp = client.post(
+        "/api/auth/login",
+        json={"email": "navguard@example.com", "password": "NavPassword123"},
+    )
+    assert login_resp.status_code == 200
+    assert "no-store" in login_resp.headers.get("cache-control", "")
+    csrf_token = login_resp.json()["csrf_token"]
+
+    sess_authed = client.get("/api/auth/session")
+    assert sess_authed.status_code == 200
+    assert sess_authed.json() == {"authenticated": True, "email_verified": False}
+    assert "access_token" not in sess_authed.text
+    assert "navguard@example.com" not in sess_authed.text
+
+    # 3. Authenticated customer cannot open guest-only auth pages (/login, /register, /forgot-password)
+    for guest_only in ("/login", "/login?next=%2Fprofile", "/register", "/forgot-password"):
+        r = client.get(guest_only, follow_redirects=False)
+        assert r.status_code == 302
+        assert r.headers["location"] == "/"
+        assert "no-store" in r.headers.get("cache-control", "")
+
+    # Unverified customer may still open /verify-email to complete email verification
+    assert client.get("/verify-email", follow_redirects=False).status_code == 200
+    otp = extract_last_otp("navguard@example.com")
+    verify_ok = client.post(
+        "/api/auth/verify-email",
+        json={"email": "navguard@example.com", "otp": otp},
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert verify_ok.status_code == 200
+    # Once verified, /verify-email also redirects authenticated customer to homepage
+    verify_redirect = client.get("/verify-email", follow_redirects=False)
+    assert verify_redirect.status_code == 302
+    assert verify_redirect.headers["location"] == "/"
+
+    # 4. Refreshing homepage and visiting protected pages succeeds with no-store headers
+    home_ok = client.get("/")
+    assert home_ok.status_code == 200
+    assert "Nav" in home_ok.text
+    assert "no-store" in home_ok.headers.get("cache-control", "")
+
+    for protected in ("/cart", "/wishlist", "/checkout", "/profile", "/my-orders"):
+        p_resp = client.get(protected, follow_redirects=False)
+        assert p_resp.status_code == 200
+        assert "no-store" in p_resp.headers.get("cache-control", "")
+
+    # 5. Logout clears customer session and prevents accessing protected pages afterward
+    logout_resp = client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf_token})
+    assert logout_resp.status_code == 200
+    assert logout_resp.json()["redirect_url"] == "/"
+    assert "no-store" in logout_resp.headers.get("cache-control", "")
+
+    sess_after_logout = client.get("/api/auth/session")
+    assert sess_after_logout.json() == {"authenticated": False, "email_verified": False}
+
+    for protected in ("/cart", "/wishlist", "/checkout", "/profile", "/my-orders"):
+        redir = client.get(protected, follow_redirects=False)
+        assert redir.status_code == 302
+        assert redir.headers["location"].startswith("/login?next=")
+        assert "no-store" in redir.headers.get("cache-control", "")
+
+    # Guest can open /login again cleanly without redirect loops
+    assert client.get("/login", follow_redirects=False).status_code == 200
+
+    # 6. Expired customer session token redirects protected pages to login and clears stale cookie
+    expired_token = create_access_token("999", "customer", expires_minutes=-5)
+    client.cookies.set(CUSTOMER_COOKIE_NAME, expired_token)
+    expired_profile = client.get("/profile", follow_redirects=False)
+    assert expired_profile.status_code == 302
+    assert expired_profile.headers["location"] in ("/login?next=/profile", "/login?next=%2Fprofile")
+    set_cookie_header = expired_profile.headers.get("set-cookie", "")
+    assert CUSTOMER_COOKIE_NAME in set_cookie_header
+    assert client.get("/api/auth/session").json() == {"authenticated": False, "email_verified": False}
+    assert client.get("/login", follow_redirects=False).status_code == 200
+
+    # 7. Admin session remains completely unaffected by customer auth navigation changes
+    client.cookies.clear()
+    admin_login = client.post(
+        "/api/admin/auth/login",
+        json={"email": "admin@apnamarket.com", "password": "AdminStrongPassword123!"},
+    )
+    assert admin_login.status_code == 200
+    # Customer logout does not destroy active admin session
+    client.post("/api/auth/logout")
+    assert client.get("/api/admin/auth/me").status_code == 200
+    assert client.get("/login", follow_redirects=False).status_code == 200
+
+

@@ -1,0 +1,37 @@
+{% set visual = get_category_visual(shop.category.name if shop.category else (category.name if category else ''), shop.slug, loop_idx|default(0)) %}
+<article class="shop-tile" id="shop-card-{{ shop.slug }}">
+  <a
+    href="/shops/{{ shop.id }}"
+    class="category-tile-icon shop-tile-icon"
+    style="background: {{ visual.bg }}; box-shadow: 0 12px 24px -8px {{ visual.shadow }};"
+    aria-label="{{ shop.name }}"
+  >
+    <img
+      src="{{ shop.display_logo_url }}"
+      alt="{{ shop.name }}"
+      loading="lazy"
+      onerror="this.onerror=null;this.src='/static/customer/images/shop-placeholder.svg';"
+    >
+  </a>
+
+  <a href="/shops/{{ shop.id }}" class="category-tile-name shop-tile-name">{{ shop.name }}</a>
+
+  <div class="shop-tile-meta">
+    {% set cat_label = shop.category.name if shop.category else (category.name if category else '') %}
+    {% if cat_label %}
+    <span class="shop-cat-badge" data-i18n-category="{{ cat_label }}">{{ tc(cat_label) }}</span>
+    {% endif %}
+    {% set sp_count = shop_counts.get(shop.id, 0) %}
+    <span
+      class="category-tile-count shop-tile-count"
+      data-i18n="{{ 'home.item_singular' if sp_count == 1 else 'home.item_plural' }}"
+      data-i18n-prefix="{{ sp_count }} "
+    >{{ sp_count }} {{ t('home.item_singular') if sp_count == 1 else t('home.item_plural') }}</span>
+  </div>
+
+  <p class="shop-tile-desc" {% if not shop.description %}data-i18n="shops.default_desc"{% endif %}>
+    {{ shop.description or t('shops.default_desc') }}
+  </p>
+
+  <a href="/shops/{{ shop.id }}" class="btn btn-primary btn-sm shop-visit-btn" data-i18n="shops.visit_shop">{{ t('shops.visit_shop') }}</a>
+</article>

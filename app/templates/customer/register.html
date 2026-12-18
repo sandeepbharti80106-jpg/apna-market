@@ -58,7 +58,7 @@ document.getElementById("customer-register-form").addEventListener("submit", asy
         confirm_password: document.getElementById("reg-confirm").value
       })
     });
-    window.location.href = "/verify-email?email=" + encodeURIComponent(email);
+    window.location.replace("/verify-email?email=" + encodeURIComponent(email));
   } catch (err) {
     alertBox.textContent = err.message;
     alertBox.style.display = "block";

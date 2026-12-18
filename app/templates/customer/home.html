@@ -45,7 +45,7 @@
   {% endif %}
 </section>
 
-<section class="shop-showcase" id="shop-by-store" aria-label="{{ t('shops.shop_by_store') }}" data-i18n-aria-label="shops.shop_by_store">
+<section class="category-showcase shop-showcase" id="shop-by-store" aria-label="{{ t('shops.shop_by_store') }}" data-i18n-aria-label="shops.shop_by_store">
   <div class="category-showcase-header">
     <h2 data-i18n="shops.shop_by_store">{{ t('shops.shop_by_store') }}</h2>
     <p data-i18n="shops.pick_store">{{ t('shops.pick_store') }}</p>
@@ -54,41 +54,12 @@
   {% if shops %}
   <div class="shops-showcase-grid">
     {% for shop in shops %}
-    <article class="shop-card" id="shop-card-{{ shop.slug }}">
-      <div class="shop-card-top">
-        <img
-          src="{{ shop.display_logo_url }}"
-          alt="{{ shop.name }}"
-          class="shop-card-logo"
-          loading="lazy"
-          onerror="this.onerror=null;this.src='/static/customer/images/shop-placeholder.svg';"
-        >
-        <div class="shop-card-meta">
-          <h3 class="shop-card-title">{{ shop.name }}</h3>
-          <div class="shop-card-badges">
-            {% if shop.category %}
-            <span class="shop-cat-badge" data-i18n-category="{{ shop.category.name }}">{{ tc(shop.category.name) }}</span>
-            {% endif %}
-            {% set sp_count = shop_counts.get(shop.id, 0) %}
-            <span
-              class="shop-count-badge"
-              data-i18n="{{ 'home.item_singular' if sp_count == 1 else 'home.item_plural' }}"
-              data-i18n-prefix="{{ sp_count }} "
-            >{{ sp_count }} {{ t('home.item_singular') if sp_count == 1 else t('home.item_plural') }}</span>
-          </div>
-        </div>
-      </div>
-      <p class="shop-card-desc" {% if not shop.description %}data-i18n="shops.default_desc"{% endif %}>
-        {{ shop.description or t('shops.default_desc') }}
-      </p>
-      <div class="shop-card-footer">
-        <a href="/shops/{{ shop.id }}" class="btn btn-primary btn-sm" style="width:100%;" data-i18n="shops.visit_shop">{{ t('shops.visit_shop') }}</a>
-      </div>
-    </article>
+    {% set loop_idx = loop.index0 %}
+    {% include "customer/_shop_tile.html" %}
     {% endfor %}
   </div>
   {% else %}
-  <div class="empty-state" style="padding:24px 14px;">
+  <div class="empty-state" style="padding:20px 14px;">
     <h3 style="margin:0 0 6px;" data-i18n="shops.no_shops">{{ t('shops.no_shops') }}</h3>
     <p style="margin:0;color:var(--text-muted);" data-i18n="shops.no_shops_desc">{{ t('shops.no_shops_desc') }}</p>
   </div>

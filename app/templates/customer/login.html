@@ -48,8 +48,8 @@ document.getElementById("customer-login-form").addEventListener("submit", async 
       })
     });
     const params = new URLSearchParams(window.location.search);
-    const nextUrl = params.get("next");
-    window.location.href = (nextUrl && nextUrl.startsWith("/") && !nextUrl.startsWith("//")) ? nextUrl : "/";
+    const targetUrl = window.ApnaMarket.sanitizeRedirectPath(params.get("next"));
+    window.ApnaMarket.redirectAfterAuth(targetUrl);
   } catch (err) {
     alertBox.textContent = err.message;
     alertBox.style.display = "block";

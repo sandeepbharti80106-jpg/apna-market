@@ -56,6 +56,45 @@
     return tr("js.request_failed", "Request failed");
   }
 
+  function sanitizeRedirectPath(nextUrl) {
+    if (typeof nextUrl !== "string") return "/";
+    const trimmed = nextUrl.trim();
+    if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+      return "/";
+    }
+    const pathOnly = trimmed.split("?")[0].split("#")[0].toLowerCase();
+    if (
+      pathOnly === "/login" ||
+      pathOnly === "/register" ||
+      pathOnly === "/forgot-password" ||
+      pathOnly === "/logout" ||
+      pathOnly.startsWith("/api/") ||
+      pathOnly.startsWith("/admin")
+    ) {
+      return "/";
+    }
+    return trimmed;
+  }
+
+  function replaceHistoryAndNavigate(targetUrl) {
+    const safeTarget = sanitizeRedirectPath(targetUrl);
+    try {
+      if (window.history && typeof window.history.replaceState === "function" && !safeTarget.includes("#")) {
+        window.history.replaceState({ apnaAuthRedirect: true }, "", safeTarget);
+      }
+    } catch (_) {
+      // Ignore history restrictions in embedded webviews
+    }
+    window.location.replace(safeTarget);
+  }
+
+  function redirectToLoginWithNext(path) {
+    const current = path || (window.location.pathname + window.location.search);
+    const safeCurrent = sanitizeRedirectPath(current);
+    const target = "/login?next=" + encodeURIComponent(safeCurrent);
+    window.location.replace(target);
+  }
+
   async function apiFetch(url, options) {
     const opts = Object.assign({ headers: {} }, options || {});
     const method = (opts.method || "GET").toUpperCase();
@@ -78,6 +117,14 @@
       const err = new Error(extractErrorMessage(data));
       err.status = res.status;
       err.data = data;
+      if (
+        res.status === 401 &&
+        (window.APNA_AUTH_PAGE_ROLE || "public") === "protected" &&
+        !String(url || "").startsWith("/api/auth/")
+      ) {
+        showToast(err.message, "error");
+        setTimeout(() => redirectToLoginWithNext(), 450);
+      }
       throw err;
     }
     return data;
@@ -180,6 +227,75 @@
     });
   }
 
+  async function logout() {
+    try {
+      await apiFetch("/api/auth/logout", { method: "POST" });
+    } catch (_) {
+      // Clear navigation history away from protected routes even if already expired
+    }
+    window.APNA_IS_AUTHENTICATED = false;
+    replaceHistoryAndNavigate("/");
+  }
+
+  function initAuthNavigationGuard() {
+    window.addEventListener("pageshow", async function (event) {
+      const role = window.APNA_AUTH_PAGE_ROLE || "public";
+      const navEntries =
+        window.performance && typeof window.performance.getEntriesByType === "function"
+          ? window.performance.getEntriesByType("navigation")
+          : [];
+      const isBackForward =
+        Boolean(event && event.persisted) ||
+        (navEntries.length > 0 && navEntries[0].type === "back_forward");
+
+      if (!isBackForward) {
+        return;
+      }
+
+      if (role === "guest" || role === "protected") {
+        document.documentElement.style.visibility = "hidden";
+      }
+
+      try {
+        const res = await fetch("/api/auth/session", {
+          method: "GET",
+          cache: "no-store",
+          credentials: "same-origin",
+          headers: { Accept: "application/json" },
+        });
+        if (!res.ok) {
+          document.documentElement.style.visibility = "";
+          return;
+        }
+        const data = await res.json();
+        const isAuthed = Boolean(data && data.authenticated);
+        const isVerified = Boolean(data && data.email_verified);
+
+        if (role === "guest" && isAuthed) {
+          replaceHistoryAndNavigate("/");
+          return;
+        }
+        if (role === "verify_email" && isAuthed && isVerified) {
+          replaceHistoryAndNavigate("/");
+          return;
+        }
+        if (role === "protected" && !isAuthed) {
+          redirectToLoginWithNext();
+          return;
+        }
+        if (role === "public" && isAuthed !== Boolean(window.APNA_IS_AUTHENTICATED)) {
+          window.location.reload();
+          return;
+        }
+      } catch (_) {
+        // Ignore transient offline failures
+      }
+      document.documentElement.style.visibility = "";
+    });
+  }
+
+  initAuthNavigationGuard();
+
   function initProfileMenu() {
     const menu = document.getElementById("profile-menu");
     const trigger = document.getElementById("profile-trigger");
@@ -195,10 +311,7 @@
     });
     const logoutBtn = document.getElementById("nav-logout-btn");
     if (logoutBtn) {
-      logoutBtn.addEventListener("click", async function () {
-        await apiFetch("/api/auth/logout", { method: "POST" });
-        window.location.href = "/";
-      });
+      logoutBtn.addEventListener("click", logout);
     }
   }
 
@@ -267,5 +380,8 @@
     addToCart: addToCart,
     toggleWishlist: toggleWishlist,
     updateBadges: updateBadges,
+    sanitizeRedirectPath: sanitizeRedirectPath,
+    redirectAfterAuth: replaceHistoryAndNavigate,
+    logout: logout,
   };
 })();

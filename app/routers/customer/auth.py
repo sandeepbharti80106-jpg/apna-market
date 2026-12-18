@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
+from app.dependencies.auth import get_current_customer_optional
 from app.dependencies.permissions import require_customer
 from app.models.user import User
 from app.schemas.user import (
@@ -27,8 +28,11 @@ from app.services.auth_service import (
 from app.utils.i18n import get_request_language, localize_api_message
 from app.utils.rate_limit import rate_limit
 from app.utils.security import (
+    ADMIN_COOKIE_NAME,
     CSRF_COOKIE_NAME,
     CUSTOMER_COOKIE_NAME,
+    apply_no_store_headers,
+    clear_customer_auth_cookies,
     generate_csrf_token,
 )
 
@@ -87,6 +91,7 @@ def api_login(
 ) -> dict:
     user, token = authenticate_customer(db, payload)
     csrf_token = _set_customer_cookies(response, token)
+    apply_no_store_headers(response)
     lang = get_request_language(request)
     return {
         "message": localize_api_message("Login successful.", lang),
@@ -100,9 +105,31 @@ def api_login(
 
 @router.post("/logout")
 def api_logout(request: Request, response: Response) -> dict:
-    response.delete_cookie(key=CUSTOMER_COOKIE_NAME, path="/")
+    has_admin_cookie = bool(request.cookies.get(ADMIN_COOKIE_NAME))
+    clear_customer_auth_cookies(response, include_csrf=not has_admin_cookie)
+    apply_no_store_headers(response)
     lang = get_request_language(request)
-    return {"message": localize_api_message("Logged out successfully.", lang)}
+    return {
+        "message": localize_api_message("Logged out successfully.", lang),
+        "redirect_url": "/",
+    }
+
+
+@router.get("/session")
+def api_session_status(
+    request: Request,
+    response: Response,
+    customer: User | None = Depends(get_current_customer_optional),
+) -> dict:
+    """Return minimal boolean customer session status without exposing tokens or user details."""
+    apply_no_store_headers(response)
+    if customer is None and request.cookies.get(CUSTOMER_COOKIE_NAME):
+        has_admin_cookie = bool(request.cookies.get(ADMIN_COOKIE_NAME))
+        clear_customer_auth_cookies(response, include_csrf=not has_admin_cookie)
+    return {
+        "authenticated": customer is not None,
+        "email_verified": bool(customer and customer.is_email_verified),
+    }
 
 
 @router.post("/verify-email")

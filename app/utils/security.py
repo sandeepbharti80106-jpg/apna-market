@@ -155,3 +155,37 @@ def decrypt_delivery_otp(token: str | None, order_id: int) -> str | None:
         return plain.decode("utf-8")
     except Exception:
         return None
+
+
+NO_STORE_HEADERS: dict[str, str] = {
+    "Cache-Control": "no-store, no-cache, must-revalidate, private, max-age=0",
+    "Pragma": "no-cache",
+    "Expires": "0",
+    "Vary": "Cookie",
+}
+
+
+def apply_no_store_headers(response: Any) -> Any:
+    """Apply strict anti-caching headers so auth and personalized pages never reuse stale cache/bfcache."""
+    for header, value in NO_STORE_HEADERS.items():
+        response.headers[header] = value
+    return response
+
+
+def clear_customer_auth_cookies(response: Any, *, include_csrf: bool = False) -> None:
+    """Clear customer authentication cookie (and optionally shared CSRF cookie) with matching flags."""
+    response.delete_cookie(
+        key=CUSTOMER_COOKIE_NAME,
+        path="/",
+        httponly=True,
+        secure=settings.COOKIE_SECURE,
+        samesite=settings.COOKIE_SAMESITE,
+    )
+    if include_csrf:
+        response.delete_cookie(
+            key=CSRF_COOKIE_NAME,
+            path="/",
+            httponly=False,
+            secure=settings.COOKIE_SECURE,
+            samesite=settings.COOKIE_SAMESITE,
+        )
