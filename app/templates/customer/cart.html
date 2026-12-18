@@ -1,8 +1,9 @@
 {% extends "customer/base.html" %}
 {% block title %}{{ t('cart.title') }} — Apna Market{% endblock %}
+{% block i18n_title_key %}cart.title{% endblock %}
 
 {% block content %}
-<h1 style="margin:0 0 18px;">{{ t('cart.title') }}</h1>
+<h1 style="margin:0 0 18px;" data-i18n="cart.title">{{ t('cart.title') }}</h1>
 
 <div id="cart-root">
   {% if cart_summary and cart_summary.items %}
@@ -11,10 +12,10 @@
       {% for item in cart_summary.items %}
       <div class="cart-row" data-item-id="{{ item.id }}">
         <a href="/products/{{ item.product_id }}" class="cart-row-thumb">
-          <img src="{{ item.image_url }}" alt="{{ item.product_name }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
+          <img src="{{ item.image_url }}" alt="{{ tp(item.product_name) }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
         </a>
         <div class="cart-row-info">
-          <a href="/products/{{ item.product_id }}" class="cart-row-title">{{ item.product_name }}</a>
+          <a href="/products/{{ item.product_id }}" class="cart-row-title" data-i18n-product-name="{{ item.product_name }}">{{ tp(item.product_name) }}</a>
           <div class="cart-row-pricing">
             <strong>{{ format_inr(item.discounted_price) }}</strong>
             {% if item.discounted_price < item.original_price %}
@@ -23,13 +24,13 @@
             {% endif %}
           </div>
           {% if not item.is_available %}
-          <div class="cart-row-stock-err">
+          <div class="cart-row-stock-err" data-i18n="cart.stock_limit_msg" data-i18n-params='{{ {"count": item.stock_quantity}|tojson }}'>
             {{ t('cart.stock_limit_msg', count=item.stock_quantity) }}
           </div>
           {% endif %}
         </div>
         <div class="cart-row-controls">
-          <div class="cart-qty-group">
+          <div class="cart-qty-group" title="{{ t('cart.update_hint') }}" data-i18n-title="cart.update_hint">
             <button type="button" class="btn btn-outline btn-sm cart-qty-btn" onclick="updateCartQty({{ item.id }}, {{ item.quantity - 1 }})">−</button>
             <span class="cart-qty-val">{{ item.quantity }}</span>
             <button type="button" class="btn btn-outline btn-sm cart-qty-btn" onclick="updateCartQty({{ item.id }}, {{ item.quantity + 1 }})">+</button>
@@ -37,61 +38,65 @@
           <div class="cart-row-total">
             {{ format_inr(item.line_total) }}
           </div>
-          <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="removeCartItem({{ item.id }})">{{ t('cart.remove') }}</button>
+          <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="removeCartItem({{ item.id }})" data-i18n="cart.remove">{{ t('cart.remove') }}</button>
         </div>
       </div>
       {% endfor %}
     </div>
 
     <aside class="card-box">
-      <h2 style="margin:0 0 14px;font-size:1.25rem;">{{ t('cart.order_summary') }}</h2>
+      <h2 style="margin:0 0 14px;font-size:1.25rem;" data-i18n="cart.order_summary">{{ t('cart.order_summary') }}</h2>
       <div class="summary-line">
-        <span>{{ t('cart.total_mrp') }}</span>
+        <span data-i18n="cart.total_mrp">{{ t('cart.total_mrp') }}</span>
         <span id="sum-mrp">{{ format_inr(cart_summary.subtotal_mrp) }}</span>
       </div>
       <div class="summary-line" style="color:var(--success);">
-        <span>{{ t('cart.product_discount') }}</span>
+        <span data-i18n="cart.product_discount">{{ t('cart.product_discount') }}</span>
         <span id="sum-disc">−{{ format_inr(cart_summary.discount_amount) }}</span>
       </div>
       <div class="summary-line">
-        <span>{{ t('cart.cart_subtotal') }}</span>
+        <span data-i18n="cart.cart_subtotal">{{ t('cart.cart_subtotal') }}</span>
         <span id="sum-sub">{{ format_inr(cart_summary.subtotal) }}</span>
       </div>
       <div class="summary-line">
-        <span>{{ t('cart.shipping_charge') }}</span>
+        <span data-i18n="cart.shipping_charge">{{ t('cart.shipping_charge') }}</span>
         <span id="sum-ship">
           {% if not cart_summary.meets_minimum_order %}
-          {{ t('cart.not_applicable') }}
+          <span data-i18n="cart.not_applicable">{{ t('cart.not_applicable') }}</span>
           {% else %}
           {{ format_inr(cart_summary.shipping_charge) }}
           {% endif %}
         </span>
       </div>
+      <div class="summary-line" style="font-size:0.86rem;color:var(--text-muted);">
+        <span data-i18n="cart.min_order_label">{{ t('cart.min_order_label') }}</span>
+        <span>{{ format_inr(cart_summary.minimum_order_amount) }}</span>
+      </div>
       <hr class="summary-divider">
       <div class="summary-total">
-        <span>{{ t('cart.final_payable') }}</span>
+        <span data-i18n="cart.final_payable">{{ t('cart.final_payable') }}</span>
         <span id="sum-final">{{ format_inr(cart_summary.final_amount) }}</span>
       </div>
 
       {% if not cart_summary.meets_minimum_order %}
       <div class="alert alert-error" id="cart-min-order-alert">
-        <strong>{{ t('cart.min_order_title', amount=format_inr(cart_summary.minimum_order_amount)) }}</strong>
-        {{ t('cart.min_order_add_place', remaining=format_inr(cart_summary.remaining_for_minimum_order)) }}
+        <strong data-i18n="cart.min_order_title" data-i18n-params='{{ {"amount": format_inr(cart_summary.minimum_order_amount)}|tojson }}'>{{ t('cart.min_order_title', amount=format_inr(cart_summary.minimum_order_amount)) }}</strong>
+        <span data-i18n="cart.min_order_add_place" data-i18n-params='{{ {"remaining": format_inr(cart_summary.remaining_for_minimum_order)}|tojson }}'>{{ t('cart.min_order_add_place', remaining=format_inr(cart_summary.remaining_for_minimum_order)) }}</span>
       </div>
-      <button type="button" class="btn btn-primary" style="width:100%;" disabled>{{ t('cart.proceed_checkout') }}</button>
+      <button type="button" class="btn btn-primary" style="width:100%;" disabled data-i18n="cart.proceed_checkout">{{ t('cart.proceed_checkout') }}</button>
       {% elif cart_summary.has_stock_issues %}
-      <div class="alert alert-error">{{ t('cart.stock_issue_checkout') }}</div>
-      <button type="button" class="btn btn-primary" style="width:100%;" disabled>{{ t('cart.proceed_checkout') }}</button>
+      <div class="alert alert-error" data-i18n="cart.stock_issue_checkout">{{ t('cart.stock_issue_checkout') }}</div>
+      <button type="button" class="btn btn-primary" style="width:100%;" disabled data-i18n="cart.proceed_checkout">{{ t('cart.proceed_checkout') }}</button>
       {% else %}
-      <a href="/checkout" class="btn btn-accent" style="width:100%;">{{ t('cart.proceed_checkout_arrow') }}</a>
+      <a href="/checkout" class="btn btn-accent" style="width:100%;" data-i18n="cart.proceed_checkout_arrow">{{ t('cart.proceed_checkout_arrow') }}</a>
       {% endif %}
     </aside>
   </div>
   {% else %}
   <div class="empty-state">
-    <h2>{{ t('cart.empty_title') }}</h2>
-    <p style="color:var(--text-muted);">{{ t('cart.empty_desc') }}</p>
-    <a href="/" class="btn btn-primary">{{ t('cart.continue_shopping') }}</a>
+    <h2 data-i18n="cart.empty_title">{{ t('cart.empty_title') }}</h2>
+    <p style="color:var(--text-muted);" data-i18n="cart.empty_desc">{{ t('cart.empty_desc') }}</p>
+    <a href="/" class="btn btn-primary" data-i18n="cart.continue_shopping">{{ t('cart.continue_shopping') }}</a>
   </div>
   {% endif %}
 </div>

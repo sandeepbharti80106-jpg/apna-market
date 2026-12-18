@@ -24,6 +24,9 @@ def admin_dashboard_summary(
         "total_customers": metrics["total_customers"],
         "total_orders": metrics["total_orders"],
         "pending_orders": metrics["pending_orders"],
+        "product_revenue": str(metrics["product_revenue"]),
+        "total_shipping_charges": str(metrics["total_shipping_charges"]),
+        "total_collected": str(metrics["total_collected"]),
         "total_revenue": str(metrics["total_revenue"]),
         "low_stock_count": metrics["low_stock_count"],
         "low_stock_products": [

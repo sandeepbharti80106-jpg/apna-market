@@ -1,8 +1,9 @@
 {% extends "customer/base.html" %}
 {% block title %}{{ t('wishlist.title') }}{% endblock %}
+{% block i18n_title_key %}wishlist.title{% endblock %}
 
 {% block content %}
-<h1 style="margin:0 0 18px;">{{ t('wishlist.heading') }}</h1>
+<h1 style="margin:0 0 18px;" data-i18n="wishlist.heading">{{ t('wishlist.heading') }}</h1>
 
 {% if wishlist_items %}
 <div class="catalog-grid">
@@ -10,13 +11,13 @@
   <article class="product-card">
     <div class="product-card-img">
       <a href="/products/{{ item.product_id }}">
-        <img src="{{ item.image_url }}" alt="{{ item.product_name }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
+        <img src="{{ item.image_url }}" alt="{{ tp(item.product_name) }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
       </a>
       {% if item.discount_percentage > 0 %}
       <span class="discount-pill" style="font-size:0.75rem;">-{{ item.discount_percentage }}%</span>
       {% endif %}
     </div>
-    <a href="/products/{{ item.product_id }}" class="product-card-title">{{ item.product_name }}</a>
+    <a href="/products/{{ item.product_id }}" class="product-card-title" data-i18n-product-name="{{ item.product_name }}">{{ tp(item.product_name) }}</a>
     <div class="product-card-prices">
       <span class="now">{{ format_inr(item.discounted_price) }}</span>
       {% if item.discounted_price < item.original_price %}
@@ -25,20 +26,20 @@
     </div>
     <div class="product-card-actions" style="margin-top:auto;">
       {% if item.is_in_stock %}
-      <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="moveToCart({{ item.product_id }})">{{ t('wishlist.move_to_cart') }}</button>
+      <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="moveToCart({{ item.product_id }})" data-i18n="wishlist.move_to_cart">{{ t('wishlist.move_to_cart') }}</button>
       {% else %}
-      <button type="button" class="btn btn-outline btn-sm" style="flex:1;" disabled>{{ t('wishlist.out_of_stock') }}</button>
+      <button type="button" class="btn btn-outline btn-sm" style="flex:1;" disabled data-i18n="wishlist.out_of_stock">{{ t('wishlist.out_of_stock') }}</button>
       {% endif %}
-      <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="removeWishlist({{ item.product_id }})">{{ t('wishlist.remove') }}</button>
+      <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="removeWishlist({{ item.product_id }})" data-i18n="wishlist.remove">{{ t('wishlist.remove') }}</button>
     </div>
   </article>
   {% endfor %}
 </div>
 {% else %}
 <div class="empty-state">
-  <h2>{{ t('wishlist.empty_title') }}</h2>
-  <p style="color:var(--text-muted);">{{ t('wishlist.empty_desc') }}</p>
-  <a href="/" class="btn btn-primary">{{ t('wishlist.explore_categories') }}</a>
+  <h2 data-i18n="wishlist.empty_title">{{ t('wishlist.empty_title') }}</h2>
+  <p style="color:var(--text-muted);" data-i18n="wishlist.empty_desc">{{ t('wishlist.empty_desc') }}</p>
+  <a href="/" class="btn btn-primary" data-i18n="wishlist.explore_categories">{{ t('wishlist.explore_categories') }}</a>
 </div>
 {% endif %}
 {% endblock %}

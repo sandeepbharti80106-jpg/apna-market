@@ -19,6 +19,9 @@ def admin_reports_summary(
 ) -> dict:
     data = get_sales_reports(db, days=days)
     return {
+        "product_revenue": str(data["product_revenue"]),
+        "total_shipping_charges": str(data["total_shipping_charges"]),
+        "total_collected": str(data["total_collected"]),
         "total_revenue": str(data["total_revenue"]),
         "total_orders": data["total_orders"],
         "cancelled_orders": data["cancelled_orders"],
@@ -26,6 +29,8 @@ def admin_reports_summary(
             {
                 "period": d["period"],
                 "orders": d["orders"],
+                "product_revenue": str(d["product_revenue"]),
+                "shipping_charges": str(d["shipping_charges"]),
                 "revenue": str(d["revenue"]),
             }
             for d in data["daily_sales"]
@@ -34,6 +39,8 @@ def admin_reports_summary(
             {
                 "period": m["period"],
                 "orders": m["orders"],
+                "product_revenue": str(m["product_revenue"]),
+                "shipping_charges": str(m["shipping_charges"]),
                 "revenue": str(m["revenue"]),
             }
             for m in data["monthly_sales"]

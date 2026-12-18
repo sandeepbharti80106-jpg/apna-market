@@ -206,3 +206,187 @@ def test_security_csrf_rejection_webhook_and_no_secret_leaks(
     # Production config rejects weak default secrets
     with pytest.raises(ValidationError):
         Settings(_env_file=None, APP_ENV="production", SECRET_KEY="weak", CSRF_SECRET_KEY="weak")
+
+
+def test_dashboard_and_reports_separate_shipping_revenue_without_double_counting(
+    client: TestClient, db_session: Session, admin_account, monkeypatch
+) -> None:
+    """Verify Total Shipping Charges, Product Revenue, COD, Razorpay, cancelled, and refunded order scopes."""
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", "rzp_test_analytics_key")
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_SECRET", "rzp_test_analytics_secret")
+
+    counter = {"n": 0}
+
+    def fake_rzp_create(*, amount_paise: int, receipt: str, notes=None):
+        counter["n"] += 1
+        return {"id": f"order_analytics_{counter['n']}", "amount": amount_paise, "currency": "INR"}
+
+    monkeypatch.setattr("app.services.order_service.create_razorpay_gateway_order", fake_rzp_create)
+
+    client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Analytics Buyer",
+            "email": "analytics@example.com",
+            "mobile_number": "9654321098",
+            "password": "Password123",
+            "confirm_password": "Password123",
+        },
+    )
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "analytics@example.com", "password": "Password123"},
+    )
+    cust_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    user = db_session.query(User).filter(User.email == "analytics@example.com").first()
+
+    addr = Address(
+        user_id=user.id,
+        full_name="Analytics Buyer",
+        mobile_number="9654321098",
+        address_line1="18 MG Road",
+        city="Pune",
+        state="Maharashtra",
+        pincode="411001",
+        is_default=True,
+    )
+    cat = Category(name="Hardware", slug="hardware-analytics", display_order=1, is_active=True)
+    db_session.add_all([addr, cat])
+    db_session.flush()
+
+    p_120 = Product(
+        category_id=cat.id,
+        name="Hammer 120",
+        slug="hammer-120",
+        sku="ANL-120",
+        original_price=Decimal("150.00"),
+        discounted_price=Decimal("120.00"),
+        stock_quantity=20,
+        is_active=True,
+    )
+    p_400 = Product(
+        category_id=cat.id,
+        name="Drill 400",
+        slug="drill-400",
+        sku="ANL-400",
+        original_price=Decimal("500.00"),
+        discounted_price=Decimal("400.00"),
+        stock_quantity=20,
+        is_active=True,
+    )
+    db_session.add_all([p_120, p_400])
+    db_session.commit()
+    db_session.refresh(addr)
+    db_session.refresh(p_120)
+    db_session.refresh(p_400)
+
+    # 1. Active COD order: subtotal=120, shipping=9, total=129
+    client.post("/api/cart/items", json={"product_id": p_120.id, "quantity": 1}, headers=cust_headers)
+    cod_active = client.post(
+        "/api/orders/checkout",
+        json={"address_id": addr.id, "payment_method": "cod"},
+        headers=cust_headers,
+    )
+    assert cod_active.status_code == 201
+
+    # 2. Paid Razorpay order: subtotal=400, shipping=39, total=439
+    client.post("/api/cart/items", json={"product_id": p_400.id, "quantity": 1}, headers=cust_headers)
+    rzp_init = client.post(
+        "/api/payments/razorpay/create-order",
+        json={"address_id": addr.id},
+        headers=cust_headers,
+    ).json()
+    sig_ok = hmac.new(
+        b"rzp_test_analytics_secret",
+        f"{rzp_init['razorpay_order_id']}|pay_ok_1".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    rzp_verify = client.post(
+        "/api/payments/razorpay/verify",
+        json={
+            "order_id": rzp_init["order_id"],
+            "razorpay_order_id": rzp_init["razorpay_order_id"],
+            "razorpay_payment_id": "pay_ok_1",
+            "razorpay_signature": sig_ok,
+        },
+        headers=cust_headers,
+    )
+    assert rzp_verify.status_code == 200
+
+    # 3. Cancelled COD order (subtotal=240, shipping=19) must NOT inflate product or shipping revenue
+    client.post("/api/cart/items", json={"product_id": p_120.id, "quantity": 2}, headers=cust_headers)
+    cod_cancel = client.post(
+        "/api/orders/checkout",
+        json={"address_id": addr.id, "payment_method": "cod"},
+        headers=cust_headers,
+    ).json()
+    client.post(
+        f"/api/orders/{cod_cancel['id']}/cancel",
+        json={"reason": "Customer changed mind"},
+        headers=cust_headers,
+    )
+
+    # 4. Refunded Razorpay order (paid then cancelled -> payment_status='refunded') must NOT inflate revenue
+    client.post("/api/cart/items", json={"product_id": p_120.id, "quantity": 1}, headers=cust_headers)
+    rzp_ref_init = client.post(
+        "/api/payments/razorpay/create-order",
+        json={"address_id": addr.id},
+        headers=cust_headers,
+    ).json()
+    sig_ref = hmac.new(
+        b"rzp_test_analytics_secret",
+        f"{rzp_ref_init['razorpay_order_id']}|pay_ref_2".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    client.post(
+        "/api/payments/razorpay/verify",
+        json={
+            "order_id": rzp_ref_init["order_id"],
+            "razorpay_order_id": rzp_ref_init["razorpay_order_id"],
+            "razorpay_payment_id": "pay_ref_2",
+            "razorpay_signature": sig_ref,
+        },
+        headers=cust_headers,
+    )
+    ref_cancel = client.post(
+        f"/api/orders/{rzp_ref_init['order_id']}/cancel",
+        json={"reason": "Refund requested"},
+        headers=cust_headers,
+    )
+    assert ref_cancel.status_code == 200
+    assert ref_cancel.json()["payment_status"] == "refunded"
+
+    # Admin inspects dashboard & reports APIs and HTML pages
+    admin_login = client.post(
+        "/api/admin/auth/login",
+        json={"email": "admin@apnamarket.com", "password": "AdminStrongPassword123!"},
+    )
+    admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+
+    dash = client.get("/api/admin/dashboard", headers=admin_headers).json()
+    assert Decimal(dash["product_revenue"]) == Decimal("520.00")
+    assert Decimal(dash["total_shipping_charges"]) == Decimal("48.00")
+    assert Decimal(dash["total_collected"]) == Decimal("568.00")
+    assert Decimal(dash["total_revenue"]) == Decimal("568.00")
+
+    rep = client.get("/api/admin/reports/summary?days=30", headers=admin_headers).json()
+    assert Decimal(rep["product_revenue"]) == Decimal("520.00")
+    assert Decimal(rep["total_shipping_charges"]) == Decimal("48.00")
+    assert Decimal(rep["total_collected"]) == Decimal("568.00")
+    assert Decimal(rep["total_revenue"]) == Decimal("568.00")
+    assert Decimal(rep["daily_sales"][0]["product_revenue"]) == Decimal("520.00")
+    assert Decimal(rep["daily_sales"][0]["shipping_charges"]) == Decimal("48.00")
+    assert Decimal(rep["daily_sales"][0]["revenue"]) == Decimal("568.00")
+
+    dash_html = client.get("/admin/dashboard").text
+    assert "Total Shipping Charges" in dash_html
+    assert "₹48" in dash_html
+    assert "₹568" in dash_html
+    assert "Products: ₹520" in dash_html
+
+    rep_html = client.get("/admin/reports").text
+    assert "Total Shipping Charges" in rep_html
+    assert "Product Revenue" in rep_html
+    assert "₹520" in rep_html
+    assert "₹48" in rep_html
+    assert "₹568" in rep_html

@@ -1,5 +1,6 @@
 {% extends "customer/base.html" %}
 {% block title %}{{ t('checkout.title') }}{% endblock %}
+{% block i18n_title_key %}checkout.title{% endblock %}
 
 {% block extra_head %}
 {% if online_payment_enabled %}
@@ -8,12 +9,12 @@
 {% endblock %}
 
 {% block content %}
-<h1 style="margin:0 0 18px;">{{ t('checkout.heading') }}</h1>
+<h1 style="margin:0 0 18px;" data-i18n="checkout.heading">{{ t('checkout.heading') }}</h1>
 
 {% if not cart_summary or not cart_summary.items %}
 <div class="empty-state">
-  <h2>{{ t('checkout.empty_title') }}</h2>
-  <a href="/" class="btn btn-primary">{{ t('checkout.shop_now') }}</a>
+  <h2 data-i18n="checkout.empty_title">{{ t('checkout.empty_title') }}</h2>
+  <a href="/" class="btn btn-primary" data-i18n="checkout.shop_now">{{ t('checkout.shop_now') }}</a>
 </div>
 {% else %}
 <div id="checkout-alert" class="alert alert-error" style="display:none;"></div>
@@ -22,8 +23,8 @@
   <div style="display:flex;flex-direction:column;gap:20px;">
     <section class="card-box">
       <div class="section-head-row">
-        <h2 style="margin:0;font-size:1.2rem;">{{ t('checkout.step_address') }}</h2>
-        <button type="button" class="btn btn-outline btn-sm" onclick="toggleAddressForm()">{{ t('checkout.add_new_address') }}</button>
+        <h2 style="margin:0;font-size:1.2rem;" data-i18n="checkout.step_address">{{ t('checkout.step_address') }}</h2>
+        <button type="button" class="btn btn-outline btn-sm" onclick="toggleAddressForm()" data-i18n="checkout.add_new_address">{{ t('checkout.add_new_address') }}</button>
       </div>
 
       <div id="address-list" style="display:grid;gap:10px;">
@@ -31,7 +32,8 @@
         <label class="choice-card">
           <input type="radio" name="selected_address_id" value="{{ addr.id }}" {% if addr.is_default or loop.first %}checked{% endif %}>
           <div style="min-width:0;">
-            <strong>{{ addr.full_name }}</strong> ({{ addr.address_type|upper }}) · {{ addr.mobile_number }}
+            <strong>{{ addr.full_name }}</strong>
+            (<span data-i18n="profile.type_{{ addr.address_type|lower }}">{{ t('profile.type_' + addr.address_type|lower) }}</span>) · {{ addr.mobile_number }}
             <div style="font-size:0.9rem;color:var(--text-muted);overflow-wrap:anywhere;">
               {{ addr.address_line1 }}{% if addr.address_line2 %}, {{ addr.address_line2 }}{% endif %}
               {% if addr.landmark %} ({{ addr.landmark }}){% endif %},
@@ -41,35 +43,35 @@
         </label>
         {% endfor %}
         {% if not addresses %}
-        <p style="color:var(--text-muted);margin:0;">{{ t('checkout.no_saved_addr') }}</p>
+        <p style="color:var(--text-muted);margin:0;" data-i18n="checkout.no_saved_addr">{{ t('checkout.no_saved_addr') }}</p>
         {% endif %}
       </div>
 
       <form id="checkout-new-address-form" style="display:{% if addresses %}none{% else %}block{% endif %};margin-top:16px;padding-top:16px;border-top:1px solid var(--border);">
-        <h3 style="margin:0 0 12px;font-size:1rem;">{{ t('checkout.add_addr_heading') }}</h3>
+        <h3 style="margin:0 0 12px;font-size:1rem;" data-i18n="checkout.add_addr_heading">{{ t('checkout.add_addr_heading') }}</h3>
         <div class="checkout-grid-2">
-          <div class="form-field"><label>{{ t('checkout.full_name') }}</label><input id="na-name" class="form-control" required></div>
-          <div class="form-field"><label>{{ t('checkout.mobile') }}</label><input id="na-mobile" class="form-control" required></div>
+          <div class="form-field"><label data-i18n="checkout.full_name">{{ t('checkout.full_name') }}</label><input id="na-name" class="form-control" required></div>
+          <div class="form-field"><label data-i18n="checkout.mobile">{{ t('checkout.mobile') }}</label><input id="na-mobile" class="form-control" required></div>
         </div>
-        <div class="form-field"><label>{{ t('checkout.addr_line1') }}</label><input id="na-line1" class="form-control" required></div>
+        <div class="form-field"><label data-i18n="checkout.addr_line1">{{ t('checkout.addr_line1') }}</label><input id="na-line1" class="form-control" required></div>
         <div class="checkout-grid-2">
-          <div class="form-field"><label>{{ t('checkout.addr_line2') }}</label><input id="na-line2" class="form-control"></div>
-          <div class="form-field"><label>{{ t('checkout.landmark') }}</label><input id="na-landmark" class="form-control"></div>
+          <div class="form-field"><label data-i18n="checkout.addr_line2">{{ t('checkout.addr_line2') }}</label><input id="na-line2" class="form-control"></div>
+          <div class="form-field"><label data-i18n="checkout.landmark">{{ t('checkout.landmark') }}</label><input id="na-landmark" class="form-control"></div>
         </div>
         <div class="checkout-grid-3">
-          <div class="form-field"><label>{{ t('checkout.city') }}</label><input id="na-city" class="form-control" required></div>
-          <div class="form-field"><label>{{ t('checkout.state') }}</label><input id="na-state" class="form-control" required></div>
-          <div class="form-field"><label>{{ t('checkout.pincode') }}</label><input id="na-pin" class="form-control" required></div>
+          <div class="form-field"><label data-i18n="checkout.city">{{ t('checkout.city') }}</label><input id="na-city" class="form-control" required></div>
+          <div class="form-field"><label data-i18n="checkout.state">{{ t('checkout.state') }}</label><input id="na-state" class="form-control" required></div>
+          <div class="form-field"><label data-i18n="checkout.pincode">{{ t('checkout.pincode') }}</label><input id="na-pin" class="form-control" required></div>
         </div>
-        <button type="submit" class="btn btn-primary btn-sm">{{ t('checkout.save_addr') }}</button>
+        <button type="submit" class="btn btn-primary btn-sm" data-i18n="checkout.save_addr">{{ t('checkout.save_addr') }}</button>
       </form>
     </section>
 
     <section class="card-box">
-      <h2 style="margin:0 0 12px;font-size:1.2rem;">{{ t('checkout.step_payment') }}</h2>
+      <h2 style="margin:0 0 12px;font-size:1.2rem;" data-i18n="checkout.step_payment">{{ t('checkout.step_payment') }}</h2>
 
       {% if not online_payment_enabled %}
-      <div class="alert alert-warning" id="online-payment-disabled-banner" role="alert">
+      <div class="alert alert-warning" id="online-payment-disabled-banner" role="alert" data-i18n="checkout.online_disabled_msg">
         {{ t('checkout.online_disabled_msg') }}
       </div>
       {% endif %}
@@ -79,63 +81,69 @@
         <label class="choice-card choice-card-center" id="payment-opt-razorpay">
           <input type="radio" name="payment_method" value="razorpay" checked>
           <div style="min-width:0;">
-            <strong>{{ t('checkout.rzp_title') }}</strong>
-            <div style="font-size:0.85rem;color:var(--text-muted);">{{ t('checkout.rzp_desc') }}</div>
+            <strong data-i18n="checkout.rzp_title">{{ t('checkout.rzp_title') }}</strong>
+            <div style="font-size:0.85rem;color:var(--text-muted);" data-i18n="checkout.rzp_desc">{{ t('checkout.rzp_desc') }}</div>
           </div>
         </label>
         {% endif %}
         <label class="choice-card choice-card-center" id="payment-opt-cod">
           <input type="radio" name="payment_method" value="cod" {% if not online_payment_enabled %}checked{% endif %}>
           <div style="min-width:0;">
-            <strong>{{ t('checkout.cod_title') }}</strong>
-            <div style="font-size:0.85rem;color:var(--text-muted);">{{ t('checkout.cod_desc') }}</div>
+            <strong data-i18n="checkout.cod_title">{{ t('checkout.cod_title') }}</strong>
+            <div style="font-size:0.85rem;color:var(--text-muted);" data-i18n="checkout.cod_desc">{{ t('checkout.cod_desc') }}</div>
           </div>
         </label>
       </div>
       <div class="form-field" style="margin-top:14px;">
-        <label for="order-notes">{{ t('checkout.delivery_notes') }}</label>
-        <input id="order-notes" class="form-control" placeholder="{{ t('checkout.notes_placeholder') }}">
+        <label for="order-notes" data-i18n="checkout.delivery_notes">{{ t('checkout.delivery_notes') }}</label>
+        <input id="order-notes" class="form-control" placeholder="{{ t('checkout.notes_placeholder') }}" data-i18n-placeholder="checkout.notes_placeholder">
       </div>
     </section>
   </div>
 
   <aside class="card-box">
-    <h2 style="margin:0 0 12px;font-size:1.2rem;">{{ t('checkout.order_summary') }}</h2>
+    <h2 style="margin:0 0 12px;font-size:1.2rem;" data-i18n="checkout.order_summary">{{ t('checkout.order_summary') }}</h2>
     {% for item in cart_summary.items %}
     <div class="summary-line" style="font-size:0.9rem;">
-      <span>{{ item.product_name }} × {{ item.quantity }}</span>
+      <span><span data-i18n-product-name="{{ item.product_name }}">{{ tp(item.product_name) }}</span> × {{ item.quantity }}</span>
       <strong>{{ format_inr(item.line_total) }}</strong>
     </div>
     {% endfor %}
     <hr class="summary-divider">
     <div class="summary-line">
-      <span>{{ t('checkout.total_mrp') }}</span><span>{{ format_inr(cart_summary.subtotal_mrp) }}</span>
+      <span data-i18n="checkout.total_mrp">{{ t('checkout.total_mrp') }}</span><span>{{ format_inr(cart_summary.subtotal_mrp) }}</span>
     </div>
     <div class="summary-line" style="color:var(--success);">
-      <span>{{ t('checkout.savings') }}</span><span>−{{ format_inr(cart_summary.discount_amount) }}</span>
+      <span data-i18n="checkout.savings">{{ t('checkout.savings') }}</span><span>−{{ format_inr(cart_summary.discount_amount) }}</span>
     </div>
     <div class="summary-line">
-      <span>{{ t('checkout.cart_subtotal') }}</span><span>{{ format_inr(cart_summary.subtotal) }}</span>
+      <span data-i18n="checkout.cart_subtotal">{{ t('checkout.cart_subtotal') }}</span><span>{{ format_inr(cart_summary.subtotal) }}</span>
     </div>
     <div class="summary-line">
-      <span>{{ t('checkout.shipping_charge') }}</span>
-      <span>{% if not cart_summary.meets_minimum_order %}{{ t('checkout.not_applicable') }}{% else %}{{ format_inr(cart_summary.shipping_charge) }}{% endif %}</span>
+      <span data-i18n="checkout.shipping_charge">{{ t('checkout.shipping_charge') }}</span>
+      <span>
+        {% if not cart_summary.meets_minimum_order %}
+        <span data-i18n="checkout.not_applicable">{{ t('checkout.not_applicable') }}</span>
+        {% else %}
+        {{ format_inr(cart_summary.shipping_charge) }}
+        {% endif %}
+      </span>
     </div>
     <hr class="summary-divider">
     <div class="summary-total">
-      <span>{{ t('checkout.final_payable') }}</span><span>{{ format_inr(cart_summary.final_amount) }}</span>
+      <span data-i18n="checkout.final_payable">{{ t('checkout.final_payable') }}</span><span>{{ format_inr(cart_summary.final_amount) }}</span>
     </div>
 
     {% if not cart_summary.meets_minimum_order %}
     <div class="alert alert-error" id="checkout-min-order-alert" style="margin-bottom:12px;">
-      <strong>{{ t('checkout.min_order_title', amount=format_inr(cart_summary.minimum_order_amount)) }}</strong>
-      {{ t('checkout.min_order_add_confirm', remaining=format_inr(cart_summary.remaining_for_minimum_order)) }}
+      <strong data-i18n="checkout.min_order_title" data-i18n-params='{{ {"amount": format_inr(cart_summary.minimum_order_amount)}|tojson }}'>{{ t('checkout.min_order_title', amount=format_inr(cart_summary.minimum_order_amount)) }}</strong>
+      <span data-i18n="checkout.min_order_add_confirm" data-i18n-params='{{ {"remaining": format_inr(cart_summary.remaining_for_minimum_order)}|tojson }}'>{{ t('checkout.min_order_add_confirm', remaining=format_inr(cart_summary.remaining_for_minimum_order)) }}</span>
     </div>
     {% endif %}
 
-    <button type="button" id="place-order-btn" class="btn btn-accent" style="width:100%;" {% if cart_summary.has_stock_issues or not cart_summary.meets_minimum_order %}disabled{% endif %}>{{ t('checkout.place_order') }}</button>
+    <button type="button" id="place-order-btn" class="btn btn-accent" style="width:100%;" {% if cart_summary.has_stock_issues or not cart_summary.meets_minimum_order %}disabled{% endif %} data-i18n="checkout.place_order">{{ t('checkout.place_order') }}</button>
     {% if cart_summary.has_stock_issues %}
-    <div class="alert alert-error" style="margin-top:12px;">{{ t('checkout.stock_unavailable') }}</div>
+    <div class="alert alert-error" style="margin-top:12px;" data-i18n="checkout.stock_unavailable">{{ t('checkout.stock_unavailable') }}</div>
     {% endif %}
   </aside>
 </div>
@@ -148,7 +156,8 @@ const BUY_NOW_PRODUCT_ID = {{ buy_now_product_id if buy_now_product_id else 'nul
 const BUY_NOW_QUANTITY = {{ buy_now_quantity if buy_now_quantity else 1 }};
 const MEETS_MINIMUM_ORDER = {{ 'true' if (cart_summary and cart_summary.meets_minimum_order) else 'false' }};
 const ONLINE_PAYMENT_ENABLED = {{ 'true' if online_payment_enabled else 'false' }};
-const MIN_ORDER_ERROR_MSG = {{ (t('checkout.min_order_title', amount=format_inr(cart_summary.minimum_order_amount)) ~ ' ' ~ t('checkout.min_order_add_confirm', remaining=format_inr(cart_summary.remaining_for_minimum_order)))|tojson if cart_summary else '""' }};
+const MIN_ORDER_AMT_STR = {{ format_inr(cart_summary.minimum_order_amount)|tojson if cart_summary else '""' }};
+const MIN_ORDER_REM_STR = {{ format_inr(cart_summary.remaining_for_minimum_order)|tojson if cart_summary else '""' }};
 
 function toggleAddressForm() {
   const form = document.getElementById("checkout-new-address-form");
@@ -188,7 +197,10 @@ if (placeBtn) {
     const alertBox = document.getElementById("checkout-alert");
     alertBox.style.display = "none";
     if (!MEETS_MINIMUM_ORDER) {
-      alertBox.textContent = MIN_ORDER_ERROR_MSG;
+      alertBox.textContent =
+        window.ApnaMarket.t("checkout.min_order_title", "", { amount: MIN_ORDER_AMT_STR }) +
+        " " +
+        window.ApnaMarket.t("checkout.min_order_add_confirm", "", { remaining: MIN_ORDER_REM_STR });
       alertBox.style.display = "block";
       return;
     }

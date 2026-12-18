@@ -30,5 +30,8 @@ class DashboardSummaryResponse(BaseModel):
     total_customers: int
     total_orders: int
     pending_orders: int
+    product_revenue: Decimal = Decimal("0.00")
+    total_shipping_charges: Decimal = Decimal("0.00")
+    total_collected: Decimal = Decimal("0.00")
     total_revenue: Decimal
     low_stock_count: int

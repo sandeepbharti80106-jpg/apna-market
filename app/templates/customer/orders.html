@@ -1,8 +1,9 @@
 {% extends "customer/base.html" %}
 {% block title %}{{ t('orders.title') }}{% endblock %}
+{% block i18n_title_key %}orders.title{% endblock %}
 
 {% block content %}
-<h1 style="margin:0 0 18px;">{{ t('orders.heading') }}</h1>
+<h1 style="margin:0 0 18px;" data-i18n="orders.heading">{{ t('orders.heading') }}</h1>
 
 {% if orders %}
 <div class="orders-list">
@@ -10,23 +11,29 @@
   <article class="card-box order-card">
     <div class="order-card-header">
       <div class="order-card-meta">
-        <strong class="order-card-number">{{ t('orders.order_prefix') }}{{ order.order_number }}</strong>
+        <strong class="order-card-number" data-i18n="orders.order_prefix" data-i18n-suffix="{{ order.order_number }}">{{ t('orders.order_prefix') }}{{ order.order_number }}</strong>
         <div class="order-card-sub">
-          {{ t('orders.placed_on') }} {{ order.created_at.strftime('%d %b %Y, %I:%M %p') }} ·
-          {{ t('orders.method') }} <strong>{{ order.payment_method|upper }}</strong> ·
-          {{ t('orders.payment') }} <span class="status-badge status-{{ order.payment_status }}">{{ t('payment_status.' + order.payment_status) }}</span>
+          <span data-i18n="orders.placed_on">{{ t('orders.placed_on') }}</span> {{ order.created_at.strftime('%d %b %Y, %I:%M %p') }} ·
+          <span data-i18n="orders.method">{{ t('orders.method') }}</span>
+          <strong data-i18n="orders.method_{{ order.payment_method|lower }}">{{ t('orders.method_' + order.payment_method|lower) }}</strong> ·
+          <span data-i18n="orders.payment">{{ t('orders.payment') }}</span>
+          <span class="status-badge status-{{ order.payment_status }}" data-i18n="payment_status.{{ order.payment_status }}">{{ t('payment_status.' + order.payment_status) }}</span>
         </div>
       </div>
       <div class="order-card-status-total">
-        <span class="status-badge status-{{ order.order_status }}">{{ t('status.' + order.order_status) }}</span>
+        <span class="status-badge status-{{ order.order_status }}" data-i18n="status.{{ order.order_status }}">{{ t('status.' + order.order_status) }}</span>
         <strong class="order-card-amount">{{ format_inr(order.total_amount) }}</strong>
       </div>
     </div>
 
-    <section class="order-products-section" aria-label="{{ t('orders.products_ordered') }}">
+    <section class="order-products-section" aria-label="{{ t('orders.products_ordered') }}" data-i18n-aria-label="orders.products_ordered">
       <div class="order-products-header">
-        <h2 class="order-products-title">{{ t('orders.products_ordered') }}</h2>
-        <span class="order-products-count">{{ order.items|length }} {{ t('orders.item_singular') if order.items|length == 1 else t('orders.item_plural') }}</span>
+        <h2 class="order-products-title" data-i18n="orders.products_ordered">{{ t('orders.products_ordered') }}</h2>
+        <span
+          class="order-products-count"
+          data-i18n="{{ 'orders.item_singular' if order.items|length == 1 else 'orders.item_plural' }}"
+          data-i18n-prefix="{{ order.items|length }} "
+        >{{ order.items|length }} {{ t('orders.item_singular') if order.items|length == 1 else t('orders.item_plural') }}</span>
       </div>
 
       <div class="order-products-list">
@@ -37,7 +44,7 @@
           <a href="/products/{{ item.product_id }}" class="order-product-thumb">
             <img
               src="{{ item.display_image_url }}"
-              alt="{{ item.product_name }}"
+              alt="{{ tp(item.product_name) }}"
               loading="lazy"
               onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';"
             >
@@ -46,7 +53,7 @@
           <div class="order-product-thumb">
             <img
               src="{{ item.display_image_url }}"
-              alt="{{ item.product_name }}"
+              alt="{{ tp(item.product_name) }}"
               loading="lazy"
               onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';"
             >
@@ -54,29 +61,29 @@
           {% endif %}
           <div class="order-product-info">
             {% if can_link %}
-            <a href="/products/{{ item.product_id }}" class="order-product-name">{{ item.product_name }}</a>
+            <a href="/products/{{ item.product_id }}" class="order-product-name" data-i18n-product-name="{{ item.product_name }}">{{ tp(item.product_name) }}</a>
             {% else %}
-            <span class="order-product-name" style="color:var(--text);">{{ item.product_name }}</span>
+            <span class="order-product-name" style="color:var(--text);" data-i18n-product-name="{{ item.product_name }}">{{ tp(item.product_name) }}</span>
             {% endif %}
             <div class="order-product-meta">
               <span>{{ format_inr(item.unit_price) }} &times; {{ item.quantity }}</span>
-              <span class="order-product-qty">{{ t('orders.qty') }} {{ item.quantity }}</span>
+              <span class="order-product-qty" data-i18n="orders.qty" data-i18n-suffix=" {{ item.quantity }}">{{ t('orders.qty') }} {{ item.quantity }}</span>
             </div>
           </div>
           <div class="order-product-subtotal">
-            <span class="order-product-subtotal-label">{{ t('orders.item_total') }}</span>
+            <span class="order-product-subtotal-label" data-i18n="orders.item_total">{{ t('orders.item_total') }}</span>
             <strong>{{ format_inr(item.line_total) }}</strong>
           </div>
         </div>
         {% else %}
-        <p style="margin:0;font-size:0.86rem;color:var(--text-muted);">{{ t('orders.no_items') }}</p>
+        <p style="margin:0;font-size:0.86rem;color:var(--text-muted);" data-i18n="orders.no_items">{{ t('orders.no_items') }}</p>
         {% endfor %}
       </div>
 
       <div class="order-products-total">
-        <span class="order-summary-item">{{ t('orders.subtotal_label') }} <strong>{{ format_inr(order.subtotal) }}</strong></span>
-        <span class="order-summary-item">{{ t('orders.shipping_label') }} <strong>{{ format_inr(order.shipping_charge) }}</strong></span>
-        <span class="order-summary-final">{{ t('orders.total_label') }} <strong>{{ format_inr(order.total_amount) }}</strong></span>
+        <span class="order-summary-item" data-i18n-label="orders.subtotal_label">{{ t('orders.subtotal_label') }} <strong>{{ format_inr(order.subtotal) }}</strong></span>
+        <span class="order-summary-item" data-i18n-label="orders.shipping_label">{{ t('orders.shipping_label') }} <strong>{{ format_inr(order.shipping_charge) }}</strong></span>
+        <span class="order-summary-final" data-i18n-label="orders.total_label">{{ t('orders.total_label') }} <strong>{{ format_inr(order.total_amount) }}</strong></span>
       </div>
     </section>
 
@@ -86,7 +93,7 @@
     <div class="order-timeline">
       {% for st in steps %}
       <span class="order-timeline-step {% if loop.index0 <= cur_idx %}done{% endif %}">
-        {% if loop.index0 <= cur_idx %}✓ {% endif %}{{ t('status.' + st) }}
+        {% if loop.index0 <= cur_idx %}✓ {% endif %}<span data-i18n="status.{{ st }}">{{ t('status.' + st) }}</span>
       </span>
       {% endfor %}
     </div>
@@ -95,8 +102,12 @@
     {% if order.order_status not in ['delivered', 'cancelled'] and delivery_otps.get(order.id) %}
     <div class="alert alert-info order-otp-box">
       <div>
-        <strong>{{ t('orders.otp_heading') }}</strong> {{ t('orders.otp_sent_to', mobile=order.masked_shipping_mobile) }}
-        <div style="font-size:0.84rem;">{{ t('orders.otp_share_before') }}<strong>{{ t('orders.otp_share_strong') }}</strong>.</div>
+        <strong data-i18n="orders.otp_heading">{{ t('orders.otp_heading') }}</strong>
+        <span data-i18n="orders.otp_sent_to" data-i18n-params='{{ {"mobile": order.masked_shipping_mobile}|tojson }}'>{{ t('orders.otp_sent_to', mobile=order.masked_shipping_mobile) }}</span>
+        <div style="font-size:0.84rem;">
+          <span data-i18n="orders.otp_share_before">{{ t('orders.otp_share_before') }}</span>
+          <strong data-i18n="orders.otp_share_strong">{{ t('orders.otp_share_strong') }}</strong>.
+        </div>
       </div>
       <span class="order-otp-code">
         {{ delivery_otps.get(order.id) }}
@@ -104,20 +115,21 @@
     </div>
     {% elif order.order_status in ['pending', 'confirmed', 'processing', 'shipped'] %}
     <div class="order-otp-waiting">
-      {{ t('orders.otp_waiting') }}<strong>{{ t('status.shipped') }}</strong>{{ t('orders.otp_waiting_or') }}
+      <span data-i18n="orders.otp_waiting">{{ t('orders.otp_waiting') }}</span>
+      <strong data-i18n="status.shipped">{{ t('status.shipped') }}</strong><span data-i18n="orders.otp_waiting_or">{{ t('orders.otp_waiting_or') }}</span>
     </div>
     {% elif order.order_status == 'delivered' and order.delivery_otp_verified_at %}
     <div class="alert alert-success order-otp-verified">
-      ✓ {{ t('orders.otp_verified_prefix') }} {{ order.delivery_otp_verified_at.strftime('%d %b %Y, %I:%M %p') }}.
+      ✓ <span data-i18n="orders.otp_verified_prefix">{{ t('orders.otp_verified_prefix') }}</span> {{ order.delivery_otp_verified_at.strftime('%d %b %Y, %I:%M %p') }}.
     </div>
     {% endif %}
 
     <div class="order-card-footer">
       <div>
-        {{ t('orders.deliver_to') }} <strong>{{ order.shipping_full_name }}</strong>, {{ order.shipping_address_line1 }}, {{ order.shipping_city }} - {{ order.shipping_pincode }}
+        <span data-i18n="orders.deliver_to">{{ t('orders.deliver_to') }}</span> <strong>{{ order.shipping_full_name }}</strong>, {{ order.shipping_address_line1 }}, {{ order.shipping_city }} - {{ order.shipping_pincode }}
       </div>
       {% if order.order_status in ['pending', 'confirmed', 'processing'] %}
-      <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="cancelOrder({{ order.id }})">{{ t('orders.cancel_order') }}</button>
+      <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="cancelOrder({{ order.id }})" data-i18n="orders.cancel_order">{{ t('orders.cancel_order') }}</button>
       {% endif %}
     </div>
   </article>
@@ -125,9 +137,9 @@
 </div>
 {% else %}
 <div class="empty-state">
-  <h2>{{ t('orders.empty_title') }}</h2>
-  <p style="color:var(--text-muted);">{{ t('orders.empty_desc') }}</p>
-  <a href="/" class="btn btn-primary">{{ t('orders.start_shopping') }}</a>
+  <h2 data-i18n="orders.empty_title">{{ t('orders.empty_title') }}</h2>
+  <p style="color:var(--text-muted);" data-i18n="orders.empty_desc">{{ t('orders.empty_desc') }}</p>
+  <a href="/" class="btn btn-primary" data-i18n="orders.start_shopping">{{ t('orders.start_shopping') }}</a>
 </div>
 {% endif %}
 {% endblock %}

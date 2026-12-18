@@ -198,6 +198,19 @@ a { color: inherit; text-decoration: none; }
   font-weight: 800;
 }
 
+.kpi-sub {
+  margin-top: 6px;
+  font-size: 0.76rem;
+  color: var(--admin-muted);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.kpi-card-shipping {
+  border-color: #93c5fd;
+  background: linear-gradient(180deg, #eff6ff 0%, #ffffff 100%);
+}
+
 .panel {
   background: var(--admin-surface);
   border: 1px solid var(--admin-border);

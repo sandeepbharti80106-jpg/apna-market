@@ -1837,6 +1837,7 @@ button, input, select, textarea {
   }
   .lang-select {
     height: 38px;
+    max-width: 92px;
     padding: 3px 6px;
     font-size: 0.78rem;
   }

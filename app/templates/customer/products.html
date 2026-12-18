@@ -1,11 +1,24 @@
 {% extends "customer/base.html" %}
 {% block title %}{{ page_title or t('catalog.products_title') }} — Apna Market{% endblock %}
+{% block body_attrs %}
+  {% if raw_category_title %}
+    data-i18n-page-title-cat="{{ raw_category_title }}"
+  {% elif search_query and active_nav == 'search' %}
+    data-i18n-page-title-search="{{ search_query }}"
+  {% endif %}
+{% endblock %}
 
 {% block content %}
 <div class="catalog-header">
   <div>
-    <h1 style="margin:0;font-size:1.75rem;">{{ page_title or t('catalog.products_title') }}</h1>
-    <p style="margin:4px 0 0;color:var(--text-muted);">{{ t('catalog.products_found', total=total) }}</p>
+    {% if raw_category_title %}
+    <h1 style="margin:0;font-size:1.75rem;" data-i18n-category="{{ raw_category_title }}">{{ page_title }}</h1>
+    {% elif search_query and active_nav == 'search' %}
+    <h1 style="margin:0;font-size:1.75rem;"><span data-i18n="catalog.search_prefix">{{ t('catalog.search_prefix') }}</span>: "{{ search_query }}"</h1>
+    {% else %}
+    <h1 style="margin:0;font-size:1.75rem;" data-i18n="catalog.products_title">{{ page_title or t('catalog.products_title') }}</h1>
+    {% endif %}
+    <p style="margin:4px 0 0;color:var(--text-muted);" data-i18n="catalog.products_found" data-i18n-params='{{ {"total": total}|tojson }}'>{{ t('catalog.products_found', total=total) }}</p>
   </div>
 </div>
 
@@ -15,7 +28,7 @@
   <article class="product-card">
     <div class="product-card-img">
       <a href="/products/{{ product.id }}">
-        <img src="{{ product.primary_image_url }}" alt="{{ product.name }}" loading="lazy" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
+        <img src="{{ product.primary_image_url }}" alt="{{ tp(product.name) }}" loading="lazy" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
       </a>
       {% if product.discount_percentage > 0 %}
       <span class="discount-pill" style="font-size:0.75rem;padding:4px 7px;">-{{ product.discount_percentage }}%</span>
@@ -26,35 +39,42 @@
         style="width:32px;height:32px;font-size:0.92rem;"
         data-toggle-wishlist="{{ product.id }}"
         title="{{ t('catalog.save_wishlist') }}"
-        aria-label="{{ t('catalog.save_wishlist_aria', name=product.name) }}"
+        data-i18n-title="catalog.save_wishlist"
+        aria-label="{{ t('catalog.save_wishlist_aria', name=tp(product.name)) }}"
+        data-i18n-aria-label="catalog.save_wishlist_aria"
+        data-i18n-params='{{ {"name": product.name}|tojson }}'
       >♥</button>
     </div>
 
-    <div style="font-size:0.76rem;color:var(--text-light);font-weight:600;">
-      {{ product.category.name if product.category else '' }}
+    {% if product.category %}
+    <div style="font-size:0.76rem;color:var(--text-light);font-weight:600;" data-i18n-category="{{ product.category.name }}">
+      {{ tc(product.category.name) }}
     </div>
+    {% else %}
+    <div style="font-size:0.76rem;color:var(--text-light);font-weight:600;"></div>
+    {% endif %}
 
-    <a href="/products/{{ product.id }}" class="product-card-title">{{ product.name }}</a>
+    <a href="/products/{{ product.id }}" class="product-card-title" data-i18n-product-name="{{ product.name }}">{{ tp(product.name) }}</a>
 
     <div class="product-card-prices">
       <span class="now">{{ format_inr(product.discounted_price) }}</span>
       {% if product.discounted_price < product.original_price %}
       <span class="old">{{ format_inr(product.original_price) }}</span>
-      <span class="pct">{{ t('catalog.off_badge', pct=product.discount_percentage) }}</span>
+      <span class="pct" data-i18n="catalog.off_badge" data-i18n-params='{{ {"pct": product.discount_percentage}|tojson }}'>{{ t('catalog.off_badge', pct=product.discount_percentage) }}</span>
       {% endif %}
     </div>
 
     <div class="product-card-footer">
       <div class="product-card-actions">
         {% if product.stock_quantity > 0 %}
-        <button type="button" class="btn btn-primary btn-sm" style="flex:1;" data-add-cart="{{ product.id }}">{{ t('catalog.add_to_cart') }}</button>
+        <button type="button" class="btn btn-primary btn-sm" style="flex:1;" data-add-cart="{{ product.id }}" data-i18n="catalog.add_to_cart">{{ t('catalog.add_to_cart') }}</button>
         {% else %}
-        <button type="button" class="btn btn-outline btn-sm" style="flex:1;" disabled>{{ t('catalog.out_of_stock') }}</button>
+        <button type="button" class="btn btn-outline btn-sm" style="flex:1;" disabled data-i18n="catalog.out_of_stock">{{ t('catalog.out_of_stock') }}</button>
         {% endif %}
-        <a href="/products/{{ product.id }}" class="btn btn-outline btn-sm">{{ t('catalog.details') }}</a>
+        <a href="/products/{{ product.id }}" class="btn btn-outline btn-sm" data-i18n="catalog.details">{{ t('catalog.details') }}</a>
       </div>
       {% if product.stock_quantity > 0 %}
-      <a href="/checkout?buy_now={{ product.id }}&qty=1" class="btn btn-accent btn-sm" style="width:100%;" data-place-order="{{ product.id }}">{{ t('catalog.place_order') }}</a>
+      <a href="/checkout?buy_now={{ product.id }}&qty=1" class="btn btn-accent btn-sm" style="width:100%;" data-place-order="{{ product.id }}" data-i18n="catalog.place_order">{{ t('catalog.place_order') }}</a>
       {% endif %}
     </div>
   </article>
@@ -73,9 +93,9 @@
 {% endif %}
 {% else %}
 <div class="empty-state">
-  <h3>{{ t('catalog.no_products') }}</h3>
-  <p style="color:var(--text-muted);">{{ t('catalog.no_products_desc') }}</p>
-  <a href="/#shop-by-category" class="btn btn-primary">{{ t('catalog.browse_categories') }}</a>
+  <h3 data-i18n="catalog.no_products">{{ t('catalog.no_products') }}</h3>
+  <p style="color:var(--text-muted);" data-i18n="catalog.no_products_desc">{{ t('catalog.no_products_desc') }}</p>
+  <a href="/#shop-by-category" class="btn btn-primary" data-i18n="catalog.browse_categories">{{ t('catalog.browse_categories') }}</a>
 </div>
 {% endif %}
 {% endblock %}

@@ -134,17 +134,27 @@ def test_multilanguage_selector_switching_persistence_and_untranslated_entities(
     html_en = home_en.text
     assert '<html lang="en">' in html_en
     assert 'id="lang-select"' in html_en
-    assert "EN</option>" in html_en
+    assert "English</option>" in html_en
     assert "हिंदी</option>" in html_en
     assert "मराठी</option>" in html_en
     assert html_en.index('id="lang-select"') < html_en.index('href="/wishlist"')
     assert "Shop by Category" in html_en
+    assert 'data-i18n="home.shop_by_category"' in html_en
 
-    # CSS contains selector styles and mobile responsive rules
+    # CSS and translations.js contain selector styles, i18n data, and mobile responsive rules
     css_res = client.get("/static/customer/css/storefront.css")
     assert css_res.status_code == 200
     assert ".lang-select" in css_res.text
     assert "@media (max-width: 767px)" in css_res.text
+
+    trans_res = client.get("/static/customer/js/translations.js")
+    assert trans_res.status_code == 200
+    assert "applyTranslations" in trans_res.text
+    assert "apna_market_lang" in trans_res.text
+
+    from app.utils.i18n import TRANSLATIONS
+
+    assert set(TRANSLATIONS["en"].keys()) == set(TRANSLATIONS["hi"].keys()) == set(TRANSLATIONS["mr"].keys())
 
     # Invalid language rejected
     bad_lang = client.post("/api/language", json={"language": "fr"})
@@ -199,8 +209,38 @@ def test_multilanguage_selector_switching_persistence_and_untranslated_entities(
     assert "माझी विशलिस्ट" in wish_mr_html
 
     orders_mr_html = client.get("/my-orders").text
-    assert "माझ्या ऑर्डरचा इतिहास" in orders_mr_html
+    assert "माझ्या ऑर्डर्सचा इतिहास" in orders_mr_html
     assert order_number in orders_mr_html
+
+    # Seeded catalog product/category names translate cleanly while unknown products keep original text
+    seeded_prod = Product(
+        category_id=setup["category_id"],
+        name="India Gate Basmati Rice 1kg",
+        slug="india-gate-basmati-rice-1kg-test",
+        sku="SEED-RICE-1",
+        short_description="Authentic India Gate Basmati Rice 1kg from Apna Market.",
+        description="Quality checked India Gate Basmati Rice 1kg in Grocery. Fast doorstep delivery.",
+        original_price=Decimal("150.00"),
+        discounted_price=Decimal("118.00"),
+        stock_quantity=10,
+        is_active=True,
+    )
+    db_session.add(seeded_prod)
+    db_session.commit()
+
+    seeded_mr_html = client.get(f"/products/{seeded_prod.id}").text
+    assert "इंडिया गेट बासमती तांदूळ 1kg" in seeded_mr_html
+    assert "किराणा" in seeded_mr_html
+    assert "मुख्यपृष्ठ" in seeded_mr_html
+
+    # API X-Language header works without reloading page
+    err_mr = client.post(
+        "/api/orders/checkout",
+        json={"address_id": setup["address_id"], "payment_method": "cod"},
+        headers={**headers, "X-Language": "hi"},
+    )
+    assert err_mr.status_code == 400
+    assert "न्यूनतम ऑर्डर राशि ₹100 है।" == err_mr.json()["detail"]
 
     # Auth pages localize cleanly too
     client.post("/api/auth/logout")

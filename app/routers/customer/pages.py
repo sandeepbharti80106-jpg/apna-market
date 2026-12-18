@@ -36,6 +36,11 @@ from app.utils.i18n import (
     build_client_i18n_bundle,
     get_request_language,
     translate,
+    translate_banner,
+    translate_category,
+    translate_product_desc,
+    translate_product_name,
+    translate_product_short_desc,
 )
 from app.utils.security import decrypt_delivery_otp
 
@@ -94,6 +99,15 @@ def _base_context(
         "get_category_visual": get_category_visual,
         "current_lang": lang,
         "t": lambda key, **kw: translate(key, lang, **kw),
+        "tc": lambda text: translate_category(text, lang),
+        "tb": lambda text: translate_banner(text, lang),
+        "tp": lambda text: translate_product_name(text, lang),
+        "tps": lambda short_desc, prod_name=None: translate_product_short_desc(
+            short_desc, prod_name, lang
+        ),
+        "tpd": lambda desc, prod_name=None, cat_name=None: translate_product_desc(
+            desc, prod_name, cat_name, lang
+        ),
         "ui_i18n": build_client_i18n_bundle(lang),
     }
 
@@ -185,6 +199,7 @@ def customer_search_page(
     ctx.update(
         {
             "page_title": f'{ctx["t"]("catalog.search_prefix")}: "{q.strip()}"',
+            "raw_category_title": None,
             "form_action": "/search",
             "locked_category": False,
             "selected_category_id": parsed_cat_id,
@@ -251,7 +266,8 @@ def customer_category_page(
     )
     ctx.update(
         {
-            "page_title": category.name,
+            "page_title": ctx["tc"](category.name),
+            "raw_category_title": category.name,
             "form_action": f"/categories/{category.id}",
             "locked_category": True,
             "selected_category_id": category.id,

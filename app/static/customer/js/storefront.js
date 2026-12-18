@@ -1,10 +1,23 @@
 /* Apna Market - Customer Storefront Client JS */
 (function () {
-  function tr(key, fallback) {
+  function tr(key, fallback, params) {
+    if (window.ApnaI18n && typeof window.ApnaI18n.t === "function") {
+      return window.ApnaI18n.t(key, params || null);
+    }
     if (window.APNA_I18N && Object.prototype.hasOwnProperty.call(window.APNA_I18N, key)) {
       return window.APNA_I18N[key];
     }
     return fallback !== undefined ? fallback : key;
+  }
+
+  function getActiveLang() {
+    if (window.APNA_CURRENT_LANG) {
+      return window.APNA_CURRENT_LANG;
+    }
+    if (window.ApnaI18n && typeof window.ApnaI18n.getStoredLanguage === "function") {
+      return window.ApnaI18n.getStoredLanguage();
+    }
+    return document.documentElement.lang || "en";
   }
 
   function getCookie(name) {
@@ -50,6 +63,7 @@
     if (["POST", "PUT", "PATCH", "DELETE"].includes(method) && csrf) {
       opts.headers["X-CSRF-Token"] = csrf;
     }
+    opts.headers["X-Language"] = getActiveLang();
     if (opts.body && !(opts.body instanceof FormData) && !opts.headers["Content-Type"]) {
       opts.headers["Content-Type"] = "application/json";
     }
@@ -131,25 +145,38 @@
     }
   }
 
+  function syncLanguageServer(lang) {
+    try {
+      fetch("/api/language", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ language: lang }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch (_) {
+      // Ignore offline errors
+    }
+  }
+
   function initLanguageSelector() {
     const select = document.getElementById("lang-select");
+    const i18n = window.ApnaI18n;
+    if (!i18n) return;
+
+    const preferred = i18n.getStoredLanguage();
+    if (preferred && preferred !== (window.APNA_CURRENT_LANG || document.documentElement.lang)) {
+      i18n.saveLanguage(preferred);
+      i18n.applyTranslations(preferred);
+      syncLanguageServer(preferred);
+    } else if (select) {
+      select.value = window.APNA_CURRENT_LANG || preferred || "en";
+    }
+
     if (!select) return;
-    let prevVal = select.value;
-    select.addEventListener("change", async function () {
-      const nextLang = select.value;
-      select.disabled = true;
-      try {
-        await apiFetch("/api/language", {
-          method: "POST",
-          body: JSON.stringify({ language: nextLang }),
-        });
-        document.cookie = "am_lang=" + encodeURIComponent(nextLang) + "; path=/; max-age=31536000; SameSite=Lax";
-        window.location.reload();
-      } catch (err) {
-        select.value = prevVal;
-        select.disabled = false;
-        showToast(err.message || tr("js.lang_change_failed", "Unable to switch language right now."), "error");
-      }
+    select.addEventListener("change", function () {
+      const nextLang = i18n.saveLanguage(select.value);
+      i18n.applyTranslations(nextLang);
+      syncLanguageServer(nextLang);
     });
   }
 

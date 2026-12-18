@@ -1,39 +1,41 @@
 {% extends "customer/base.html" %}
 {% block title %}{{ t('auth.register_title') }}{% endblock %}
+{% block i18n_title_key %}auth.register_title{% endblock %}
 
 {% block content %}
 <div class="auth-card">
-  <h1 style="margin:0 0 6px;font-size:1.6rem;">{{ t('auth.register_heading') }}</h1>
-  <p style="margin:0 0 18px;color:var(--text-muted);">{{ t('auth.register_subtitle') }}</p>
+  <h1 style="margin:0 0 6px;font-size:1.6rem;" data-i18n="auth.register_heading">{{ t('auth.register_heading') }}</h1>
+  <p style="margin:0 0 18px;color:var(--text-muted);" data-i18n="auth.register_subtitle">{{ t('auth.register_subtitle') }}</p>
 
   <div id="reg-alert" class="alert alert-error" style="display:none;"></div>
 
   <form id="customer-register-form">
     <div class="form-field">
-      <label for="reg-name">{{ t('auth.full_name') }}</label>
-      <input id="reg-name" class="form-control" type="text" required minlength="2" placeholder="{{ t('auth.name_placeholder') }}">
+      <label for="reg-name" data-i18n="auth.full_name">{{ t('auth.full_name') }}</label>
+      <input id="reg-name" class="form-control" type="text" required minlength="2" placeholder="{{ t('auth.name_placeholder') }}" data-i18n-placeholder="auth.name_placeholder">
     </div>
     <div class="form-field">
-      <label for="reg-email">{{ t('auth.email_label') }}</label>
-      <input id="reg-email" class="form-control" type="email" required placeholder="{{ t('auth.email_placeholder') }}">
+      <label for="reg-email" data-i18n="auth.email_label">{{ t('auth.email_label') }}</label>
+      <input id="reg-email" class="form-control" type="email" required placeholder="{{ t('auth.email_placeholder') }}" data-i18n-placeholder="auth.email_placeholder">
     </div>
     <div class="form-field">
-      <label for="reg-mobile">{{ t('auth.mobile_label') }}</label>
+      <label for="reg-mobile" data-i18n="auth.mobile_label">{{ t('auth.mobile_label') }}</label>
       <input id="reg-mobile" class="form-control" type="tel" required placeholder="9876543210">
     </div>
     <div class="form-field">
-      <label for="reg-password">{{ t('auth.password_rules') }}</label>
+      <label for="reg-password" data-i18n="auth.password_rules">{{ t('auth.password_rules') }}</label>
       <input id="reg-password" class="form-control" type="password" required minlength="8">
     </div>
     <div class="form-field">
-      <label for="reg-confirm">{{ t('auth.confirm_password') }}</label>
+      <label for="reg-confirm" data-i18n="auth.confirm_password">{{ t('auth.confirm_password') }}</label>
       <input id="reg-confirm" class="form-control" type="password" required minlength="8">
     </div>
-    <button type="submit" class="btn btn-primary" style="width:100%;">{{ t('auth.register_btn') }}</button>
+    <button type="submit" class="btn btn-primary" style="width:100%;" data-i18n="auth.register_btn">{{ t('auth.register_btn') }}</button>
   </form>
 
   <p style="margin:18px 0 0;text-align:center;font-size:0.9rem;">
-    {{ t('auth.already_registered') }} <a href="/login" style="color:var(--primary);font-weight:700;">{{ t('auth.login_link') }}</a>
+    <span data-i18n="auth.already_registered">{{ t('auth.already_registered') }}</span>
+    <a href="/login" style="color:var(--primary);font-weight:700;" data-i18n="auth.login_link">{{ t('auth.login_link') }}</a>
   </p>
 </div>
 {% endblock %}
