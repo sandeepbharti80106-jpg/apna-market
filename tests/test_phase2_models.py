@@ -41,6 +41,7 @@ EXPECTED_TABLES = {
     "addresses",
     "email_otps",
     "categories",
+    "shops",
     "products",
     "product_images",
     "inventory_transactions",

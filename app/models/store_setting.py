@@ -19,6 +19,17 @@ class StoreSetting(Base, TimestampMixin):
             "minimum_order_amount >= 0",
             name="ck_store_settings_min_order_nonneg",
         ),
+        CheckConstraint("shipping_tier1_min >= 0", name="ck_store_settings_t1_min_nonneg"),
+        CheckConstraint("shipping_tier1_max >= 0", name="ck_store_settings_t1_max_nonneg"),
+        CheckConstraint("shipping_tier1_charge >= 0", name="ck_store_settings_t1_chg_nonneg"),
+        CheckConstraint("shipping_tier2_min >= 0", name="ck_store_settings_t2_min_nonneg"),
+        CheckConstraint("shipping_tier2_max >= 0", name="ck_store_settings_t2_max_nonneg"),
+        CheckConstraint("shipping_tier2_charge >= 0", name="ck_store_settings_t2_chg_nonneg"),
+        CheckConstraint("shipping_tier3_min >= 0", name="ck_store_settings_t3_min_nonneg"),
+        CheckConstraint("shipping_tier3_max >= 0", name="ck_store_settings_t3_max_nonneg"),
+        CheckConstraint("shipping_tier3_charge >= 0", name="ck_store_settings_t3_chg_nonneg"),
+        CheckConstraint("shipping_tier4_min >= 0", name="ck_store_settings_t4_min_nonneg"),
+        CheckConstraint("shipping_tier4_charge >= 0", name="ck_store_settings_t4_chg_nonneg"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
@@ -27,6 +38,39 @@ class StoreSetting(Base, TimestampMixin):
         nullable=False,
         default=Decimal("100.00"),
         server_default="100.00",
+    )
+    shipping_tier1_min: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("100.00"), server_default="100.00"
+    )
+    shipping_tier1_max: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("150.00"), server_default="150.00"
+    )
+    shipping_tier1_charge: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("9.00"), server_default="9.00"
+    )
+    shipping_tier2_min: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("150.00"), server_default="150.00"
+    )
+    shipping_tier2_max: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("250.00"), server_default="250.00"
+    )
+    shipping_tier2_charge: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("19.00"), server_default="19.00"
+    )
+    shipping_tier3_min: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("250.00"), server_default="250.00"
+    )
+    shipping_tier3_max: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("350.00"), server_default="350.00"
+    )
+    shipping_tier3_charge: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("29.00"), server_default="29.00"
+    )
+    shipping_tier4_min: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("350.00"), server_default="350.00"
+    )
+    shipping_tier4_charge: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("39.00"), server_default="39.00"
     )
     online_payment_enabled: Mapped[bool] = mapped_column(
         Boolean,

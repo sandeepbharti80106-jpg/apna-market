@@ -136,8 +136,18 @@ def _create_order_from_cart(
     db.flush()
 
     for ci in summary.items:
-        product = db.query(Product).filter(Product.id == ci.product_id).first()
-        if not product or product.is_deleted or not product.is_active:
+        product = (
+            db.query(Product)
+            .options(joinedload(Product.shop))
+            .filter(Product.id == ci.product_id)
+            .first()
+        )
+        inactive_shop = bool(
+            product
+            and product.shop_id is not None
+            and (not product.shop or not product.shop.is_active or product.shop.is_deleted)
+        )
+        if not product or product.is_deleted or not product.is_active or inactive_shop:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Product '{ci.product_name}' is no longer available.",
@@ -151,6 +161,8 @@ def _create_order_from_cart(
             OrderItem(
                 order_id=order.id,
                 product_id=product.id,
+                shop_id=product.shop_id,
+                shop_name=product.shop.name if product.shop else None,
                 product_name=product.name,
                 product_sku=product.sku,
                 product_image_url=product.primary_image_url,

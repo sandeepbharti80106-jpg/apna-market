@@ -2,12 +2,21 @@
 
 from decimal import Decimal
 
-from sqlalchemy import asc, desc, or_
+from sqlalchemy import and_, asc, desc, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.banner import Banner
 from app.models.category import Category
 from app.models.product import Product
+from app.models.shop import Shop
+
+
+def _active_shop_clause():
+    """Allow unassigned products or products in active non-deleted shops."""
+    return or_(
+        Product.shop_id.is_(None),
+        and_(Shop.is_active.is_(True), Shop.is_deleted.is_(False)),
+    )
 
 
 def get_active_banners(db: Session) -> list[Banner]:
@@ -39,11 +48,13 @@ def get_homepage_category_sections(
     for cat in categories:
         products = (
             db.query(Product)
-            .options(joinedload(Product.images))
+            .outerjoin(Shop, Product.shop_id == Shop.id)
+            .options(joinedload(Product.images), joinedload(Product.shop))
             .filter(
                 Product.category_id == cat.id,
                 Product.is_active.is_(True),
                 Product.is_deleted.is_(False),
+                _active_shop_clause(),
             )
             .order_by(Product.is_featured.desc(), Product.id.desc())
             .limit(per_category_limit)
@@ -51,10 +62,12 @@ def get_homepage_category_sections(
         )
         total_in_cat = (
             db.query(Product)
+            .outerjoin(Shop, Product.shop_id == Shop.id)
             .filter(
                 Product.category_id == cat.id,
                 Product.is_active.is_(True),
                 Product.is_deleted.is_(False),
+                _active_shop_clause(),
             )
             .count()
         )
@@ -73,6 +86,7 @@ def search_products(
     *,
     q: str | None = None,
     category_id: int | None = None,
+    shop_id: int | None = None,
     min_price: Decimal | None = None,
     max_price: Decimal | None = None,
     sort: str = "newest",
@@ -80,16 +94,22 @@ def search_products(
     page: int = 1,
     page_size: int = 24,
 ) -> tuple[list[Product], int]:
-    """Filter, search, sort, and paginate active products in active categories."""
+    """Filter, search, sort, and paginate active products in active categories & shops."""
     query = (
         db.query(Product)
         .join(Category, Product.category_id == Category.id)
-        .options(joinedload(Product.images), joinedload(Product.category))
+        .outerjoin(Shop, Product.shop_id == Shop.id)
+        .options(
+            joinedload(Product.images),
+            joinedload(Product.category),
+            joinedload(Product.shop),
+        )
         .filter(
             Product.is_active.is_(True),
             Product.is_deleted.is_(False),
             Category.is_active.is_(True),
             Category.is_deleted.is_(False),
+            _active_shop_clause(),
         )
     )
 
@@ -102,11 +122,15 @@ def search_products(
                 Product.description.ilike(term),
                 Product.sku.ilike(term),
                 Category.name.ilike(term),
+                Shop.name.ilike(term),
             )
         )
 
     if category_id is not None:
         query = query.filter(Product.category_id == category_id)
+
+    if shop_id is not None:
+        query = query.filter(Product.shop_id == shop_id)
 
     if min_price is not None:
         query = query.filter(Product.discounted_price >= min_price)
@@ -132,17 +156,23 @@ def search_products(
 
 
 def get_product_detail(db: Session, product_id: int) -> Product | None:
-    """Fetch a single active product with images and category."""
+    """Fetch a single active product with images, category, and active shop."""
     return (
         db.query(Product)
         .join(Category, Product.category_id == Category.id)
-        .options(joinedload(Product.images), joinedload(Product.category))
+        .outerjoin(Shop, Product.shop_id == Shop.id)
+        .options(
+            joinedload(Product.images),
+            joinedload(Product.category),
+            joinedload(Product.shop),
+        )
         .filter(
             Product.id == product_id,
             Product.is_active.is_(True),
             Product.is_deleted.is_(False),
             Category.is_active.is_(True),
             Category.is_deleted.is_(False),
+            _active_shop_clause(),
         )
         .first()
     )
@@ -151,17 +181,19 @@ def get_product_detail(db: Session, product_id: int) -> Product | None:
 def get_related_products(
     db: Session, *, product: Product, limit: int = 8
 ) -> list[Product]:
-    """Return related active products in the same category excluding the current product."""
-    return (
+    """Return related active products in the same category/shop excluding the current product."""
+    q = (
         db.query(Product)
-        .options(joinedload(Product.images))
+        .outerjoin(Shop, Product.shop_id == Shop.id)
+        .options(joinedload(Product.images), joinedload(Product.shop))
         .filter(
             Product.category_id == product.category_id,
             Product.id != product.id,
             Product.is_active.is_(True),
             Product.is_deleted.is_(False),
+            _active_shop_clause(),
         )
-        .order_by(Product.is_featured.desc(), Product.id.desc())
-        .limit(limit)
-        .all()
     )
+    if product.shop_id is not None:
+        q = q.filter(Product.shop_id == product.shop_id)
+    return q.order_by(Product.is_featured.desc(), Product.id.desc()).limit(limit).all()

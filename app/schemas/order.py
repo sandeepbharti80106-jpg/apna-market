@@ -32,6 +32,8 @@ class OrderItemResponse(BaseModel):
 
     id: int
     product_id: int
+    shop_id: int | None = None
+    shop_name: str | None = None
     product_name: str
     product_sku: str
     product_image_url: str | None

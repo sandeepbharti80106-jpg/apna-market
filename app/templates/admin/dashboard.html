@@ -3,6 +3,12 @@
 {% block page_heading %}Store Overview{% endblock %}
 
 {% block content %}
+{% if reset_success %}
+<div class="alert alert-success" id="sales-reset-success-banner" role="status">
+  <strong>Sales Data Reset Successfully:</strong> Cleared {{ orders_cleared }} historical order(s) after creating a verified backup. Customers, products, product stock, shops, categories, and store settings remain intact.
+</div>
+{% endif %}
+
 <div class="kpi-grid">
   <div class="kpi-card">
     <div class="kpi-label">Total Revenue</div>

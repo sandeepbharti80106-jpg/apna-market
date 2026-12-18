@@ -36,10 +36,12 @@ env/
 *.sqlite
 *.sqlite3
 
-# Uploaded user media
+# Uploaded user media & verified backups
 uploads/products/*
 uploads/categories/*
 uploads/banners/*
+uploads/shops/*
+backups/*
 !uploads/**/.gitkeep
 
 # Testing & caches

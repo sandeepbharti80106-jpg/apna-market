@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 ALLOWED_PIL_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
 PRODUCT_PLACEHOLDER_URL = "/static/customer/images/product-placeholder.svg"
 BANNER_PLACEHOLDER_URL = "/static/customer/images/banner-placeholder.svg"
+SHOP_PLACEHOLDER_URL = "/static/customer/images/shop-placeholder.svg"
 
 
 def _parse_cloudinary_credentials() -> tuple[str, str, str]:
@@ -163,14 +164,17 @@ async def validate_and_save_image(
     max_height: int = 1600,
 ) -> str:
     """Validate uploaded image bytes with Pillow, strip metadata, and store in Cloudinary or disk."""
-    if subfolder not in {"products", "categories", "banners"}:
+    if subfolder not in {"products", "categories", "banners", "shops"}:
         raise ValueError("Invalid upload subfolder.")
 
-    if upload_file.content_type and upload_file.content_type not in settings.ALLOWED_IMAGE_TYPES:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only JPEG, PNG, and WebP images are permitted.",
-        )
+    if upload_file.content_type:
+        ct = upload_file.content_type.strip().lower().split(";", 1)[0]
+        allowed_cts = {t.lower() for t in settings.ALLOWED_IMAGE_TYPES} | {"image/jpg"}
+        if ct not in allowed_cts:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Only JPEG, PNG, and WebP images are permitted.",
+            )
 
     raw_bytes = await upload_file.read()
     if not raw_bytes:

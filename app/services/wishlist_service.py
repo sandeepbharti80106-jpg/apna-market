@@ -1,9 +1,11 @@
 """Customer wishlist management service."""
 
 from fastapi import HTTPException, status
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.product import Product
+from app.models.shop import Shop
 from app.models.wishlist import Wishlist, WishlistItem
 from app.schemas.wishlist import WishlistItemResponse, WishlistResponse
 from app.services.cart_service import add_item_to_cart
@@ -15,7 +17,10 @@ def get_or_create_wishlist(db: Session, user_id: int) -> Wishlist:
         .options(
             joinedload(Wishlist.items)
             .joinedload(WishlistItem.product)
-            .joinedload(Product.images)
+            .joinedload(Product.images),
+            joinedload(Wishlist.items)
+            .joinedload(WishlistItem.product)
+            .joinedload(Product.shop),
         )
         .execution_options(populate_existing=True)
         .filter(Wishlist.user_id == user_id)
@@ -34,7 +39,12 @@ def get_wishlist_summary(db: Session, user_id: int) -> WishlistResponse:
     items: list[WishlistItemResponse] = []
     for wi in wishlist.items:
         prod = wi.product
-        if not prod or prod.is_deleted or not prod.is_active:
+        inactive_shop = bool(
+            prod
+            and prod.shop_id is not None
+            and (not prod.shop or not prod.shop.is_active or prod.shop.is_deleted)
+        )
+        if not prod or prod.is_deleted or not prod.is_active or inactive_shop:
             continue
         items.append(
             WishlistItemResponse(
@@ -56,10 +66,15 @@ def get_wishlist_summary(db: Session, user_id: int) -> WishlistResponse:
 def add_to_wishlist(db: Session, *, user_id: int, product_id: int) -> WishlistResponse:
     product = (
         db.query(Product)
+        .outerjoin(Shop, Product.shop_id == Shop.id)
         .filter(
             Product.id == product_id,
             Product.is_active.is_(True),
             Product.is_deleted.is_(False),
+            or_(
+                Product.shop_id.is_(None),
+                and_(Shop.is_active.is_(True), Shop.is_deleted.is_(False)),
+            ),
         )
         .first()
     )

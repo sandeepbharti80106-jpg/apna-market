@@ -66,6 +66,7 @@ class Settings(BaseSettings):
 
     # File Uploads & Cloudinary Storage
     UPLOAD_DIR: str = "uploads"
+    BACKUP_DIR: str = "backups"
     MAX_UPLOAD_SIZE_MB: int = 5
     ALLOWED_IMAGE_TYPES: list[str] = Field(
         default_factory=lambda: ["image/jpeg", "image/png", "image/webp"]
@@ -149,6 +150,13 @@ class Settings(BaseSettings):
     @property
     def upload_path(self) -> Path:
         path = Path(self.UPLOAD_DIR)
+        if not path.is_absolute():
+            path = BASE_DIR / path
+        return path
+
+    @property
+    def backup_path(self) -> Path:
+        path = Path(self.BACKUP_DIR)
         if not path.is_absolute():
             path = BASE_DIR / path
         return path

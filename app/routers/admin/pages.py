@@ -8,15 +8,18 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
+from app.config import settings
 from app.database import get_db
 from app.dependencies.auth import get_current_admin_optional
 from app.models.banner import Banner
 from app.models.category import Category
 from app.models.order import Order
 from app.models.product import Product
+from app.models.shop import Shop
 from app.models.user import AdminUser, User
 from app.services.report_service import get_dashboard_metrics, get_sales_reports
 from app.services.settings_service import build_admin_settings_payload, get_store_settings
+from app.services.shop_service import admin_list_shops
 from app.utils.helpers import format_inr
 from app.utils.security import ADMIN_COOKIE_NAME, CUSTOMER_COOKIE_NAME
 
@@ -62,6 +65,8 @@ def admin_login_page(
 @router.get("/dashboard", response_class=HTMLResponse)
 def admin_dashboard_page(
     request: Request,
+    reset_success: str | None = Query(default=None),
+    orders_cleared: int | None = Query(default=None),
     db: Session = Depends(get_db),
     admin: AdminUser | None = Depends(get_current_admin_optional),
 ):
@@ -77,6 +82,8 @@ def admin_dashboard_page(
             "current_admin": guard,
             "active_page": "dashboard",
             "metrics": metrics,
+            "reset_success": reset_success == "1",
+            "orders_cleared": orders_cleared or 0,
             "format_inr": format_inr,
         },
     )
@@ -87,6 +94,7 @@ def admin_products_page(
     request: Request,
     q: str | None = Query(default=None),
     category_id: str | None = Query(default=None),
+    shop_id: str | None = Query(default=None),
     low_stock: str | None = Query(default=None),
     db: Session = Depends(get_db),
     admin: AdminUser | None = Depends(get_current_admin_optional),
@@ -96,11 +104,12 @@ def admin_products_page(
         return guard
 
     parsed_cat = int(category_id) if category_id and category_id.isdigit() else None
+    parsed_shop = int(shop_id) if shop_id and shop_id.isdigit() else None
     is_low = low_stock == "1"
 
     query = (
         db.query(Product)
-        .options(joinedload(Product.images), joinedload(Product.category))
+        .options(joinedload(Product.images), joinedload(Product.category), joinedload(Product.shop))
         .filter(Product.is_deleted.is_(False))
     )
     if q and q.strip():
@@ -108,6 +117,8 @@ def admin_products_page(
         query = query.filter(or_(Product.name.ilike(term), Product.sku.ilike(term)))
     if parsed_cat:
         query = query.filter(Product.category_id == parsed_cat)
+    if parsed_shop:
+        query = query.filter(Product.shop_id == parsed_shop)
     if is_low:
         query = query.filter(Product.stock_quantity <= Product.low_stock_threshold)
 
@@ -116,6 +127,13 @@ def admin_products_page(
         db.query(Category)
         .filter(Category.is_deleted.is_(False))
         .order_by(Category.display_order.asc())
+        .all()
+    )
+    shops = (
+        db.query(Shop)
+        .options(joinedload(Shop.category))
+        .filter(Shop.is_deleted.is_(False))
+        .order_by(Shop.name.asc())
         .all()
     )
     return templates.TemplateResponse(
@@ -127,8 +145,10 @@ def admin_products_page(
             "active_page": "products",
             "products": products,
             "categories": categories,
+            "shops": shops,
             "q": q,
             "selected_category_id": parsed_cat,
+            "selected_shop_id": parsed_shop,
             "low_stock": is_low,
             "format_inr": format_inr,
         },
@@ -150,6 +170,13 @@ def admin_add_product_page(
         .order_by(Category.display_order.asc())
         .all()
     )
+    shops = (
+        db.query(Shop)
+        .options(joinedload(Shop.category))
+        .filter(Shop.is_deleted.is_(False))
+        .order_by(Shop.name.asc())
+        .all()
+    )
     return templates.TemplateResponse(
         request,
         "admin/add_product.html",
@@ -158,6 +185,8 @@ def admin_add_product_page(
             "current_admin": guard,
             "active_page": "add_product",
             "categories": categories,
+            "shops": shops,
+            "max_upload_mb": settings.MAX_UPLOAD_SIZE_MB,
         },
     )
 
@@ -174,7 +203,7 @@ def admin_edit_product_page(
         return guard
     product = (
         db.query(Product)
-        .options(joinedload(Product.images))
+        .options(joinedload(Product.images), joinedload(Product.shop))
         .filter(Product.id == product_id, Product.is_deleted.is_(False))
         .first()
     )
@@ -186,6 +215,13 @@ def admin_edit_product_page(
         .order_by(Category.display_order.asc())
         .all()
     )
+    shops = (
+        db.query(Shop)
+        .options(joinedload(Shop.category))
+        .filter(Shop.is_deleted.is_(False))
+        .order_by(Shop.name.asc())
+        .all()
+    )
     return templates.TemplateResponse(
         request,
         "admin/edit_product.html",
@@ -195,6 +231,8 @@ def admin_edit_product_page(
             "active_page": "products",
             "product": product,
             "categories": categories,
+            "shops": shops,
+            "max_upload_mb": settings.MAX_UPLOAD_SIZE_MB,
         },
     )
 
@@ -222,6 +260,48 @@ def admin_categories_page(
             "current_admin": guard,
             "active_page": "categories",
             "categories": categories,
+        },
+    )
+
+
+@router.get("/shops", response_class=HTMLResponse)
+def admin_shops_page(
+    request: Request,
+    q: str | None = Query(default=None),
+    category_id: str | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
+    db: Session = Depends(get_db),
+    admin: AdminUser | None = Depends(get_current_admin_optional),
+):
+    guard = _require_admin_page(request, admin)
+    if isinstance(guard, RedirectResponse):
+        return guard
+    parsed_cat = int(category_id) if category_id and category_id.isdigit() else None
+    shops, shop_counts = admin_list_shops(
+        db,
+        q=q,
+        category_id=parsed_cat,
+        status_filter=status_filter,
+    )
+    categories = (
+        db.query(Category)
+        .filter(Category.is_deleted.is_(False))
+        .order_by(Category.display_order.asc(), Category.id.asc())
+        .all()
+    )
+    return templates.TemplateResponse(
+        request,
+        "admin/shops.html",
+        {
+            "request": request,
+            "current_admin": guard,
+            "active_page": "shops",
+            "shops": shops,
+            "shop_counts": shop_counts,
+            "categories": categories,
+            "q": q,
+            "selected_category_id": parsed_cat,
+            "selected_status": status_filter or "",
         },
     )
 

@@ -3,14 +3,21 @@
 from decimal import Decimal
 
 from fastapi import HTTPException, status
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
 from app.models.cart import Cart, CartItem
 from app.models.category import Category
 from app.models.product import Product
+from app.models.shop import Shop
+from app.models.store_setting import StoreSetting
 from app.schemas.cart import CartItemResponse, CartSummaryResponse
-from app.services.settings_service import DEFAULT_MINIMUM_ORDER_AMOUNT, get_store_settings
+from app.services.settings_service import (
+    DEFAULT_MINIMUM_ORDER_AMOUNT,
+    calculate_dynamic_shipping_charge,
+    get_store_settings,
+)
 from app.utils.helpers import format_inr
 
 
@@ -23,26 +30,24 @@ def calculate_shipping_charge(
     subtotal: Decimal,
     *,
     minimum_order_amount: Decimal = DEFAULT_MINIMUM_ORDER_AMOUNT,
+    store_settings: StoreSetting | None = None,
 ) -> Decimal:
-    """Compute backend shipping charge strictly from cart subtotal tiers."""
-    amount = Decimal(str(subtotal)).quantize(Decimal("0.01"))
-    min_amount = Decimal(str(minimum_order_amount)).quantize(Decimal("0.01"))
-    if amount < min_amount or amount < Decimal("100.00"):
-        return Decimal("0.00")
-    if amount <= Decimal("150.00"):
-        return Decimal("9.00")
-    if amount <= Decimal("250.00"):
-        return Decimal("19.00")
-    if amount <= Decimal("350.00"):
-        return Decimal("29.00")
-    return Decimal("39.00")
+    """Compute backend shipping charge strictly from persistent configured shipping tiers."""
+    return calculate_dynamic_shipping_charge(
+        subtotal,
+        store_settings=store_settings,
+        minimum_order_amount=minimum_order_amount,
+    )
 
 
 def get_or_create_cart(db: Session, user_id: int) -> Cart:
     """Return user's Cart or create one if missing."""
     cart = (
         db.query(Cart)
-        .options(joinedload(Cart.items).joinedload(CartItem.product).joinedload(Product.images))
+        .options(
+            joinedload(Cart.items).joinedload(CartItem.product).joinedload(Product.images),
+            joinedload(Cart.items).joinedload(CartItem.product).joinedload(Product.shop),
+        )
         .execution_options(populate_existing=True)
         .filter(Cart.user_id == user_id)
         .first()
@@ -59,6 +64,7 @@ def _summarize_line_items(
     line_tuples: list[tuple[int, Product | None, int]],
     *,
     minimum_order_amount: Decimal = DEFAULT_MINIMUM_ORDER_AMOUNT,
+    store_settings: StoreSetting | None = None,
 ) -> CartSummaryResponse:
     """Compute server-side Decimal pricing, discounts, shipping, and stock availability."""
     item_responses: list[CartItemResponse] = []
@@ -68,7 +74,10 @@ def _summarize_line_items(
     has_stock_issues = False
 
     for line_id, prod, qty in line_tuples:
-        if not prod or prod.is_deleted or not prod.is_active:
+        inactive_shop = bool(
+            prod and prod.shop_id is not None and (not prod.shop or not prod.shop.is_active or prod.shop.is_deleted)
+        )
+        if not prod or prod.is_deleted or not prod.is_active or inactive_shop:
             has_stock_issues = True
             continue
         is_available = prod.stock_quantity >= qty and prod.stock_quantity > 0
@@ -104,7 +113,11 @@ def _summarize_line_items(
 
     min_order = Decimal(str(minimum_order_amount)).quantize(Decimal("0.01"))
     discount_amount = (subtotal_mrp - subtotal).quantize(Decimal("0.01"))
-    shipping_charge = calculate_shipping_charge(subtotal, minimum_order_amount=min_order)
+    shipping_charge = calculate_shipping_charge(
+        subtotal,
+        minimum_order_amount=min_order,
+        store_settings=store_settings,
+    )
     meets_minimum_order = subtotal >= min_order
     remaining_for_minimum_order = max(
         Decimal("0.00"), (min_order - subtotal).quantize(Decimal("0.01"))
@@ -140,6 +153,7 @@ def build_cart_summary(db: Session, user_id: int) -> CartSummaryResponse:
     return _summarize_line_items(
         [(ci.id, ci.product, ci.quantity) for ci in cart.items],
         minimum_order_amount=Decimal(store_settings.minimum_order_amount),
+        store_settings=store_settings,
     )
 
 
@@ -152,6 +166,7 @@ def build_buy_now_summary(
     return _summarize_line_items(
         [(product.id, product, quantity)],
         minimum_order_amount=Decimal(store_settings.minimum_order_amount),
+        store_settings=store_settings,
     )
 
 
@@ -159,12 +174,17 @@ def _get_sellable_product(db: Session, product_id: int) -> Product:
     product = (
         db.query(Product)
         .join(Category, Product.category_id == Category.id)
+        .outerjoin(Shop, Product.shop_id == Shop.id)
         .filter(
             Product.id == product_id,
             Product.is_active.is_(True),
             Product.is_deleted.is_(False),
             Category.is_active.is_(True),
             Category.is_deleted.is_(False),
+            or_(
+                Product.shop_id.is_(None),
+                and_(Shop.is_active.is_(True), Shop.is_deleted.is_(False)),
+            ),
         )
         .first()
     )

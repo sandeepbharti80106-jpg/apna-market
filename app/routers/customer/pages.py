@@ -29,6 +29,12 @@ from app.services.product_service import (
     search_products,
 )
 from app.services.settings_service import get_store_settings
+from app.services.shop_service import (
+    _active_product_counts_by_shop,
+    get_active_shop_by_ref,
+    get_active_shops,
+    get_shop_products,
+)
 from app.utils.helpers import format_inr, get_category_visual
 from app.utils.i18n import (
     LANG_COOKIE_NAME,
@@ -148,9 +154,17 @@ def customer_home_page(
     customer: User | None = Depends(get_current_customer_optional),
 ):
     banners = get_active_banners(db)
+    shops, shop_counts, _ = get_active_shops(db, page_size=50)
     sections = get_homepage_category_sections(db, per_category_limit=12)
     ctx = _base_context(request, db, customer, active_nav="home")
-    ctx.update({"banners": banners, "category_sections": sections})
+    ctx.update(
+        {
+            "banners": banners,
+            "shops": shops,
+            "shop_counts": shop_counts,
+            "category_sections": sections,
+        }
+    )
     return templates.TemplateResponse(request, "customer/home.html", ctx)
 
 
@@ -221,6 +235,8 @@ def customer_category_page(
     request: Request,
     category_id: int,
     q: str | None = Query(default=None),
+    shop_q: str | None = Query(default=None),
+    shop_page: int = Query(default=1, ge=1),
     min_price: str | None = Query(default=None),
     max_price: str | None = Query(default=None),
     sort: str = Query(default="newest"),
@@ -240,6 +256,16 @@ def customer_category_page(
     )
     if not category:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found.")
+
+    shop_page_size = 12
+    category_shops, shop_counts, shop_total = get_active_shops(
+        db,
+        category_id=category.id,
+        q=shop_q,
+        page=shop_page,
+        page_size=shop_page_size,
+    )
+    shop_total_pages = max(1, math.ceil(shop_total / shop_page_size))
 
     parsed_min = Decimal(min_price) if min_price and min_price.strip() else None
     parsed_max = Decimal(max_price) if max_price and max_price.strip() else None
@@ -266,6 +292,13 @@ def customer_category_page(
     )
     ctx.update(
         {
+            "category": category,
+            "category_shops": category_shops,
+            "shop_counts": shop_counts,
+            "shop_q": shop_q or "",
+            "shop_page": shop_page,
+            "shop_total": shop_total,
+            "shop_total_pages": shop_total_pages,
             "page_title": ctx["tc"](category.name),
             "raw_category_title": category.name,
             "form_action": f"/categories/{category.id}",
@@ -282,6 +315,52 @@ def customer_category_page(
         }
     )
     return templates.TemplateResponse(request, "customer/products.html", ctx)
+
+
+@router.get("/shops/{shop_ref}", response_class=HTMLResponse)
+def customer_shop_detail_page(
+    request: Request,
+    shop_ref: str,
+    q: str | None = Query(default=None),
+    sort: str = Query(default="newest"),
+    page: int = Query(default=1, ge=1),
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    shop = get_active_shop_by_ref(db, shop_ref)
+    if not shop:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shop not found.")
+    counts = _active_product_counts_by_shop(db, [shop.id])
+    page_size = 24
+    products, total = get_shop_products(
+        db,
+        shop_id=shop.id,
+        q=q,
+        sort=sort,
+        page=page,
+        page_size=page_size,
+    )
+    total_pages = max(1, math.ceil(total / page_size))
+
+    ctx = _base_context(
+        request,
+        db,
+        customer,
+        active_category_id=shop.category_id,
+    )
+    ctx.update(
+        {
+            "shop": shop,
+            "shop_product_count": counts.get(shop.id, 0),
+            "shop_search": q or "",
+            "sort": sort,
+            "products": products,
+            "total": total,
+            "page": page,
+            "total_pages": total_pages,
+        }
+    )
+    return templates.TemplateResponse(request, "customer/shop_detail.html", ctx)
 
 
 @router.get("/products/{product_id}", response_class=HTMLResponse)
@@ -357,8 +436,10 @@ def customer_cart_page(
     from app.services.cart_service import build_cart_summary
 
     cart_summary = build_cart_summary(db, customer.id)
+    store_settings = get_store_settings(db)
     ctx = _base_context(request, db, customer)
     ctx["cart_summary"] = cart_summary
+    ctx["store_settings"] = store_settings
     return templates.TemplateResponse(request, "customer/cart.html", ctx)
 
 
@@ -410,6 +491,7 @@ def customer_checkout_page(
             "buy_now_product_id": buy_now,
             "buy_now_quantity": qty if buy_now is not None else None,
             "online_payment_enabled": bool(store_settings.online_payment_enabled),
+            "store_settings": store_settings,
         }
     )
     return templates.TemplateResponse(request, "customer/checkout.html", ctx)

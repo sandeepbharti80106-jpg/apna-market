@@ -90,6 +90,19 @@
       {% else %}
       <a href="/checkout" class="btn btn-accent" style="width:100%;" data-i18n="cart.proceed_checkout_arrow">{{ t('cart.proceed_checkout_arrow') }}</a>
       {% endif %}
+
+      {% if store_settings %}
+      <div class="shipping-conditions-box" id="cart-shipping-conditions">
+        <strong data-i18n="shipping.conditions_heading">{{ t('shipping.conditions_heading') }}</strong>
+        <ul class="shipping-conditions-list">
+          <li data-i18n="shipping.below_min" data-i18n-params='{{ {"min": format_inr(store_settings.minimum_order_amount)}|tojson }}'>{{ t('shipping.below_min', min=format_inr(store_settings.minimum_order_amount)) }}</li>
+          <li data-i18n="shipping.tier_range" data-i18n-params='{{ {"min": format_inr(store_settings.shipping_tier1_min), "max": format_inr(store_settings.shipping_tier1_max), "charge": format_inr(store_settings.shipping_tier1_charge)}|tojson }}'>{{ t('shipping.tier_range', min=format_inr(store_settings.shipping_tier1_min), max=format_inr(store_settings.shipping_tier1_max), charge=format_inr(store_settings.shipping_tier1_charge)) }}</li>
+          <li data-i18n="shipping.tier_range" data-i18n-params='{{ {"min": format_inr(store_settings.shipping_tier2_min), "max": format_inr(store_settings.shipping_tier2_max), "charge": format_inr(store_settings.shipping_tier2_charge)}|tojson }}'>{{ t('shipping.tier_range', min=format_inr(store_settings.shipping_tier2_min), max=format_inr(store_settings.shipping_tier2_max), charge=format_inr(store_settings.shipping_tier2_charge)) }}</li>
+          <li data-i18n="shipping.tier_range" data-i18n-params='{{ {"min": format_inr(store_settings.shipping_tier3_min), "max": format_inr(store_settings.shipping_tier3_max), "charge": format_inr(store_settings.shipping_tier3_charge)}|tojson }}'>{{ t('shipping.tier_range', min=format_inr(store_settings.shipping_tier3_min), max=format_inr(store_settings.shipping_tier3_max), charge=format_inr(store_settings.shipping_tier3_charge)) }}</li>
+          <li data-i18n="shipping.tier_above" data-i18n-params='{{ {"min": format_inr(store_settings.shipping_tier4_min), "charge": format_inr(store_settings.shipping_tier4_charge)}|tojson }}'>{{ t('shipping.tier_above', min=format_inr(store_settings.shipping_tier4_min), charge=format_inr(store_settings.shipping_tier4_charge)) }}</li>
+        </ul>
+      </div>
+      {% endif %}
     </aside>
   </div>
   {% else %}

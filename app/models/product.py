@@ -22,6 +22,7 @@ from app.utils.images import PRODUCT_PLACEHOLDER_URL, resolve_image_url
 if TYPE_CHECKING:
     from app.models.category import Category
     from app.models.order import OrderItem
+    from app.models.shop import Shop
 
 
 class Product(Base, TimestampMixin, SoftDeleteMixin):
@@ -43,6 +44,9 @@ class Product(Base, TimestampMixin, SoftDeleteMixin):
     category_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("categories.id", ondelete="RESTRICT"), nullable=False, index=True
     )
+    shop_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("shops.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     name: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
     slug: Mapped[str] = mapped_column(String(220), unique=True, nullable=False, index=True)
     sku: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
@@ -56,6 +60,7 @@ class Product(Base, TimestampMixin, SoftDeleteMixin):
     is_featured: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
 
     category: Mapped["Category"] = relationship("Category", back_populates="products")
+    shop: Mapped["Shop | None"] = relationship("Shop", back_populates="products")
     images: Mapped[list["ProductImage"]] = relationship(
         "ProductImage",
         back_populates="product",
@@ -93,6 +98,12 @@ class Product(Base, TimestampMixin, SoftDeleteMixin):
     @property
     def is_low_stock(self) -> bool:
         return 0 < self.stock_quantity <= self.low_stock_threshold
+
+    @property
+    def shop_name(self) -> str | None:
+        if self.shop and not self.shop.is_deleted:
+            return self.shop.name
+        return None
 
 
 class ProductImage(Base, TimestampMixin):

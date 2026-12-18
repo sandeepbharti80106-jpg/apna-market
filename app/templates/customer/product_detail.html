@@ -26,7 +26,14 @@
   </div>
 
   <div class="card-box">
-    <span class="category-count-pill" data-i18n-category="{{ product.category.name }}">{{ tc(product.category.name) }}</span>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span class="category-count-pill" data-i18n-category="{{ product.category.name }}">{{ tc(product.category.name) }}</span>
+      {% if product.shop and product.shop.is_active and not product.shop.is_deleted %}
+      <a href="/shops/{{ product.shop.id }}" class="product-shop-pill">
+        <span data-i18n="shops.store_label">{{ t('shops.store_label') }}</span>: {{ product.shop.name }}
+      </a>
+      {% endif %}
+    </div>
     <h1 style="margin:10px 0 6px;font-size:1.8rem;" data-i18n-product-name="{{ product.name }}">{{ tp(product.name) }}</h1>
     <p style="margin:0 0 14px;color:var(--text-light);font-size:0.86rem;">
       <span data-i18n="product.sku">{{ t('product.sku') }}</span>: {{ product.sku }}

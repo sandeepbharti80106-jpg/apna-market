@@ -68,6 +68,9 @@
             <div class="order-product-meta">
               <span>{{ format_inr(item.unit_price) }} &times; {{ item.quantity }}</span>
               <span class="order-product-qty" data-i18n="orders.qty" data-i18n-suffix=" {{ item.quantity }}">{{ t('orders.qty') }} {{ item.quantity }}</span>
+              {% if item.shop_name %}
+              <span class="product-shop-pill"><span data-i18n="shops.store_label">{{ t('shops.store_label') }}</span>: {{ item.shop_name }}</span>
+              {% endif %}
             </div>
           </div>
           <div class="order-product-subtotal">

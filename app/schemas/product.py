@@ -19,6 +19,7 @@ class ProductImageResponse(BaseModel):
 
 class ProductCreate(BaseModel):
     category_id: int = Field(gt=0)
+    shop_id: int | None = Field(default=None, gt=0)
     name: str = Field(min_length=2, max_length=200)
     slug: str | None = Field(default=None, max_length=220)
     sku: str | None = Field(default=None, max_length=64)
@@ -40,6 +41,7 @@ class ProductCreate(BaseModel):
 
 class ProductUpdate(BaseModel):
     category_id: int | None = Field(default=None, gt=0)
+    shop_id: int | None = Field(default=None, gt=0)
     name: str | None = Field(default=None, min_length=2, max_length=200)
     slug: str | None = Field(default=None, max_length=220)
     sku: str | None = Field(default=None, max_length=64)
@@ -80,6 +82,8 @@ class ProductResponse(BaseModel):
 
     id: int
     category_id: int
+    shop_id: int | None = None
+    shop_name: str | None = None
     name: str
     slug: str
     sku: str

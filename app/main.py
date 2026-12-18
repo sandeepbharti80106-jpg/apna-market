@@ -28,12 +28,14 @@ from app.routers.admin.pages import router as admin_pages_router
 from app.routers.admin.products import router as admin_products_router
 from app.routers.admin.reports import router as admin_reports_router
 from app.routers.admin.settings import router as admin_settings_router
+from app.routers.admin.shops import router as admin_shops_router
 from app.routers.customer.auth import router as customer_auth_router
 from app.routers.customer.cart import router as customer_cart_router
 from app.routers.customer.orders import orders_router, payments_router
 from app.routers.customer.pages import router as customer_pages_router
 from app.routers.customer.products import categories_router, products_router
 from app.routers.customer.profile import router as customer_profile_router
+from app.routers.customer.shops import router as customer_shops_router
 from app.routers.customer.wishlist import router as customer_wishlist_router
 from app.utils.i18n import (
     get_request_language,
@@ -46,9 +48,10 @@ STATIC_DIR = APP_DIR / "static"
 
 
 def ensure_runtime_directories() -> None:
-    """Create required static and upload directories if they do not exist."""
-    for sub in ("products", "categories", "banners"):
+    """Create required static, upload, and backup directories if they do not exist."""
+    for sub in ("products", "categories", "banners", "shops"):
         (settings.upload_path / sub).mkdir(parents=True, exist_ok=True)
+    settings.backup_path.mkdir(parents=True, exist_ok=True)
     for role in ("customer", "admin"):
         for kind in ("css", "js", "images"):
             (STATIC_DIR / role / kind).mkdir(parents=True, exist_ok=True)
@@ -88,8 +91,9 @@ def create_app() -> FastAPI:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        cam_policy = "camera=(self)" if request.url.path.startswith("/admin") else "camera=()"
         response.headers.setdefault(
-            "Permissions-Policy", "geolocation=(), microphone=(), camera=()"
+            "Permissions-Policy", f"geolocation=(), microphone=(), {cam_policy}"
         )
         return response
 
@@ -135,6 +139,7 @@ def create_app() -> FastAPI:
     application.include_router(customer_auth_router)
     application.include_router(products_router)
     application.include_router(categories_router)
+    application.include_router(customer_shops_router)
     application.include_router(customer_cart_router)
     application.include_router(customer_wishlist_router)
     application.include_router(orders_router)
@@ -144,6 +149,7 @@ def create_app() -> FastAPI:
     application.include_router(admin_dashboard_router)
     application.include_router(admin_products_router)
     application.include_router(admin_categories_router)
+    application.include_router(admin_shops_router)
     application.include_router(admin_orders_router)
     application.include_router(admin_customers_router)
     application.include_router(admin_banners_router)

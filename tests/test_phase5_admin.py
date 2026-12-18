@@ -421,3 +421,138 @@ def test_legacy_local_upload_and_missing_fallback_behavior(
     assert "/uploads/categories/missing.png" not in home_html
     assert "/static/customer/images/banner-placeholder.svg" in home_html
 
+
+def _make_image_bytes(fmt: str, color: tuple[int, int, int] = (234, 88, 12)) -> bytes:
+    buf = BytesIO()
+    img = Image.new("RGB", (80, 80), color=color)
+    img.save(buf, format=fmt)
+    return buf.getvalue()
+
+
+def test_camera_and_gallery_upload_ui_and_validation(
+    client: TestClient, admin_account, db_session: Session, monkeypatch
+) -> None:
+    """Verify Add/Edit Product render Camera+Gallery UI, accept JPEG/PNG/WebP & image/jpg, reject bad/oversized files, and preserve images."""
+    monkeypatch.setattr(settings, "IMAGE_STORAGE_BACKEND", "auto")
+    monkeypatch.setattr(settings, "CLOUDINARY_URL", "")
+    monkeypatch.setattr(settings, "CLOUDINARY_CLOUD_NAME", "demo-cam")
+    monkeypatch.setattr(settings, "CLOUDINARY_API_KEY", "111222333444")
+    monkeypatch.setattr(settings, "CLOUDINARY_API_SECRET", "cam-secret-never-leak")
+    monkeypatch.setattr(settings, "CLOUDINARY_FOLDER", "apna-market")
+
+    uploaded_files: list[str] = []
+
+    def fake_upload(file_obj, **kwargs):
+        uploaded_files.append(kwargs["public_id"])
+        return {
+            "secure_url": f"https://res.cloudinary.com/demo-cam/image/upload/v1/{kwargs['folder']}/{kwargs['public_id']}.jpg",
+            "public_id": f"{kwargs['folder']}/{kwargs['public_id']}",
+        }
+
+    monkeypatch.setattr(cloudinary.uploader, "upload", fake_upload)
+
+    login = client.post(
+        "/api/admin/auth/login",
+        json={"email": "admin@apnamarket.com", "password": "AdminStrongPassword123!"},
+    )
+    assert login.status_code == 200
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    cat = client.post(
+        "/api/admin/categories",
+        json={"name": "Fresh Greens", "description": "Daily harvest", "display_order": 1},
+        headers=headers,
+    )
+    assert cat.status_code == 201
+    cat_id = cat.json()["id"]
+
+    # 1. Add Product page contains Capture Photo + Choose from Gallery + rear camera attributes + camera=(self) policy
+    add_res = client.get("/admin/products/add")
+    assert "camera=(self)" in (add_res.headers.get("permissions-policy") or "")
+    add_html = add_res.text
+    assert "Capture Photo" in add_html
+    assert "Choose from Gallery" in add_html
+    assert 'accept="image/*" capture="environment"' in add_html
+    assert 'accept="image/jpeg,image/png,image/webp"' in add_html
+    assert "Remove Image" in add_html
+    assert f"maxSizeMb: {settings.MAX_UPLOAD_SIZE_MB}" in add_html
+
+    prod = client.post(
+        "/api/admin/products",
+        json={
+            "category_id": cat_id,
+            "name": "Fresh Palak",
+            "original_price": "40.00",
+            "discounted_price": "30.00",
+            "stock_quantity": 20,
+        },
+        headers=headers,
+    )
+    assert prod.status_code == 201
+    prod_id = prod.json()["id"]
+
+    # 2. Edit Product page preserves existing UI hooks + adds Camera+Gallery upload component
+    edit_html = client.get(f"/admin/products/{prod_id}/edit").text
+    assert "Capture Photo" in edit_html
+    assert "Choose from Gallery" in edit_html
+    assert 'accept="image/*" capture="environment"' in edit_html
+    assert "Remove Image" in edit_html
+
+    # 3. Invalid file types rejected cleanly (GIF, plain text spoofed, empty)
+    bad_gif = client.post(
+        f"/api/admin/products/{prod_id}/images",
+        files={"file": ("anim.gif", _make_image_bytes("GIF"), "image/gif")},
+        headers=headers,
+    )
+    assert bad_gif.status_code == 400
+
+    bad_text = client.post(
+        f"/api/admin/products/{prod_id}/images",
+        files={"file": ("notes.txt", b"hello world", "text/plain")},
+        headers=headers,
+    )
+    assert bad_text.status_code == 400
+
+    # 4. Oversized file rejected with 413 cleanly
+    monkeypatch.setattr(settings, "MAX_UPLOAD_SIZE_MB", 0)
+    too_big = client.post(
+        f"/api/admin/products/{prod_id}/images",
+        files={"file": ("camera-capture-1.jpg", _make_image_bytes("JPEG"), "image/jpeg")},
+        headers=headers,
+    )
+    assert too_big.status_code == 413
+    monkeypatch.setattr(settings, "MAX_UPLOAD_SIZE_MB", 5)
+
+    # 5. Camera JPEG (including Android image/jpg alias) and WebP gallery uploads go through Cloudinary seamlessly
+    cam_up = client.post(
+        f"/api/admin/products/{prod_id}/images?is_primary=true",
+        files={"file": ("camera-capture-123.jpg", _make_image_bytes("JPEG"), "image/jpg")},
+        headers=headers,
+    )
+    assert cam_up.status_code == 201
+    assert cam_up.json()["image_url"].startswith("https://res.cloudinary.com/demo-cam/")
+    first_url = cam_up.json()["image_url"]
+
+    webp_up = client.post(
+        f"/api/admin/products/{prod_id}/images?is_primary=false",
+        files={"file": ("gallery-photo.webp", _make_image_bytes("WEBP"), "image/webp")},
+        headers=headers,
+    )
+    assert webp_up.status_code == 201
+    assert len(uploaded_files) == 2
+
+    # 6. Existing images intact & rendered on both Edit Product and Customer Product Detail
+    edit_after = client.get(f"/admin/products/{prod_id}/edit").text
+    assert first_url in edit_after
+    assert webp_up.json()["image_url"] in edit_after
+    cust_detail = client.get(f"/products/{prod_id}").text
+    assert first_url in cust_detail
+
+    # Shared admin.js helper includes webcam capture + denied fallback + URL.revokeObjectURL cleanup
+    admin_js = client.get("/static/admin/js/admin.js").text
+    assert "initImageUploader" in admin_js
+    assert "getUserMedia" in admin_js
+    assert "revokeObjectURL" in admin_js
+    assert "camera-capture-" in admin_js
+
+

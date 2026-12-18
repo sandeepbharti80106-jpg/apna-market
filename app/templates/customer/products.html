@@ -13,6 +13,9 @@
   <div>
     {% if raw_category_title %}
     <h1 style="margin:0;font-size:1.75rem;" data-i18n-category="{{ raw_category_title }}">{{ page_title }}</h1>
+    {% if category and category.description %}
+    <p style="margin:4px 0 0;color:var(--text-muted);font-size:0.94rem;">{{ category.description }}</p>
+    {% endif %}
     {% elif search_query and active_nav == 'search' %}
     <h1 style="margin:0;font-size:1.75rem;"><span data-i18n="catalog.search_prefix">{{ t('catalog.search_prefix') }}</span>: "{{ search_query }}"</h1>
     {% else %}
@@ -21,6 +24,77 @@
     <p style="margin:4px 0 0;color:var(--text-muted);" data-i18n="catalog.products_found" data-i18n-params='{{ {"total": total}|tojson }}'>{{ t('catalog.products_found', total=total) }}</p>
   </div>
 </div>
+
+{% if category %}
+<section class="shop-showcase" id="category-shops-section" style="margin-bottom:24px;">
+  <div class="catalog-header" style="margin-bottom:14px;">
+    <h2 style="margin:0;font-size:1.3rem;" data-i18n="shops.category_shops_heading">{{ t('shops.category_shops_heading') }}</h2>
+    <form method="get" action="/categories/{{ category.id }}" class="shop-search-bar">
+      {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
+      <input
+        type="search"
+        name="shop_q"
+        value="{{ shop_q or '' }}"
+        class="form-control"
+        placeholder="{{ t('shops.search_shops') }}"
+        data-i18n-placeholder="shops.search_shops"
+      >
+      <button type="submit" class="btn btn-primary btn-sm" data-i18n="shops.search_btn">{{ t('shops.search_btn') }}</button>
+      {% if shop_q %}
+      <a href="/categories/{{ category.id }}{% if search_query %}?q={{ search_query }}{% endif %}" class="btn btn-outline btn-sm" data-i18n="shops.clear_search">{{ t('shops.clear_search') }}</a>
+      {% endif %}
+    </form>
+  </div>
+
+  {% if category_shops %}
+  <div class="shops-showcase-grid">
+    {% for shop in category_shops %}
+    <article class="shop-card">
+      <div class="shop-card-top">
+        <img
+          src="{{ shop.display_logo_url }}"
+          alt="{{ shop.name }}"
+          class="shop-card-logo"
+          loading="lazy"
+          onerror="this.onerror=null;this.src='/static/customer/images/shop-placeholder.svg';"
+        >
+        <div class="shop-card-meta">
+          <h3 class="shop-card-title">{{ shop.name }}</h3>
+          <div class="shop-card-badges">
+            <span class="shop-cat-badge" data-i18n-category="{{ category.name }}">{{ tc(category.name) }}</span>
+            {% set sp_count = shop_counts.get(shop.id, 0) %}
+            <span
+              class="shop-count-badge"
+              data-i18n="{{ 'home.item_singular' if sp_count == 1 else 'home.item_plural' }}"
+              data-i18n-prefix="{{ sp_count }} "
+            >{{ sp_count }} {{ t('home.item_singular') if sp_count == 1 else t('home.item_plural') }}</span>
+          </div>
+        </div>
+      </div>
+      <p class="shop-card-desc" {% if not shop.description %}data-i18n="shops.default_desc"{% endif %}>
+        {{ shop.description or t('shops.default_desc') }}
+      </p>
+      <div class="shop-card-footer">
+        <a href="/shops/{{ shop.id }}" class="btn btn-primary btn-sm" style="width:100%;" data-i18n="shops.visit_shop">{{ t('shops.visit_shop') }}</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% if shop_total_pages > 1 %}
+  <div class="catalog-pagination" style="margin-top:16px;">
+    {% for sp in range(1, shop_total_pages + 1) %}
+    <a
+      href="?shop_page={{ sp }}{% if shop_q %}&shop_q={{ shop_q }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}"
+      class="btn btn-sm {% if sp == shop_page %}btn-primary{% else %}btn-outline{% endif %}"
+    >{{ sp }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% else %}
+  <p style="margin:0;color:var(--text-muted);" data-i18n="shops.no_category_shops">{{ t('shops.no_category_shops') }}</p>
+  {% endif %}
+</section>
+{% endif %}
 
 {% if products %}
 <div class="catalog-grid">
@@ -55,6 +129,12 @@
     {% endif %}
 
     <a href="/products/{{ product.id }}" class="product-card-title" data-i18n-product-name="{{ product.name }}">{{ tp(product.name) }}</a>
+
+    {% if product.shop and product.shop.is_active and not product.shop.is_deleted %}
+    <a href="/shops/{{ product.shop.id }}" class="product-shop-pill">
+      <span data-i18n="shops.store_label">{{ t('shops.store_label') }}</span>: {{ product.shop.name }}
+    </a>
+    {% endif %}
 
     <div class="product-card-prices">
       <span class="now">{{ format_inr(product.discounted_price) }}</span>

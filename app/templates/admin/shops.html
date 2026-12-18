@@ -1,0 +1,352 @@
+{% extends "admin/base.html" %}
+{% block title %}Manage Shops — Apna Market Admin{% endblock %}
+{% block page_heading %}Manage Shops &amp; Store Directory{% endblock %}
+
+{% block content %}
+<div class="panel" style="margin-bottom:20px;">
+  <div class="panel-header" style="margin-bottom:0;">
+    <form method="get" action="/admin/shops" class="admin-filter-form">
+      <input
+        class="form-control admin-filter-input-wide"
+        type="search"
+        name="q"
+        value="{{ q or '' }}"
+        placeholder="Search shops by name or slug..."
+      >
+      <select class="form-control admin-filter-select" name="category_id">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+        <option value="{{ cat.id }}" {% if selected_category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+        {% endfor %}
+      </select>
+      <select class="form-control admin-filter-select" name="status">
+        <option value="" {% if not selected_status %}selected{% endif %}>All Statuses</option>
+        <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Active Only</option>
+        <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inactive Only</option>
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+      <a href="/admin/shops" class="btn btn-outline btn-sm">Clear</a>
+    </form>
+  </div>
+</div>
+
+<div class="form-grid-2">
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">All Shops ({{ shops|length }})</h2>
+    </div>
+    <div id="shop-list-alert" class="alert" style="display:none;"></div>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Shop</th>
+            <th>Category</th>
+            <th>Products</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for shop in shops %}
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <img
+                  src="{{ shop.display_logo_url }}"
+                  alt="{{ shop.name }}"
+                  style="width:44px;height:44px;border-radius:10px;object-fit:cover;border:1px solid var(--admin-border);flex-shrink:0;"
+                  onerror="this.onerror=null;this.src='/static/customer/images/shop-placeholder.svg';"
+                >
+                <div style="min-width:0;">
+                  <strong>{{ shop.name }}</strong>
+                  <div style="font-size:0.78rem;color:var(--admin-muted);">/{{ shop.slug }}</div>
+                  {% if shop.description %}
+                  <div style="font-size:0.78rem;color:var(--admin-muted);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                    {{ shop.description }}
+                  </div>
+                  {% endif %}
+                </div>
+              </div>
+            </td>
+            <td><span class="pill pill-blue">{{ shop.category.name if shop.category else '-' }}</span></td>
+            <td>
+              <a href="/admin/products?shop_id={{ shop.id }}" style="font-weight:700;">
+                {{ shop_counts.get(shop.id, 0) }}
+              </a>
+            </td>
+            <td>
+              <button
+                type="button"
+                class="btn btn-sm {% if shop.is_active %}btn-outline{% else %}btn-outline{% endif %}"
+                onclick="toggleShop({{ shop.id }})"
+              >
+                {% if shop.is_active %}
+                <span class="pill pill-green">Active</span>
+                {% else %}
+                <span class="pill pill-red">Inactive</span>
+                {% endif %}
+              </button>
+            </td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="uploadShopLogo({{ shop.id }})">Upload Logo</button>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                data-shop-id="{{ shop.id }}"
+                data-shop-name="{{ shop.name }}"
+                data-shop-slug="{{ shop.slug }}"
+                data-shop-cat="{{ shop.category_id }}"
+                data-shop-desc="{{ shop.description or '' }}"
+                data-shop-active="{{ '1' if shop.is_active else '0' }}"
+                onclick="openEditShop(this)"
+              >Edit</button>
+              <button
+                type="button"
+                class="btn btn-danger btn-sm"
+                data-shop-name="{{ shop.name }}"
+                onclick="deleteShop({{ shop.id }}, this.dataset.shopName)"
+              >Delete</button>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" style="color:var(--admin-muted);">No shops found matching your filters.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <input type="file" id="hidden-shop-logo" accept="image/jpeg,image/png,image/webp" style="display:none;">
+  </section>
+
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:14px;">Add New Shop</h2>
+    <div id="add-shop-alert" class="alert" style="display:none;"></div>
+    <form id="add-shop-form">
+      <div class="form-field">
+        <label for="s-name">Shop Name *</label>
+        <input id="s-name" class="form-control" required minlength="2" maxlength="150" placeholder="Fresh Vegetable Shop">
+      </div>
+      <div class="form-field">
+        <label for="s-slug">Slug (Optional — auto-generated if blank)</label>
+        <input id="s-slug" class="form-control" maxlength="180" placeholder="fresh-vegetable-shop">
+      </div>
+      <div class="form-field">
+        <label for="s-cat">Associated Category *</label>
+        <select id="s-cat" class="form-control" required>
+          {% for cat in categories %}
+          <option value="{{ cat.id }}">{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="s-desc">Shop Description</label>
+        <textarea id="s-desc" class="form-control" rows="3" maxlength="2000" placeholder="Describe what this shop specializes in..."></textarea>
+      </div>
+      <div class="form-field">
+        <label for="s-logo">Shop Logo / Image (JPEG/PNG/WebP)</label>
+        <input id="s-logo" type="file" accept="image/jpeg,image/png,image/webp" class="form-control">
+        <img id="s-logo-preview" alt="Selected shop logo preview" style="display:none;margin-top:8px;width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--admin-border);">
+      </div>
+      <div class="form-field">
+        <label class="admin-checkbox-label"><input id="s-active" type="checkbox" checked> Active on Storefront</label>
+      </div>
+      <button type="submit" id="add-shop-submit" class="btn btn-primary">Add Shop</button>
+    </form>
+  </section>
+</div>
+
+<div id="edit-shop-modal" class="admin-modal-backdrop">
+  <div class="panel admin-modal-panel" style="max-width:520px;">
+    <div class="panel-header">
+      <h2 class="panel-title">Edit Shop</h2>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeEditShop()">✕</button>
+    </div>
+    <div id="edit-shop-alert" class="alert alert-error" style="display:none;"></div>
+    <form id="edit-shop-form">
+      <input type="hidden" id="es-id">
+      <div class="form-field">
+        <label for="es-name">Shop Name *</label>
+        <input id="es-name" class="form-control" required minlength="2" maxlength="150">
+      </div>
+      <div class="form-field">
+        <label for="es-slug">Slug</label>
+        <input id="es-slug" class="form-control" maxlength="180">
+      </div>
+      <div class="form-field">
+        <label for="es-cat">Associated Category *</label>
+        <select id="es-cat" class="form-control" required>
+          {% for cat in categories %}
+          <option value="{{ cat.id }}">{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="es-desc">Shop Description</label>
+        <textarea id="es-desc" class="form-control" rows="3" maxlength="2000"></textarea>
+      </div>
+      <div class="form-field">
+        <label for="es-logo">Replace Shop Logo (Optional)</label>
+        <input id="es-logo" type="file" accept="image/jpeg,image/png,image/webp" class="form-control">
+      </div>
+      <div class="form-field">
+        <label class="admin-checkbox-label"><input id="es-active" type="checkbox"> Active on Storefront</label>
+      </div>
+      <div class="admin-form-actions" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" onclick="closeEditShop()">Cancel</button>
+        <button type="submit" id="edit-shop-submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById("s-logo").addEventListener("change", function () {
+  const preview = document.getElementById("s-logo-preview");
+  const file = this.files && this.files[0];
+  if (!file) {
+    preview.style.display = "none";
+    preview.removeAttribute("src");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = function (ev) {
+    preview.src = ev.target.result;
+    preview.style.display = "block";
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById("add-shop-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const box = document.getElementById("add-shop-alert");
+  const btn = document.getElementById("add-shop-submit");
+  const logoInput = document.getElementById("s-logo");
+  const logoFile = logoInput.files && logoInput.files[0] ? logoInput.files[0] : null;
+  box.style.display = "none";
+  btn.disabled = true;
+  btn.textContent = logoFile ? "Uploading & Creating..." : "Creating Shop...";
+  try {
+    const created = await window.AdminApp.adminFetch("/api/admin/shops", {
+      method: "POST",
+      body: JSON.stringify({
+        name: document.getElementById("s-name").value,
+        slug: document.getElementById("s-slug").value || null,
+        category_id: Number(document.getElementById("s-cat").value),
+        description: document.getElementById("s-desc").value || null,
+        is_active: document.getElementById("s-active").checked
+      })
+    });
+    if (logoFile) {
+      const fd = new FormData();
+      fd.append("file", logoFile);
+      await window.AdminApp.adminFetch("/api/admin/shops/" + created.id + "/logo", {
+        method: "POST",
+        body: fd
+      });
+    }
+    window.location.reload();
+  } catch (err) {
+    box.className = "alert alert-error";
+    box.textContent = err.message;
+    box.style.display = "block";
+    btn.disabled = false;
+    btn.textContent = "Add Shop";
+  }
+});
+
+function openEditShop(btn) {
+  document.getElementById("edit-shop-alert").style.display = "none";
+  document.getElementById("es-id").value = btn.dataset.shopId;
+  document.getElementById("es-name").value = btn.dataset.shopName || "";
+  document.getElementById("es-slug").value = btn.dataset.shopSlug || "";
+  document.getElementById("es-cat").value = btn.dataset.shopCat || "";
+  document.getElementById("es-desc").value = btn.dataset.shopDesc || "";
+  document.getElementById("es-active").checked = btn.dataset.shopActive === "1";
+  document.getElementById("es-logo").value = "";
+  document.getElementById("edit-shop-modal").style.display = "flex";
+}
+
+function closeEditShop() {
+  document.getElementById("edit-shop-modal").style.display = "none";
+}
+
+document.getElementById("edit-shop-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const box = document.getElementById("edit-shop-alert");
+  const btn = document.getElementById("edit-shop-submit");
+  const shopId = document.getElementById("es-id").value;
+  const logoInput = document.getElementById("es-logo");
+  const logoFile = logoInput.files && logoInput.files[0] ? logoInput.files[0] : null;
+  box.style.display = "none";
+  btn.disabled = true;
+  try {
+    await window.AdminApp.adminFetch("/api/admin/shops/" + shopId, {
+      method: "PUT",
+      body: JSON.stringify({
+        name: document.getElementById("es-name").value,
+        slug: document.getElementById("es-slug").value || null,
+        category_id: Number(document.getElementById("es-cat").value),
+        description: document.getElementById("es-desc").value || null,
+        is_active: document.getElementById("es-active").checked
+      })
+    });
+    if (logoFile) {
+      const fd = new FormData();
+      fd.append("file", logoFile);
+      await window.AdminApp.adminFetch("/api/admin/shops/" + shopId + "/logo", {
+        method: "POST",
+        body: fd
+      });
+    }
+    window.location.reload();
+  } catch (err) {
+    box.textContent = err.message;
+    box.style.display = "block";
+    btn.disabled = false;
+  }
+});
+
+async function toggleShop(id) {
+  try {
+    await window.AdminApp.adminFetch("/api/admin/shops/" + id + "/toggle", { method: "PATCH" });
+    window.location.reload();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+let targetShopLogoId = null;
+function uploadShopLogo(id) {
+  targetShopLogoId = id;
+  document.getElementById("hidden-shop-logo").click();
+}
+document.getElementById("hidden-shop-logo").addEventListener("change", async function () {
+  if (!this.files || !this.files[0] || !targetShopLogoId) return;
+  const fd = new FormData();
+  fd.append("file", this.files[0]);
+  try {
+    await window.AdminApp.adminFetch("/api/admin/shops/" + targetShopLogoId + "/logo", {
+      method: "POST",
+      body: fd
+    });
+    window.location.reload();
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+async function deleteShop(id, name) {
+  if (!confirm("Delete shop '" + (name || "#" + id) + "'? Assigned products will be detached cleanly and historical order records will remain preserved.")) {
+    return;
+  }
+  try {
+    await window.AdminApp.adminFetch("/api/admin/shops/" + id, { method: "DELETE" });
+    window.location.reload();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+</script>
+{% endblock %}

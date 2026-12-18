@@ -1,19 +1,138 @@
 {% extends "admin/base.html" %}
 {% block title %}Store Settings — Apna Market Admin{% endblock %}
-{% block page_heading %}Settings &rarr; Order &amp; Payment Configuration{% endblock %}
+{% block page_heading %}Settings &rarr; Shipping, Payment &amp; Sales Data{% endblock %}
 
 {% block content %}
-<div class="form-grid-2">
+<section class="panel" id="shipping-settings-panel" style="margin-bottom:20px;">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title">Shipping Settings (Dynamic Tiers)</h2>
+      <div style="font-size:0.84rem;color:var(--admin-muted);margin-top:2px;">
+        Configure minimum order threshold and tiered shipping rules applied across Cart, Checkout, Buy Now, COD, and Razorpay
+      </div>
+    </div>
+    <span class="pill admin-settings-badge-blue" id="current-min-order-pill">
+      Current: {{ format_inr(store_settings.minimum_order_amount) }}
+    </span>
+  </div>
+
+  <div id="shipping-settings-alert" class="alert" style="display:none;" role="status"></div>
+
+  <form id="shipping-settings-form">
+    <div class="form-field" style="max-width:320px;">
+      <label for="ship-min-order">Minimum Order Amount (&#8377;) *</label>
+      <input
+        id="ship-min-order"
+        type="number"
+        class="form-control"
+        min="0"
+        max="100000"
+        step="0.01"
+        required
+        value="{{ '%.2f'|format(store_settings.minimum_order_amount) }}"
+      >
+      <div style="font-size:0.78rem;color:var(--admin-muted);margin-top:4px;">
+        Must match First Shipping Tier minimum amount. Carts below this cannot confirm orders.
+      </div>
+    </div>
+
+    <div class="shipping-tier-stack">
+      <div class="shipping-tier-card">
+        <div class="shipping-tier-badge">Tier 1</div>
+        <div class="shipping-tier-grid-3">
+          <div class="form-field">
+            <label for="ship-t1-min">Tier 1 Min Amount (&#8377;) *</label>
+            <input id="ship-t1-min" type="number" class="form-control ship-calc-input" min="0" max="100000" step="0.01" required value="{{ '%.2f'|format(store_settings.shipping_tier1_min) }}">
+          </div>
+          <div class="form-field">
+            <label for="ship-t1-max">Tier 1 Max Amount (&#8377;) *</label>
+            <input id="ship-t1-max" type="number" class="form-control ship-calc-input" min="0" max="100000" step="0.01" required value="{{ '%.2f'|format(store_settings.shipping_tier1_max) }}">
+          </div>
+          <div class="form-field">
+            <label for="ship-t1-charge">Tier 1 Shipping Charge (&#8377;) *</label>
+            <input id="ship-t1-charge" type="number" class="form-control ship-calc-input" min="0" max="50000" step="0.01" required value="{{ '%.2f'|format(store_settings.shipping_tier1_charge) }}">
+          </div>
+        </div>
+      </div>
+
+      <div class="shipping-tier-card">
+        <div class="shipping-tier-badge">Tier 2</div>
+        <div class="shipping-tier-grid-3">
+          <div class="form-field">
+            <label for="ship-t2-min">Tier 2 Min (Above &#8377;) *</label>
+            <input id="ship-t2-min" type="number" class="form-control ship-calc-input" min="0" max="100000" step="0.01" required value="{{ '%.2f'|format(store_settings.shipping_tier2_min) }}">
+          </div>
+          <div class="form-field">
+            <label for="ship-t2-max">Tier 2 Max Amount (&#8377;) *</label>
+            <input id="ship-t2-max" type="number" class="form-control ship-calc-input" min="0" max="100000" step="0.01" required value="{{ '%.2f'|format(store_settings.shipping_tier2_max) }}">
+          </div>
+          <div class="form-field">
+            <label for="ship-t2-charge">Tier 2 Shipping Charge (&#8377;) *</label>
+            <input id="ship-t2-charge" type="number" class="form-control ship-calc-input" min="0" max="50000" step="0.01" required value="{{ '%.2f'|format(store_settings.shipping_tier2_charge) }}">
+          </div>
+        </div>
+      </div>
+
+      <div class="shipping-tier-card">
+        <div class="shipping-tier-badge">Tier 3</div>
+        <div class="shipping-tier-grid-3">
+          <div class="form-field">
+            <label for="ship-t3-min">Tier 3 Min (Above &#8377;) *</label>
+            <input id="ship-t3-min" type="number" class="form-control ship-calc-input" min="0" max="100000" step="0.01" required value="{{ '%.2f'|format(store_settings.shipping_tier3_min) }}">
+          </div>
+          <div class="form-field">
+            <label for="ship-t3-max">Tier 3 Max Amount (&#8377;) *</label>
+            <input id="ship-t3-max" type="number" class="form-control ship-calc-input" min="0" max="100000" step="0.01" required value="{{ '%.2f'|format(store_settings.shipping_tier3_max) }}">
+          </div>
+          <div class="form-field">
+            <label for="ship-t3-charge">Tier 3 Shipping Charge (&#8377;) *</label>
+            <input id="ship-t3-charge" type="number" class="form-control ship-calc-input" min="0" max="50000" step="0.01" required value="{{ '%.2f'|format(store_settings.shipping_tier3_charge) }}">
+          </div>
+        </div>
+      </div>
+
+      <div class="shipping-tier-card">
+        <div class="shipping-tier-badge">Final Tier</div>
+        <div class="shipping-tier-grid-2">
+          <div class="form-field">
+            <label for="ship-t4-min">Final Tier Min (Above &#8377;) *</label>
+            <input id="ship-t4-min" type="number" class="form-control ship-calc-input" min="0" max="100000" step="0.01" required value="{{ '%.2f'|format(store_settings.shipping_tier4_min) }}">
+          </div>
+          <div class="form-field">
+            <label for="ship-t4-charge">Final Tier Shipping Charge (&#8377;) *</label>
+            <input id="ship-t4-charge" type="number" class="form-control ship-calc-input" min="0" max="50000" step="0.01" required value="{{ '%.2f'|format(store_settings.shipping_tier4_charge) }}">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="admin-settings-note" id="shipping-preview-box" style="margin-top:14px;">
+      <strong>Active Shipping Conditions Preview:</strong>
+      <ul id="shipping-preview-list" class="shipping-preview-list"></ul>
+    </div>
+
+    <div class="admin-form-actions">
+      <button type="submit" id="save-shipping-settings-btn" class="btn btn-primary">
+        Save Shipping Settings
+      </button>
+      <button type="button" id="reset-shipping-defaults-btn" class="btn btn-outline">
+        Reset to Default Values
+      </button>
+    </div>
+  </form>
+</section>
+
+<div class="form-grid-2" style="margin-bottom:20px;">
   <section class="panel" id="order-settings-panel">
     <div class="panel-header">
       <div>
         <h2 class="panel-title">Order Settings</h2>
         <div style="font-size:0.84rem;color:var(--admin-muted);margin-top:2px;">
-          Configure store-wide minimum order threshold
+          Quick minimum order threshold override
         </div>
       </div>
-      <span class="pill admin-settings-badge-blue" id="current-min-order-pill">
-        Current: {{ format_inr(store_settings.minimum_order_amount) }}
+      <span class="pill admin-settings-badge-blue" id="order-min-pill">
+        Threshold: {{ format_inr(store_settings.minimum_order_amount) }}
       </span>
     </div>
 
@@ -33,16 +152,6 @@
           value="{{ '%.2f'|format(store_settings.minimum_order_amount) }}"
         >
       </div>
-
-      <div class="admin-settings-note">
-        <strong>Active Shipping Tiers (Unchanged):</strong>
-        &#8377;100&ndash;&#8377;150 = &#8377;9 &middot;
-        Above &#8377;150&ndash;&#8377;250 = &#8377;19 &middot;
-        Above &#8377;250&ndash;&#8377;350 = &#8377;29 &middot;
-        Above &#8377;350 = &#8377;39.
-        Cart subtotals below the minimum order amount cannot proceed to checkout.
-      </div>
-
       <button type="submit" id="save-order-settings-btn" class="btn btn-primary">
         Save Order Settings
       </button>
@@ -104,17 +213,84 @@
         </label>
       </div>
 
-      <div class="admin-settings-note">
-        <strong>Backend Security:</strong>
-        Disabling online payment immediately blocks all <code>/api/payments/razorpay/create-order</code>
-        API requests with HTTP 403 while keeping Cash on Delivery active. Razorpay keys remain untouched.
-      </div>
-
       <button type="submit" id="save-payment-settings-btn" class="btn btn-accent">
         Save Payment Settings
       </button>
     </form>
   </section>
+</div>
+
+<section class="panel danger-zone-panel" id="sales-reset-panel">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title" style="color:var(--admin-danger);">Danger Zone &rarr; Reset Sales Data</h2>
+      <div style="font-size:0.84rem;color:var(--admin-muted);margin-top:2px;">
+        Start fresh with ₹0 revenue, ₹0 shipping charges, and 0 orders while preserving customers, products, stock, and shops
+      </div>
+    </div>
+    <span class="pill pill-red">Permanent Action</span>
+  </div>
+
+  <div class="form-grid-2" style="margin-bottom:14px;">
+    <div class="alert alert-error" style="margin-bottom:0;">
+      <strong>Data Permanently Deleted:</strong>
+      <ul style="margin:6px 0 0 18px;padding:0;font-size:0.84rem;">
+        <li>All historical customer orders &amp; order line items</li>
+        <li>All Razorpay &amp; COD payment transaction records</li>
+        <li>Total Revenue, Product Revenue, Total Shipping Charges &amp; Order counts (&rarr; ₹0 / 0)</li>
+        <li>Best-Selling Products sales stats &amp; daily/monthly sales reports (&rarr; 0)</li>
+      </ul>
+    </div>
+    <div class="alert alert-success" style="margin-bottom:0;">
+      <strong>Data Strictly Preserved:</strong>
+      <ul style="margin:6px 0 0 18px;padding:0;font-size:0.84rem;">
+        <li>All customer accounts (Total Customers count) &amp; admin accounts</li>
+        <li>All products, product images, categories &amp; dynamic shops</li>
+        <li>All product inventory stock quantities &amp; customer wishlists</li>
+        <li>Shipping configuration, Razorpay toggle &amp; multilingual settings</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="admin-settings-note">
+    <strong>Verified Pre-Reset Backup Protection:</strong>
+    Before removing any sales records, Apna Market automatically writes and checksum-verifies a full JSON snapshot of orders, order items, and payments. If backup verification fails, the reset operation aborts automatically without modifying the database.
+  </div>
+
+  <button type="button" id="open-sales-reset-modal-btn" class="btn btn-danger">
+    Reset Sales Data
+  </button>
+</section>
+
+<div id="sales-reset-modal" class="admin-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sales-reset-modal-title">
+  <div class="panel admin-modal-panel" style="max-width:480px;">
+    <div class="panel-header">
+      <h2 class="panel-title" id="sales-reset-modal-title" style="color:var(--admin-danger);">Confirm Permanent Sales Data Reset</h2>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeSalesResetModal()">✕</button>
+    </div>
+    <div id="sales-reset-alert" class="alert alert-error" style="display:none;"></div>
+    <p style="font-size:0.9rem;margin:0 0 12px;">
+      This action permanently deletes all historical orders, order items, and payment records after creating a verified backup.
+      Customers, products, stock, shops, categories, and settings will remain untouched.
+    </p>
+    <form id="sales-reset-form">
+      <div class="form-field">
+        <label for="reset-confirm-input">Type <code>RESET SALES</code> exactly to confirm:</label>
+        <input
+          id="reset-confirm-input"
+          class="form-control"
+          type="text"
+          autocomplete="off"
+          placeholder="RESET SALES"
+          required
+        >
+      </div>
+      <div class="admin-form-actions" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" onclick="closeSalesResetModal()">Cancel</button>
+        <button type="submit" id="confirm-sales-reset-btn" class="btn btn-danger">Permanently Reset Sales</button>
+      </div>
+    </form>
+  </div>
 </div>
 {% endblock %}
 
@@ -129,6 +305,65 @@ function formatInrDisplay(val) {
     return "₹" + Math.round(num).toLocaleString("en-IN");
   }
   return "₹" + num.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function getShippingFormValues() {
+  return {
+    minimum_order_amount: Number(document.getElementById("ship-min-order").value),
+    shipping_tier1_min: Number(document.getElementById("ship-t1-min").value),
+    shipping_tier1_max: Number(document.getElementById("ship-t1-max").value),
+    shipping_tier1_charge: Number(document.getElementById("ship-t1-charge").value),
+    shipping_tier2_min: Number(document.getElementById("ship-t2-min").value),
+    shipping_tier2_max: Number(document.getElementById("ship-t2-max").value),
+    shipping_tier2_charge: Number(document.getElementById("ship-t2-charge").value),
+    shipping_tier3_min: Number(document.getElementById("ship-t3-min").value),
+    shipping_tier3_max: Number(document.getElementById("ship-t3-max").value),
+    shipping_tier3_charge: Number(document.getElementById("ship-t3-charge").value),
+    shipping_tier4_min: Number(document.getElementById("ship-t4-min").value),
+    shipping_tier4_charge: Number(document.getElementById("ship-t4-charge").value),
+  };
+}
+
+function populateShippingInputs(data) {
+  const map = {
+    "ship-min-order": data.minimum_order_amount,
+    "ship-t1-min": data.shipping_tier1_min,
+    "ship-t1-max": data.shipping_tier1_max,
+    "ship-t1-charge": data.shipping_tier1_charge,
+    "ship-t2-min": data.shipping_tier2_min,
+    "ship-t2-max": data.shipping_tier2_max,
+    "ship-t2-charge": data.shipping_tier2_charge,
+    "ship-t3-min": data.shipping_tier3_min,
+    "ship-t3-max": data.shipping_tier3_max,
+    "ship-t3-charge": data.shipping_tier3_charge,
+    "ship-t4-min": data.shipping_tier4_min,
+    "ship-t4-charge": data.shipping_tier4_charge,
+    "setting-min-order": data.minimum_order_amount
+  };
+  Object.keys(map).forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el) el.value = Number(map[id]).toFixed(2);
+  });
+  const minText = formatInrDisplay(data.minimum_order_amount);
+  const p1 = document.getElementById("current-min-order-pill");
+  const p2 = document.getElementById("order-min-pill");
+  if (p1) p1.textContent = "Current: " + minText;
+  if (p2) p2.textContent = "Threshold: " + minText;
+  renderShippingPreview();
+}
+
+function renderShippingPreview() {
+  const v = getShippingFormValues();
+  const list = document.getElementById("shipping-preview-list");
+  if (!list) return;
+  const rows = [
+    "Below " + formatInrDisplay(v.minimum_order_amount) + " &rarr; Order Not Allowed",
+    formatInrDisplay(v.shipping_tier1_min) + " &ndash; " + formatInrDisplay(v.shipping_tier1_max) + " &rarr; " + formatInrDisplay(v.shipping_tier1_charge),
+    "Above " + formatInrDisplay(v.shipping_tier2_min) + " &ndash; " + formatInrDisplay(v.shipping_tier2_max) + " &rarr; " + formatInrDisplay(v.shipping_tier2_charge),
+    "Above " + formatInrDisplay(v.shipping_tier3_min) + " &ndash; " + formatInrDisplay(v.shipping_tier3_max) + " &rarr; " + formatInrDisplay(v.shipping_tier3_charge),
+    "Above " + formatInrDisplay(v.shipping_tier4_min) + " &rarr; " + formatInrDisplay(v.shipping_tier4_charge)
+  ];
+  list.innerHTML = rows.map(function (r) { return "<li>" + r + "</li>"; }).join("");
 }
 
 function syncPaymentStatusPreview(enabled) {
@@ -148,6 +383,69 @@ function syncPaymentStatusPreview(enabled) {
     warnBox.style.display = enabled && !RAZORPAY_CONFIGURED ? "block" : "none";
   }
 }
+
+document.querySelectorAll("#ship-min-order, .ship-calc-input").forEach(function (inp) {
+  inp.addEventListener("input", renderShippingPreview);
+});
+renderShippingPreview();
+
+document.getElementById("shipping-settings-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const alertBox = document.getElementById("shipping-settings-alert");
+  const btn = document.getElementById("save-shipping-settings-btn");
+  const v = getShippingFormValues();
+  alertBox.style.display = "none";
+
+  const vals = Object.values(v);
+  if (vals.some(function (n) { return !Number.isFinite(n) || n < 0; })) {
+    alertBox.className = "alert alert-error";
+    alertBox.textContent = "All shipping amounts and charges must be valid non-negative numbers.";
+    alertBox.style.display = "block";
+    return;
+  }
+
+  const payload = {};
+  Object.keys(v).forEach(function (k) { payload[k] = v[k].toFixed(2); });
+
+  btn.disabled = true;
+  try {
+    const updated = await window.AdminApp.adminFetch("/api/admin/settings/shipping", {
+      method: "PUT",
+      body: JSON.stringify(payload)
+    });
+    populateShippingInputs(updated);
+    alertBox.className = "alert alert-success";
+    alertBox.textContent = "Shipping settings saved successfully. Updated conditions are now live across Cart and Checkout.";
+    alertBox.style.display = "block";
+  } catch (err) {
+    alertBox.className = "alert alert-error";
+    alertBox.textContent = err.message;
+    alertBox.style.display = "block";
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("reset-shipping-defaults-btn").addEventListener("click", async function () {
+  if (!confirm("Reset shipping thresholds and charges to Apna Market defaults (₹100 min order, ₹9 / ₹19 / ₹29 / ₹39)?")) return;
+  const alertBox = document.getElementById("shipping-settings-alert");
+  const btn = this;
+  alertBox.style.display = "none";
+  btn.disabled = true;
+  try {
+    const updated = await window.AdminApp.adminFetch("/api/admin/settings/shipping/reset", { method: "POST" });
+    populateShippingInputs(updated);
+    alertBox.className = "alert alert-success";
+    alertBox.textContent = "Shipping settings restored to default values.";
+    alertBox.style.display = "block";
+  } catch (err) {
+    alertBox.className = "alert alert-error";
+    alertBox.textContent = err.message;
+    alertBox.style.display = "block";
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 document.getElementById("setting-online-payment").addEventListener("change", function () {
   syncPaymentStatusPreview(this.checked);
@@ -174,9 +472,7 @@ document.getElementById("order-settings-form").addEventListener("submit", async 
       method: "PUT",
       body: JSON.stringify({ minimum_order_amount: parsed.toFixed(2) })
     });
-    input.value = Number(updated.minimum_order_amount).toFixed(2);
-    document.getElementById("current-min-order-pill").textContent =
-      "Current: " + formatInrDisplay(updated.minimum_order_amount);
+    populateShippingInputs(updated);
     alertBox.className = "alert alert-success";
     alertBox.textContent = "Order settings saved successfully. Minimum order amount updated to " +
       formatInrDisplay(updated.minimum_order_amount) + ".";
@@ -220,6 +516,47 @@ document.getElementById("payment-settings-form").addEventListener("submit", asyn
     alertBox.style.display = "block";
   } finally {
     btn.disabled = false;
+  }
+});
+
+function closeSalesResetModal() {
+  document.getElementById("sales-reset-modal").style.display = "none";
+  document.getElementById("sales-reset-alert").style.display = "none";
+  document.getElementById("reset-confirm-input").value = "";
+}
+
+document.getElementById("open-sales-reset-modal-btn").addEventListener("click", function () {
+  document.getElementById("sales-reset-alert").style.display = "none";
+  document.getElementById("reset-confirm-input").value = "";
+  document.getElementById("sales-reset-modal").style.display = "flex";
+});
+
+document.getElementById("sales-reset-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const box = document.getElementById("sales-reset-alert");
+  const btn = document.getElementById("confirm-sales-reset-btn");
+  const phrase = document.getElementById("reset-confirm-input").value;
+  box.style.display = "none";
+
+  if (phrase !== "RESET SALES") {
+    box.textContent = "Please type RESET SALES exactly (all uppercase) to confirm.";
+    box.style.display = "block";
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "Creating Backup & Resetting...";
+  try {
+    const res = await window.AdminApp.adminFetch("/api/admin/settings/reset-sales", {
+      method: "POST",
+      body: JSON.stringify({ confirmation_phrase: phrase })
+    });
+    window.location.href = res.redirect_url || "/admin/dashboard?reset_success=1";
+  } catch (err) {
+    box.textContent = err.message;
+    box.style.display = "block";
+    btn.disabled = false;
+    btn.textContent = "Permanently Reset Sales";
   }
 });
 </script>

@@ -11,6 +11,7 @@ from app.utils.images import is_image_available
 
 if TYPE_CHECKING:
     from app.models.product import Product
+    from app.models.shop import Shop
 
 
 class Category(Base, TimestampMixin, SoftDeleteMixin):
@@ -28,6 +29,9 @@ class Category(Base, TimestampMixin, SoftDeleteMixin):
 
     products: Mapped[list["Product"]] = relationship(
         "Product", back_populates="category", order_by="Product.id"
+    )
+    shops: Mapped[list["Shop"]] = relationship(
+        "Shop", back_populates="category", order_by="Shop.id"
     )
 
     @property

@@ -10,6 +10,7 @@ from app.database import get_db
 from app.dependencies.permissions import require_admin
 from app.models.category import Category
 from app.models.product import Product, ProductImage
+from app.models.shop import Shop
 from app.models.user import AdminUser
 from app.schemas.admin import InventoryTransactionResponse
 from app.schemas.product import (
@@ -43,13 +44,14 @@ def _unique_product_slug(db: Session, base_slug: str, exclude_id: int | None = N
 def admin_list_products(
     q: str | None = Query(default=None),
     category_id: int | None = Query(default=None),
+    shop_id: int | None = Query(default=None),
     low_stock_only: bool = Query(default=False),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(require_admin),
 ) -> list[Product]:
     query = (
         db.query(Product)
-        .options(joinedload(Product.images))
+        .options(joinedload(Product.images), joinedload(Product.shop))
         .filter(Product.is_deleted.is_(False))
     )
     if q and q.strip():
@@ -57,6 +59,8 @@ def admin_list_products(
         query = query.filter(or_(Product.name.ilike(term), Product.sku.ilike(term)))
     if category_id:
         query = query.filter(Product.category_id == category_id)
+    if shop_id:
+        query = query.filter(Product.shop_id == shop_id)
     if low_stock_only:
         query = query.filter(Product.stock_quantity <= Product.low_stock_threshold)
     return query.order_by(Product.id.desc()).all()
@@ -76,6 +80,15 @@ def admin_create_product(
     if not category:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found.")
 
+    if payload.shop_id is not None:
+        shop = (
+            db.query(Shop)
+            .filter(Shop.id == payload.shop_id, Shop.is_deleted.is_(False))
+            .first()
+        )
+        if not shop:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shop not found.")
+
     base_slug = slugify(payload.slug or payload.name)
     slug = _unique_product_slug(db, base_slug)
     sku = (payload.sku or generate_sku(category.name[:3])).strip().upper()
@@ -84,6 +97,7 @@ def admin_create_product(
 
     product = Product(
         category_id=payload.category_id,
+        shop_id=payload.shop_id,
         name=payload.name.strip(),
         slug=slug,
         sku=sku,
@@ -123,7 +137,7 @@ def admin_update_product(
 ) -> Product:
     product = (
         db.query(Product)
-        .options(joinedload(Product.images))
+        .options(joinedload(Product.images), joinedload(Product.shop))
         .filter(Product.id == product_id, Product.is_deleted.is_(False))
         .first()
     )
@@ -139,6 +153,15 @@ def admin_update_product(
         )
         if not cat:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found.")
+
+    if "shop_id" in data and data["shop_id"] is not None:
+        shop = (
+            db.query(Shop)
+            .filter(Shop.id == data["shop_id"], Shop.is_deleted.is_(False))
+            .first()
+        )
+        if not shop:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shop not found.")
 
     new_orig = data.get("original_price", product.original_price)
     new_disc = data.get("discounted_price", product.discounted_price)

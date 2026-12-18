@@ -20,6 +20,15 @@
         </select>
       </div>
       <div class="form-field">
+        <label>Assigned Shop / Store (Optional)</label>
+        <select id="p-shop" class="form-control">
+          <option value="">-- No Specific Shop --</option>
+          {% for shop in shops %}
+          <option value="{{ shop.id }}" data-category-id="{{ shop.category_id }}">{{ shop.name }} ({{ shop.category.name if shop.category else '' }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field">
         <label>Original MRP (₹) *</label>
         <input id="p-orig" type="number" step="0.01" min="0" class="form-control" required>
       </div>
@@ -46,9 +55,28 @@
       <textarea id="p-desc" class="form-control" rows="4"></textarea>
     </div>
     <div class="form-field">
-      <label>Product Image (JPEG/PNG/WebP)</label>
-      <input id="p-image" type="file" accept="image/jpeg,image/png,image/webp" class="form-control">
-      <img id="p-image-preview" alt="Selected product preview" style="display:none;margin-top:8px;width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--admin-border);">
+      <label>Product Image (JPEG/PNG/WebP — Max {{ max_upload_mb or 5 }} MB)</label>
+      <div class="image-upload-widget" id="add-image-widget">
+        <div class="image-upload-actions">
+          <button type="button" id="p-capture-btn" class="btn btn-outline">📷 Capture Photo</button>
+          <button type="button" id="p-gallery-btn" class="btn btn-primary">🖼️ Choose from Gallery</button>
+        </div>
+        <input id="p-camera-input" type="file" accept="image/*" capture="environment" style="display:none;">
+        <input id="p-image" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;">
+        <div class="image-upload-hint">
+          Supports JPEG, PNG, and WebP up to {{ max_upload_mb or 5 }} MB. Uses rear camera on mobile or webcam on desktop.
+        </div>
+        <div id="p-image-error" class="alert alert-error" style="display:none;margin:10px 0 0;"></div>
+        <div id="p-preview-card" class="image-preview-card">
+          <img id="p-image-preview" alt="Selected product preview" class="image-preview-thumb">
+          <div class="image-preview-info">
+            <div id="p-image-meta" class="image-preview-meta"></div>
+            <div>
+              <button type="button" id="p-remove-image" class="btn btn-danger btn-sm">Remove Image</button>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
     <div class="form-field admin-checkbox-row">
       <label class="admin-checkbox-label"><input id="p-active" type="checkbox" checked> Active on Storefront</label>
@@ -66,28 +94,24 @@
 <script>
 let createdProductId = null;
 
-document.getElementById("p-image").addEventListener("change", function () {
-  const preview = document.getElementById("p-image-preview");
-  const file = this.files && this.files[0];
-  if (!file) {
-    preview.style.display = "none";
-    preview.removeAttribute("src");
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = function (ev) {
-    preview.src = ev.target.result;
-    preview.style.display = "block";
-  };
-  reader.readAsDataURL(file);
+const addUploader = window.AdminApp.initImageUploader({
+  galleryInputId: "p-image",
+  cameraInputId: "p-camera-input",
+  galleryBtnId: "p-gallery-btn",
+  captureBtnId: "p-capture-btn",
+  previewCardId: "p-preview-card",
+  previewImgId: "p-image-preview",
+  previewMetaId: "p-image-meta",
+  removeBtnId: "p-remove-image",
+  errorId: "p-image-error",
+  maxSizeMb: {{ max_upload_mb or 5 }}
 });
 
 document.getElementById("add-product-form").addEventListener("submit", async function (e) {
   e.preventDefault();
   const alertBox = document.getElementById("add-prod-alert");
   const submitBtn = document.getElementById("add-prod-submit");
-  const fileInput = document.getElementById("p-image");
-  const selectedFile = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+  const selectedFile = addUploader.getFile();
   alertBox.style.display = "none";
   submitBtn.disabled = true;
   submitBtn.textContent = selectedFile ? "Uploading & Saving..." : "Saving Product...";
@@ -98,6 +122,7 @@ document.getElementById("add-product-form").addEventListener("submit", async fun
         body: JSON.stringify({
           name: document.getElementById("p-name").value,
           category_id: Number(document.getElementById("p-cat").value),
+          shop_id: document.getElementById("p-shop").value ? Number(document.getElementById("p-shop").value) : null,
           original_price: document.getElementById("p-orig").value,
           discounted_price: document.getElementById("p-disc").value,
           stock_quantity: Number(document.getElementById("p-stock").value),

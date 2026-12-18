@@ -13,6 +13,12 @@
         <option value="{{ cat.id }}" {% if selected_category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
         {% endfor %}
       </select>
+      <select class="form-control admin-filter-select" name="shop_id">
+        <option value="">All Shops</option>
+        {% for shop in shops %}
+        <option value="{{ shop.id }}" {% if selected_shop_id == shop.id %}selected{% endif %}>{{ shop.name }}</option>
+        {% endfor %}
+      </select>
       <label class="admin-checkbox-label" style="font-size:0.88rem;">
         <input type="checkbox" name="low_stock" value="1" {% if low_stock %}checked{% endif %}> Low Stock Only
       </label>
@@ -28,6 +34,7 @@
           <th>Product</th>
           <th>SKU</th>
           <th>Category</th>
+          <th>Shop</th>
           <th>MRP</th>
           <th>Selling Price</th>
           <th>Stock</th>
@@ -46,6 +53,7 @@
           </td>
           <td>{{ prod.sku }}</td>
           <td>{{ prod.category.name if prod.category else '-' }}</td>
+          <td>{{ prod.shop.name if prod.shop and not prod.shop.is_deleted else '-' }}</td>
           <td>{{ format_inr(prod.original_price) }}</td>
           <td><strong>{{ format_inr(prod.discounted_price) }}</strong> ({{ prod.discount_percentage }}% off)</td>
           <td>
@@ -66,7 +74,7 @@
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="8" style="color:var(--admin-muted);">No products found.</td></tr>
+        <tr><td colspan="9" style="color:var(--admin-muted);">No products found.</td></tr>
         {% endfor %}
       </tbody>
     </table>

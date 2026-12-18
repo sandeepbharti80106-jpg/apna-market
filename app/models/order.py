@@ -119,6 +119,10 @@ class OrderItem(Base, TimestampMixin):
     product_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("products.id", ondelete="RESTRICT"), nullable=False, index=True
     )
+    shop_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("shops.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    shop_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
     product_name: Mapped[str] = mapped_column(String(200), nullable=False)
     product_sku: Mapped[str] = mapped_column(String(64), nullable=False)
     product_image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
