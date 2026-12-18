@@ -9,7 +9,7 @@
       {% for banner in banners %}
       {% set banner_href = banner.link_url if banner.link_url and banner.link_url != '/products' else '#shop-by-category' %}
       <a href="{{ banner_href }}" class="banner-slide">
-        <img src="{{ banner.display_image_url }}" alt="{{ tb(banner.title) }}" onerror="this.onerror=null;this.src='/static/customer/images/banner-placeholder.svg';">
+        <img src="{{ banner.display_image_url }}" alt="{{ tb(banner.title) }}" data-i18n-banner-alt="{{ banner.title }}" onerror="this.onerror=null;this.src='/static/customer/images/banner-placeholder.svg';">
         <div class="banner-overlay">
           {% if banner.badge_text %}
           <span class="banner-badge" data-i18n-banner="{{ banner.badge_text }}">{{ tb(banner.badge_text) }}</span>
@@ -24,7 +24,7 @@
       {% endfor %}
     {% else %}
       <a href="#shop-by-category" class="banner-slide">
-        <img src="/static/customer/images/banner-placeholder.svg" alt="{{ t('home.banner_alt') }}">
+        <img src="/static/customer/images/banner-placeholder.svg" alt="{{ t('home.banner_alt') }}" data-i18n-alt="home.banner_alt">
         <div class="banner-overlay">
           <span class="banner-badge" data-i18n="home.banner_badge">{{ t('home.banner_badge') }}</span>
           <h1 data-i18n="home.banner_title">{{ t('home.banner_title') }}</h1>

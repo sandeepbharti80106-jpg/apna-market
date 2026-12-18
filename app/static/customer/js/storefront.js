@@ -186,10 +186,12 @@
     if (!menu || !trigger) return;
     trigger.addEventListener("click", function (e) {
       e.stopPropagation();
-      menu.classList.toggle("open");
+      const isOpen = menu.classList.toggle("open");
+      trigger.setAttribute("aria-expanded", isOpen ? "true" : "false");
     });
     document.addEventListener("click", function () {
       menu.classList.remove("open");
+      trigger.setAttribute("aria-expanded", "false");
     });
     const logoutBtn = document.getElementById("nav-logout-btn");
     if (logoutBtn) {

@@ -10,6 +10,7 @@
   const I18N_DATA = /* <I18N_JSON_START> */ {
     "ui": {
       "en": {
+        "nav.primary_nav": "Primary Navigation",
         "nav.language": "Language",
         "nav.search_placeholder": "Search grocery, hardware, gift items...",
         "nav.search_label": "Search products",
@@ -31,11 +32,11 @@
         "home.title": "Apna Market — Fresh Grocery, Hardware & Gifts",
         "home.promotional_offers": "Promotional Offers",
         "home.banner_badge": "WELCOME TO APNA MARKET",
-        "home.banner_title": "Daily Grocery, Hardware & Gifts",
-        "home.banner_subtitle": "Fresh arrivals, verified quality, fast delivery & Razorpay / COD checkout.",
+        "home.banner_title": "Your Chitegaon Market Is Now Online",
+        "home.banner_subtitle": "Order from Home",
         "home.banner_alt": "Apna Market Offers",
-        "home.shop_by_category_cta": "Shop by Category →",
-        "home.shop_deals": "Shop Deals →",
+        "home.shop_by_category_cta": "Explore Offers →",
+        "home.shop_deals": "Explore Offers →",
         "home.prev_banner": "Previous banner",
         "home.next_banner": "Next banner",
         "home.shop_by_category": "Shop by Category",
@@ -264,6 +265,7 @@
         "js.lang_change_failed": "Unable to switch language right now."
       },
       "hi": {
+        "nav.primary_nav": "मुख्य नेविगेशन",
         "nav.language": "भाषा",
         "nav.search_placeholder": "किराना, हार्डवेयर, उपहार खोजें...",
         "nav.search_label": "उत्पाद खोजें",
@@ -285,11 +287,11 @@
         "home.title": "Apna Market — ताज़ा किराना, हार्डवेयर और उपहार",
         "home.promotional_offers": "विशेष ऑफ़र",
         "home.banner_badge": "APNA MARKET में स्वागत है",
-        "home.banner_title": "दैनिक किराना, हार्डवेयर और उपहार",
-        "home.banner_subtitle": "ताज़ा उत्पाद, प्रमाणित गुणवत्ता, तेज़ डिलीवरी और Razorpay / COD सुविधा।",
+        "home.banner_title": "आपका चितेगांव मार्केट अब ऑनलाइन",
+        "home.banner_subtitle": "घर बैठे ऑर्डर करें",
         "home.banner_alt": "Apna Market ऑफ़र",
-        "home.shop_by_category_cta": "श्रेणी के अनुसार देखें →",
-        "home.shop_deals": "ऑफ़र देखें →",
+        "home.shop_by_category_cta": "ऑफर देखें →",
+        "home.shop_deals": "ऑफर देखें →",
         "home.prev_banner": "पिछला बैनर",
         "home.next_banner": "अगला बैनर",
         "home.shop_by_category": "श्रेणी के अनुसार खरीदें",
@@ -518,6 +520,7 @@
         "js.lang_change_failed": "अभी भाषा बदलना संभव नहीं है।"
       },
       "mr": {
+        "nav.primary_nav": "मुख्य नेव्हिगेशन",
         "nav.language": "भाषा",
         "nav.search_placeholder": "किराणा, हार्डवेअर, भेटवस्तू शोधा...",
         "nav.search_label": "उत्पादने शोधा",
@@ -539,10 +542,10 @@
         "home.title": "Apna Market — ताजा किराणा, हार्डवेअर आणि भेटवस्तू",
         "home.promotional_offers": "विशेष ऑफर्स",
         "home.banner_badge": "APNA MARKET मध्ये स्वागत आहे",
-        "home.banner_title": "दैनंदिन किराणा, हार्डवेअर आणि भेटवस्तू",
-        "home.banner_subtitle": "ताजी उत्पादने, प्रमाणित गुणवत्ता, जलद डिलिव्हरी आणि Razorpay / COD सोय.",
+        "home.banner_title": "तुमचा चितेगाव मार्केट आता ऑनलाइन",
+        "home.banner_subtitle": "घरबसल्या ऑर्डर करा",
         "home.banner_alt": "Apna Market ऑफर्स",
-        "home.shop_by_category_cta": "श्रेणीनुसार खरेदी करा →",
+        "home.shop_by_category_cta": "ऑफर्स पहा →",
         "home.shop_deals": "ऑफर्स पहा →",
         "home.prev_banner": "मागील बॅनर",
         "home.next_banner": "पुढील बॅनर",
@@ -815,6 +818,34 @@
       "FREE SHIPPING": {
         "hi": "मुफ्त शिपिंग",
         "mr": "मोफत शिपिंग"
+      },
+      "Your Chitegaon Market Is Now Online": {
+        "hi": "आपका चितेगांव मार्केट अब ऑनलाइन",
+        "mr": "तुमचा चितेगाव मार्केट आता ऑनलाइन"
+      },
+      "Order from Home": {
+        "hi": "घर बैठे ऑर्डर करें",
+        "mr": "घरबसल्या ऑर्डर करा"
+      },
+      "Daily Grocery, Hardware & Gifts": {
+        "hi": "दैनिक किराना, हार्डवेयर और उपहार",
+        "mr": "दैनंदिन किराणा, हार्डवेअर आणि भेटवस्तू"
+      },
+      "Fresh arrivals, verified quality, fast delivery & Razorpay / COD checkout.": {
+        "hi": "ताज़ा उत्पाद, प्रमाणित गुणवत्ता, तेज़ डिलीवरी और Razorpay / COD सुविधा।",
+        "mr": "ताजी उत्पादने, प्रमाणित गुणवत्ता, जलद डिलिव्हरी आणि Razorpay / COD सोय."
+      },
+      "WELCOME TO APNA MARKET": {
+        "hi": "APNA MARKET में स्वागत है",
+        "mr": "APNA MARKET मध्ये स्वागत आहे"
+      },
+      "Explore Offers →": {
+        "hi": "ऑफर देखें →",
+        "mr": "ऑफर्स पहा →"
+      },
+      "Shop Deals →": {
+        "hi": "ऑफर देखें →",
+        "mr": "ऑफर्स पहा →"
       }
     },
     "products": {
@@ -961,6 +992,14 @@
       "miniature musical keepsake box": {
         "hi": "मिनिएचर म्यूज़िकल कीपसेक बॉक्स",
         "mr": "मिनिएचर म्युझिकल कीपसेक बॉक्स"
+      },
+      "gajar": {
+        "hi": "गाजर",
+        "mr": "गाजर"
+      },
+      "tomato": {
+        "hi": "टमाटर",
+        "mr": "टोमॅटो"
       }
     }
   } /* <I18N_JSON_END> */;
@@ -1037,12 +1076,35 @@
     return (entry && entry[code]) || raw;
   }
 
+  const BANNER_REVERSE_INDEX = (function () {
+    const map = {};
+    const banners = I18N_DATA.banners || {};
+    Object.keys(banners).forEach(function (enKey) {
+      const variants = banners[enKey] || {};
+      const record = { en: enKey, hi: variants.hi || enKey, mr: variants.mr || enKey };
+      [enKey, variants.hi, variants.mr].forEach(function (label) {
+        if (label && String(label).trim()) {
+          map[String(label).trim().toLowerCase()] = record;
+        }
+      });
+    });
+    return map;
+  })();
+
   function translateBanner(original, lang) {
     const raw = String(original || "");
+    const trimmed = raw.trim();
     const code = normalizeLanguage(lang || global.APNA_CURRENT_LANG);
-    if (code === "en" || !raw.trim()) return raw;
-    const entry = I18N_DATA.banners[raw.trim()];
-    return (entry && entry[code]) || raw;
+    if (!trimmed) return raw;
+    const exact = I18N_DATA.banners[trimmed];
+    if (exact) {
+      return code === "en" ? trimmed : (exact[code] || raw);
+    }
+    const rev = BANNER_REVERSE_INDEX[trimmed.toLowerCase()];
+    if (rev) {
+      return rev[code] || raw;
+    }
+    return raw;
   }
 
   function translateProductName(original, lang) {
@@ -1173,6 +1235,15 @@
 
     document.querySelectorAll("[data-i18n-banner]").forEach(function (el) {
       el.textContent = translateBanner(el.getAttribute("data-i18n-banner"), code);
+    });
+
+    document.querySelectorAll("[data-i18n-alt]").forEach(function (el) {
+      const key = el.getAttribute("data-i18n-alt");
+      el.setAttribute("alt", t(key, resolveDynamicParams(el, code), code));
+    });
+
+    document.querySelectorAll("[data-i18n-banner-alt]").forEach(function (el) {
+      el.setAttribute("alt", translateBanner(el.getAttribute("data-i18n-banner-alt"), code));
     });
 
     document.querySelectorAll("[data-i18n-product-name]").forEach(function (el) {

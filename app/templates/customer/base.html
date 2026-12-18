@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}{{ t('home.title') }}{% endblock %}</title>
-  <link rel="stylesheet" href="/static/customer/css/storefront.css?v=20261218">
+  <link rel="stylesheet" href="/static/customer/css/storefront.css?v=20261218b">
   {% block extra_head %}{% endblock %}
 </head>
 <body data-i18n-page-title="{% block i18n_title_key %}home.title{% endblock %}" {% block body_attrs %}{% endblock %}>
   <header class="site-header">
     <div class="container">
-      <nav class="navbar" aria-label="Primary Navigation">
+      <nav class="navbar" aria-label="{{ t('nav.primary_nav') }}" data-i18n-aria-label="nav.primary_nav">
         <a href="/" class="brand-logo">
           <span class="brand-mark">AM</span>
           <span class="brand-name">apna <span>Market</span></span>
@@ -69,10 +69,10 @@
 
           {% if current_customer %}
           <div class="profile-menu" id="profile-menu">
-            <button type="button" class="profile-trigger" id="profile-trigger">
+            <button type="button" class="profile-trigger" id="profile-trigger" aria-haspopup="true" aria-expanded="false">
               <span class="profile-avatar">{{ current_customer.full_name[0]|upper }}</span>
-              <span>{{ current_customer.full_name.split()[0] }}</span>
-              <span>▾</span>
+              <span class="profile-username">{{ current_customer.full_name.split()[0] }}</span>
+              <span class="profile-caret">▾</span>
             </button>
             <div class="profile-dropdown">
               <a href="/profile" data-i18n="nav.my_profile">{{ t('nav.my_profile') }}</a>
@@ -132,8 +132,8 @@
     window.APNA_CURRENT_LANG = {{ current_lang|tojson }};
     window.APNA_I18N = {{ ui_i18n|tojson }};
   </script>
-  <script src="/static/customer/js/translations.js?v=20261218"></script>
-  <script src="/static/customer/js/storefront.js?v=20261218"></script>
+  <script src="/static/customer/js/translations.js?v=20261218b"></script>
+  <script src="/static/customer/js/storefront.js?v=20261218b"></script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

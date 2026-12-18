@@ -112,10 +112,12 @@ document.getElementById("profile-update-form").addEventListener("submit", async 
       })
     });
     box.className = "alert alert-success";
+    box.setAttribute("data-i18n", "js.profile_updated");
     box.textContent = window.ApnaMarket.t("js.profile_updated", "Profile updated successfully.");
     box.style.display = "block";
   } catch (err) {
     box.className = "alert alert-error";
+    box.removeAttribute("data-i18n");
     box.textContent = err.message;
     box.style.display = "block";
   }
@@ -134,11 +136,13 @@ document.getElementById("change-password-form").addEventListener("submit", async
       })
     });
     box.className = "alert alert-success";
+    box.setAttribute("data-i18n", "js.password_updated");
     box.textContent = window.ApnaMarket.t("js.password_updated", "Password updated successfully.");
     box.style.display = "block";
     e.target.reset();
   } catch (err) {
     box.className = "alert alert-error";
+    box.removeAttribute("data-i18n");
     box.textContent = err.message;
     box.style.display = "block";
   }

@@ -36,6 +36,17 @@ CATEGORY_TRANSLATIONS: dict[str, dict[str, str]] = _I18N_DATA["categories"]
 BANNER_TRANSLATIONS: dict[str, dict[str, str]] = _I18N_DATA["banners"]
 PRODUCT_TRANSLATIONS: dict[str, dict[str, str]] = _I18N_DATA["products"]
 
+_BANNER_REVERSE_INDEX: dict[str, dict[str, str]] = {}
+for _en_key, _variants in BANNER_TRANSLATIONS.items():
+    _record = {
+        "en": _en_key,
+        "hi": _variants.get("hi", _en_key),
+        "mr": _variants.get("mr", _en_key),
+    }
+    for _variant_text in (_en_key, _variants.get("hi"), _variants.get("mr")):
+        if _variant_text and str(_variant_text).strip():
+            _BANNER_REVERSE_INDEX[str(_variant_text).strip().lower()] = _record
+
 
 _BACKEND_EXACT_MESSAGES: dict[str, dict[str, str]] = {
     "Online payment is temporarily unavailable. Please choose Cash on Delivery.": {
@@ -244,13 +255,19 @@ def translate_category(name: str | None, lang: str = DEFAULT_LANGUAGE) -> str:
 
 
 def translate_banner(text: str | None, lang: str = DEFAULT_LANGUAGE) -> str:
-    """Translate known promotional banner strings, falling back cleanly."""
+    """Translate known promotional banner strings across EN/HI/MR, falling back cleanly."""
     raw = text or ""
+    trimmed = raw.strip()
     code = normalize_language(lang)
-    if code == DEFAULT_LANGUAGE or not raw.strip():
+    if not trimmed:
         return raw
-    entry = BANNER_TRANSLATIONS.get(raw.strip())
-    return (entry or {}).get(code) or raw
+    entry = BANNER_TRANSLATIONS.get(trimmed)
+    if entry:
+        return trimmed if code == DEFAULT_LANGUAGE else (entry.get(code) or raw)
+    rev = _BANNER_REVERSE_INDEX.get(trimmed.lower())
+    if rev:
+        return rev.get(code) or raw
+    return raw
 
 
 def translate_product_name(name: str | None, lang: str = DEFAULT_LANGUAGE) -> str:

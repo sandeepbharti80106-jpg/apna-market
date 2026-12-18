@@ -9,7 +9,5 @@
   <rect width="1280" height="360" rx="24" fill="url(#bg)"/>
   <circle cx="1100" cy="70" r="140" fill="#FFFFFF" fill-opacity="0.08"/>
   <circle cx="1170" cy="280" r="100" fill="#FBBF24" fill-opacity="0.16"/>
-  <text x="72" y="130" fill="#FCD34D" font-family="Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="2">APNA MARKET MEGA SAVINGS</text>
-  <text x="72" y="195" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="48" font-weight="800">Fresh Grocery, Hardware &amp; Gifts</text>
-  <text x="72" y="245" fill="#E2E8F0" font-family="Arial, sans-serif" font-size="22">Up to 40% Off Daily Essentials • Fast Delivery • COD &amp; Online Payment</text>
+  <circle cx="960" cy="290" r="70" fill="#FFFFFF" fill-opacity="0.05"/>
 </svg>

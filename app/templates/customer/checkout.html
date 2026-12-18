@@ -206,6 +206,7 @@ if (placeBtn) {
     }
     const selectedAddr = document.querySelector("input[name='selected_address_id']:checked");
     if (!selectedAddr) {
+      alertBox.setAttribute("data-i18n", "js.select_address");
       alertBox.textContent = window.ApnaMarket.t("js.select_address", "Please select or add a delivery address.");
       alertBox.style.display = "block";
       return;
@@ -267,6 +268,7 @@ if (placeBtn) {
             });
             window.location.href = "/my-orders";
           } catch (vErr) {
+            alertBox.removeAttribute("data-i18n");
             alertBox.textContent = window.ApnaMarket.t("js.payment_verify_failed", "Payment verification failed: ") + vErr.message;
             alertBox.style.display = "block";
             placeBtn.disabled = false;
@@ -296,12 +298,14 @@ if (placeBtn) {
             reason: (resp.error && resp.error.description) || "Payment failed"
           })
         }).catch(() => {});
+        alertBox.setAttribute("data-i18n", "js.payment_failed");
         alertBox.textContent = window.ApnaMarket.t("js.payment_failed", "Payment failed. You can retry checkout.");
         alertBox.style.display = "block";
         placeBtn.disabled = false;
       });
       rzp.open();
     } catch (err) {
+      alertBox.removeAttribute("data-i18n");
       alertBox.textContent = err.message;
       alertBox.style.display = "block";
       placeBtn.disabled = false;

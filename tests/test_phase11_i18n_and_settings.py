@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.models.banner import Banner
 from app.models.category import Category
 from app.models.order import Order, OrderItem
 from app.models.product import Product
@@ -478,3 +479,78 @@ def test_admin_online_payment_toggle_ui_api_security_and_credentials(
 
     # Never expose Razorpay API secret on Admin UI either
     assert secret_sentinel not in client.get("/admin/settings").text
+
+
+def test_hero_banner_trilingual_and_mobile_navbar_layout(
+    client: TestClient, db_session: Session
+) -> None:
+    """Verify Chitegaon hero banner translates across EN/HI/MR and mobile navbar keeps single-row CSS & markup."""
+    setup = _setup_customer_and_catalog(client, db_session)
+
+    # 1. Logged-in customer navbar structure & mobile CSS rules
+    home_en = client.get("/")
+    assert home_en.status_code == 200
+    html_en = home_en.text
+    assert 'class="profile-username"' in html_en
+    assert 'class="profile-caret"' in html_en
+    assert "Your Chitegaon Market Is Now Online" in html_en
+    assert "Order from Home" in html_en
+    assert "Explore Offers →" in html_en
+    assert 'data-i18n="home.banner_title"' in html_en
+    assert 'data-i18n="home.banner_subtitle"' in html_en
+    assert 'data-i18n="home.shop_by_category_cta"' in html_en
+
+    css_text = client.get("/static/customer/css/storefront.css").text
+    assert "@media (max-width: 640px)" in css_text
+    assert "flex-wrap: nowrap;" in css_text
+    assert ".profile-username" in css_text
+
+    # Hero SVG background contains no hardcoded English text collision
+    svg_text = client.get("/static/customer/images/banner-placeholder.svg").text
+    assert "<text" not in svg_text
+
+    # Fallback hero translates across Hindi and Marathi
+    client.post("/api/language", json={"language": "hi"})
+    home_hi = client.get("/").text
+    assert "आपका चितेगांव मार्केट अब ऑनलाइन" in home_hi
+    assert "घर बैठे ऑर्डर करें" in home_hi
+    assert "ऑफर देखें →" in home_hi
+
+    client.post("/api/language", json={"language": "mr"})
+    home_mr = client.get("/").text
+    assert "तुमचा चितेगाव मार्केट आता ऑनलाइन" in home_mr
+    assert "घरबसल्या ऑर्डर करा" in home_mr
+    assert "ऑफर्स पहा →" in home_mr
+
+    # 2. DB Banner record using Chitegaon hero text also translates across all 3 languages
+    db_banner = Banner(
+        title="Your Chitegaon Market Is Now Online",
+        subtitle="Order from Home",
+        badge_text="WELCOME TO APNA MARKET",
+        image_url="/static/customer/images/banner-placeholder.svg",
+        link_url="/products",
+        display_order=1,
+        is_active=True,
+    )
+    db_session.add(db_banner)
+    db_session.commit()
+
+    client.post("/api/language", json={"language": "en"})
+    banner_en = client.get("/").text
+    assert "Your Chitegaon Market Is Now Online" in banner_en
+    assert "Order from Home" in banner_en
+    assert "Explore Offers →" in banner_en
+
+    client.post("/api/language", json={"language": "hi"})
+    banner_hi = client.get("/").text
+    assert "आपका चितेगांव मार्केट अब ऑनलाइन" in banner_hi
+    assert "घर बैठे ऑर्डर करें" in banner_hi
+    assert "ऑफर देखें →" in banner_hi
+
+    client.post("/api/language", json={"language": "mr"})
+    banner_mr = client.get("/").text
+    assert "तुमचा चितेगाव मार्केट आता ऑनलाइन" in banner_mr
+    assert "घरबसल्या ऑर्डर करा" in banner_mr
+    assert "ऑफर्स पहा →" in banner_mr
+
+    client.post("/api/language", json={"language": "en"})

@@ -157,6 +157,7 @@ button, input, select, textarea {
 
 .nav-actions {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
@@ -301,6 +302,18 @@ button, input, select, textarea {
   cursor: pointer;
   font-weight: 600;
   font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.profile-username {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-caret {
+  flex-shrink: 0;
 }
 
 .profile-avatar {
@@ -1629,8 +1642,10 @@ button, input, select, textarea {
     font-size: 1.15rem;
   }
   .nav-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
     gap: 6px;
-    flex-wrap: wrap;
     justify-content: flex-end;
     max-width: 100%;
   }
@@ -1755,6 +1770,86 @@ button, input, select, textarea {
   .container {
     padding: 0 12px;
   }
+  .navbar {
+    gap: 8px;
+  }
+  .brand-logo {
+    order: 1;
+  }
+  .nav-actions {
+    order: 2;
+    flex: 1 1 100%;
+    width: 100%;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .nav-search {
+    order: 3;
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+  .nav-cart-label {
+    display: none;
+  }
+  .lang-selector-wrap {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+  .lang-select {
+    height: 38px;
+    max-width: 96px;
+    padding: 4px 8px;
+    font-size: 0.8rem;
+  }
+  .nav-icon-btn {
+    flex-shrink: 0;
+    min-height: 38px;
+    padding: 6px 9px;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .profile-menu {
+    flex-shrink: 0;
+  }
+  .profile-trigger {
+    min-height: 38px;
+    padding: 4px 9px 4px 5px;
+    gap: 5px;
+    font-size: 0.82rem;
+    max-width: 138px;
+    white-space: nowrap;
+  }
+  .profile-avatar {
+    width: 24px;
+    height: 24px;
+    font-size: 0.74rem;
+    flex-shrink: 0;
+  }
+  .profile-username {
+    max-width: 74px;
+  }
+  .profile-caret {
+    flex-shrink: 0;
+  }
+  .profile-dropdown {
+    max-width: calc(100vw - 24px);
+  }
+  .auth-links {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .auth-links .btn-sm {
+    padding: 6px 9px;
+    font-size: 0.78rem;
+    min-height: 38px;
+    white-space: nowrap;
+  }
   .main-content {
     padding: 16px 0 36px;
   }
@@ -1825,21 +1920,35 @@ button, input, select, textarea {
   .brand-name {
     font-size: 1.04rem;
   }
+  .nav-actions {
+    gap: 5px;
+  }
   .nav-cart-label {
     display: none;
   }
   .auth-links .btn-sm {
-    padding: 6px 9px;
-    font-size: 0.8rem;
+    padding: 5px 7px;
+    font-size: 0.74rem;
   }
   .nav-icon-btn {
-    padding: 6px 8px;
+    padding: 6px 7px;
+    gap: 4px;
+    font-size: 0.8rem;
   }
   .lang-select {
     height: 38px;
-    max-width: 92px;
-    padding: 3px 6px;
-    font-size: 0.78rem;
+    max-width: 82px;
+    padding: 4px 6px;
+    font-size: 0.76rem;
+  }
+  .profile-trigger {
+    padding: 4px 8px 4px 5px;
+    gap: 4px;
+    max-width: 124px;
+    font-size: 0.8rem;
+  }
+  .profile-username {
+    max-width: 66px;
   }
   .category-showcase-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
