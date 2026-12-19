@@ -13,11 +13,12 @@ if TYPE_CHECKING:
     from app.models.cart import Cart
     from app.models.order import Order
     from app.models.payment import Payment
+    from app.models.shopkeeper import Shopkeeper
     from app.models.wishlist import Wishlist
 
 
 class User(Base, TimestampMixin, SoftDeleteMixin):
-    """Registered customer account."""
+    """Registered customer or shopkeeper account."""
 
     __tablename__ = "users"
 
@@ -26,6 +27,9 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
     mobile_number: Mapped[str] = mapped_column(String(20), unique=True, nullable=False, index=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(
+        String(30), default="customer", server_default="customer", nullable=False, index=True
+    )
     is_email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -43,6 +47,9 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     payments: Mapped[list["Payment"]] = relationship("Payment", back_populates="user")
     email_otps: Mapped[list["EmailOTP"]] = relationship(
         "EmailOTP", back_populates="user", cascade="all, delete-orphan"
+    )
+    shopkeeper_profile: Mapped["Shopkeeper | None"] = relationship(
+        "Shopkeeper", back_populates="user", uselist=False, cascade="all, delete-orphan"
     )
 
 

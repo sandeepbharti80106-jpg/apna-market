@@ -1,0 +1,121 @@
+{% extends "shopkeeper/base.html" %}
+{% block title %}Sales Reports — Shopkeeper Portal{% endblock %}
+{% block page_heading %}Shopkeeper Analytics &amp; Reports{% endblock %}
+
+{% block content %}
+<div class="panel" style="margin-bottom:18px;">
+  <form method="get" action="/shopkeeper/reports" class="admin-filter-form">
+    <label for="sk-rep-days" style="font-weight:600;">Report Period:</label>
+    <select id="sk-rep-days" name="days" class="form-control admin-filter-select" onchange="this.form.submit()">
+      <option value="7" {% if report.days == 7 %}selected{% endif %}>Last 7 Days</option>
+      <option value="30" {% if report.days == 30 %}selected{% endif %}>Last 30 Days</option>
+      <option value="90" {% if report.days == 90 %}selected{% endif %}>Last 90 Days</option>
+      <option value="365" {% if report.days == 365 %}selected{% endif %}>Last 365 Days</option>
+    </select>
+  </form>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Revenue</div>
+    <div class="kpi-value" style="color:var(--admin-primary);">{{ format_inr(report.total_sales) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Product Sales</div>
+    <div class="kpi-value">{{ report.total_units_sold }} units</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Orders</div>
+    <div class="kpi-value">{{ report.total_orders }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Out-of-Stock Products</div>
+    <div class="kpi-value" style="color:var(--admin-danger);">{{ report.out_of_stock_products }}</div>
+  </div>
+</div>
+
+<div class="form-grid-2">
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:12px;">Date-Wise Sales Report</h2>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead><tr><th>Date</th><th>Orders</th><th>Units Sold</th><th>Revenue</th></tr></thead>
+        <tbody>
+          {% for row in report.daily_sales %}
+          <tr>
+            <td>{{ row.period }}</td>
+            <td>{{ row.orders }}</td>
+            <td>{{ row.units_sold }}</td>
+            <td><strong>{{ format_inr(row.revenue) }}</strong></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="color:var(--admin-muted);">No sales recorded in this period.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:12px;">Best-Selling Products</h2>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead><tr><th>Product</th><th>Units Sold</th><th>Revenue</th></tr></thead>
+        <tbody>
+          {% for item in report.best_sellers %}
+          <tr>
+            <td><strong>{{ item.product_name }}</strong></td>
+            <td>{{ item.units_sold }}</td>
+            <td>{{ format_inr(item.revenue) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" style="color:var(--admin-muted);">No products sold yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<div class="form-grid-2">
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:12px;">Low-Stock Products</h2>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead><tr><th>Product</th><th>Stock</th><th>Action</th></tr></thead>
+        <tbody>
+          {% for p in report.low_stock_items %}
+          <tr>
+            <td><strong>{{ p.name }}</strong></td>
+            <td><span class="pill pill-amber">{{ p.stock_quantity }}</span></td>
+            <td><a href="/shopkeeper/products/{{ p.id }}/edit" class="btn btn-outline btn-sm">Update</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" style="color:var(--admin-muted);">No low-stock products.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:12px;">Out-of-Stock Products</h2>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead><tr><th>Product</th><th>SKU</th><th>Action</th></tr></thead>
+        <tbody>
+          {% for p in report.out_of_stock_list %}
+          <tr>
+            <td><strong>{{ p.name }}</strong></td>
+            <td>{{ p.sku }}</td>
+            <td><a href="/shopkeeper/products/{{ p.id }}/edit" class="btn btn-danger btn-sm">Restock</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" style="color:var(--admin-muted);">Zero out-of-stock products.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

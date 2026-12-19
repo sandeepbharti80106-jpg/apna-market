@@ -54,5 +54,23 @@ def admin_reports_summary(
             }
             for b in data["best_sellers"]
         ],
+        "shop_sales": [
+            {
+                "shop_id": s["shop_id"],
+                "shop_name": s["shop_name"],
+                "category_name": s["category_name"],
+                "owner_name": s["owner_name"],
+                "approval_status": s["approval_status"],
+                "is_active": s["is_active"],
+                "product_count": s["product_count"],
+                "orders_count": s["orders_count"],
+                "units_sold": s["units_sold"],
+                "revenue": str(s["revenue"]),
+            }
+            for s in data["shop_sales"]
+        ],
+        "active_shops": data["active_shops"],
+        "pending_shopkeepers": data["pending_shopkeepers"],
+        "approved_shopkeepers": data["approved_shopkeepers"],
         "customer_stats": data["customer_stats"],
     }

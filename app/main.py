@@ -28,7 +28,15 @@ from app.routers.admin.pages import router as admin_pages_router
 from app.routers.admin.products import router as admin_products_router
 from app.routers.admin.reports import router as admin_reports_router
 from app.routers.admin.settings import router as admin_settings_router
+from app.routers.admin.shopkeepers import router as admin_shopkeepers_router
 from app.routers.admin.shops import router as admin_shops_router
+from app.routers.shopkeeper.auth import router as shopkeeper_auth_router
+from app.routers.shopkeeper.dashboard import router as shopkeeper_dashboard_router
+from app.routers.shopkeeper.orders import router as shopkeeper_orders_router
+from app.routers.shopkeeper.pages import router as shopkeeper_pages_router
+from app.routers.shopkeeper.products import router as shopkeeper_products_router
+from app.routers.shopkeeper.reports import router as shopkeeper_reports_router
+from app.routers.shopkeeper.shops import router as shopkeeper_shops_router
 from app.routers.customer.auth import router as customer_auth_router
 from app.routers.customer.cart import router as customer_cart_router
 from app.routers.customer.orders import orders_router, payments_router
@@ -91,7 +99,11 @@ def create_app() -> FastAPI:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        cam_policy = "camera=(self)" if request.url.path.startswith("/admin") else "camera=()"
+        cam_policy = (
+            "camera=(self)"
+            if (request.url.path.startswith("/admin") or request.url.path.startswith("/shopkeeper"))
+            else "camera=()"
+        )
         response.headers.setdefault(
             "Permissions-Policy", f"geolocation=(), microphone=(), {cam_policy}"
         )
@@ -155,7 +167,15 @@ def create_app() -> FastAPI:
     application.include_router(admin_banners_router)
     application.include_router(admin_reports_router)
     application.include_router(admin_settings_router)
+    application.include_router(admin_shopkeepers_router)
     application.include_router(admin_pages_router)
+    application.include_router(shopkeeper_auth_router)
+    application.include_router(shopkeeper_dashboard_router)
+    application.include_router(shopkeeper_shops_router)
+    application.include_router(shopkeeper_products_router)
+    application.include_router(shopkeeper_orders_router)
+    application.include_router(shopkeeper_reports_router)
+    application.include_router(shopkeeper_pages_router)
     application.include_router(customer_pages_router)
 
     @application.get("/health", tags=["System"])

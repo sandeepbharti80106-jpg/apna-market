@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shopkeeper Login — Apna Market</title>
+  <link rel="stylesheet" href="/static/admin/css/admin.css?v=20261219">
+</head>
+<body
+  data-auth-role="guest"
+  data-portal-session="/api/shopkeeper/auth/session"
+  data-portal-login="/shopkeeper/login"
+  data-portal-home="/shopkeeper/dashboard"
+>
+  <div class="admin-login-box" style="max-width:440px;">
+    <div class="account-switcher" role="navigation" aria-label="Account Type">
+      <a href="/login">Customer</a>
+      <a href="/shopkeeper/login" class="active">Shopkeeper</a>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+      <span class="admin-brand-badge">AM</span>
+      <div>
+        <h1 style="margin:0;font-size:1.3rem;">Shopkeeper Sign In</h1>
+        <p style="margin:0;font-size:0.82rem;color:var(--admin-muted);">Manage your store, products, stock &amp; orders</p>
+      </div>
+    </div>
+
+    <div id="sk-login-error" class="alert alert-error" style="display:none;"></div>
+
+    <form id="shopkeeper-login-form">
+      <div class="form-field">
+        <label for="sk-email">Shopkeeper Email *</label>
+        <input id="sk-email" class="form-control" type="email" required placeholder="vendor@example.com">
+      </div>
+      <div class="form-field">
+        <label for="sk-password">Password *</label>
+        <input id="sk-password" class="form-control" type="password" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Sign In to Shopkeeper Dashboard</button>
+    </form>
+
+    <div style="display:flex;justify-content:space-between;margin-top:14px;font-size:0.84rem;gap:8px;flex-wrap:wrap;">
+      <a href="/shopkeeper/forgot-password" style="color:var(--admin-primary);font-weight:600;">Forgot Password?</a>
+      <a href="/shopkeeper/verify-email" style="color:var(--admin-muted);">Verify OTP</a>
+    </div>
+
+    <hr style="border:none;border-top:1px solid var(--admin-border);margin:16px 0;">
+    <p style="margin:0 0 8px;text-align:center;font-size:0.88rem;">
+      Want to open a store?
+      <a href="/shopkeeper/register" style="color:var(--admin-accent);font-weight:700;">Register as Shopkeeper</a>
+    </p>
+    <p style="margin:0;font-size:0.82rem;color:var(--admin-muted);text-align:center;">
+      <a href="/">← Back to Customer Storefront</a>
+    </p>
+  </div>
+
+  <script src="/static/admin/js/admin.js?v=20261219"></script>
+  <script>
+    document.getElementById("shopkeeper-login-form").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const errBox = document.getElementById("sk-login-error");
+      errBox.style.display = "none";
+      try {
+        await window.AdminApp.adminFetch("/api/shopkeeper/auth/login", {
+          method: "POST",
+          body: JSON.stringify({
+            email: document.getElementById("sk-email").value,
+            password: document.getElementById("sk-password").value
+          })
+        });
+        window.location.replace("/shopkeeper/dashboard");
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.style.display = "block";
+      }
+    });
+  </script>
+</body>
+</html>

@@ -20,8 +20,9 @@ from app.models.user import AdminUser, User
 from app.services.report_service import get_dashboard_metrics, get_sales_reports
 from app.services.settings_service import build_admin_settings_payload, get_store_settings
 from app.services.shop_service import admin_list_shops
+from app.services.shopkeeper_service import admin_list_shopkeepers
 from app.utils.helpers import format_inr
-from app.utils.security import ADMIN_COOKIE_NAME, CUSTOMER_COOKIE_NAME
+from app.utils.security import ADMIN_COOKIE_NAME, CUSTOMER_COOKIE_NAME, SHOPKEEPER_COOKIE_NAME
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -32,10 +33,12 @@ router = APIRouter(prefix="/admin", tags=["Admin Pages"])
 def _require_admin_page(request: Request, admin: AdminUser | None) -> AdminUser | RedirectResponse:
     if admin is not None:
         return admin
-    if request.cookies.get(CUSTOMER_COOKIE_NAME) and not request.cookies.get(ADMIN_COOKIE_NAME):
+    if (
+        request.cookies.get(CUSTOMER_COOKIE_NAME) or request.cookies.get(SHOPKEEPER_COOKIE_NAME)
+    ) and not request.cookies.get(ADMIN_COOKIE_NAME):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Customers are not permitted to access the Admin Dashboard.",
+            detail="Only administrators are permitted to access the Admin Dashboard.",
         )
     return RedirectResponse(url="/admin/login", status_code=status.HTTP_302_FOUND)
 
@@ -347,7 +350,7 @@ def admin_customers_page(
     query = (
         db.query(User)
         .options(joinedload(User.orders))
-        .filter(User.is_deleted.is_(False))
+        .filter(User.role == "customer", User.is_deleted.is_(False))
     )
     if q and q.strip():
         term = f"%{q.strip()}%"
@@ -413,6 +416,37 @@ def admin_reports_page(
             "current_admin": guard,
             "active_page": "reports",
             "report": report,
+            "format_inr": format_inr,
+        },
+    )
+
+
+@router.get("/shopkeepers", response_class=HTMLResponse)
+def admin_shopkeepers_page(
+    request: Request,
+    q: str | None = Query(default=None),
+    approval_status: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    admin: AdminUser | None = Depends(get_current_admin_optional),
+):
+    guard = _require_admin_page(request, admin)
+    if isinstance(guard, RedirectResponse):
+        return guard
+    shopkeepers = admin_list_shopkeepers(
+        db,
+        q=q,
+        approval_status=approval_status,
+    )
+    return templates.TemplateResponse(
+        request,
+        "admin/shopkeepers.html",
+        {
+            "request": request,
+            "current_admin": guard,
+            "active_page": "shopkeepers",
+            "shopkeepers": shopkeepers,
+            "q": q or "",
+            "selected_status": approval_status or "",
             "format_inr": format_inr,
         },
     )

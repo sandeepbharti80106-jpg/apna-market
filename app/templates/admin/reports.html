@@ -94,4 +94,53 @@
     </table>
   </div>
 </section>
+
+<section class="panel">
+  <div class="panel-header">
+    <h2 class="panel-title">Shop-Wise Marketplace Revenue &amp; Activity</h2>
+    <span style="font-size:0.84rem;color:var(--admin-muted);">
+      Active Shops: <strong>{{ report.active_shops }}</strong> · Approved Vendors: <strong>{{ report.approved_shopkeepers }}</strong>
+    </span>
+  </div>
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Shop</th>
+          <th>Owner / Vendor</th>
+          <th>Category</th>
+          <th>Status</th>
+          <th>Products</th>
+          <th>Orders</th>
+          <th>Units Sold</th>
+          <th>Shop Revenue</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in report.shop_sales %}
+        <tr>
+          <td><a href="/admin/products?shop_id={{ s.shop_id }}"><strong>{{ s.shop_name }}</strong></a></td>
+          <td>{{ s.owner_name }}</td>
+          <td>{{ s.category_name }}</td>
+          <td>
+            {% if s.approval_status == 'suspended' %}
+            <span class="pill pill-red">Suspended</span>
+            {% elif s.is_active %}
+            <span class="pill pill-green">Active</span>
+            {% else %}
+            <span class="pill pill-amber">Inactive</span>
+            {% endif %}
+          </td>
+          <td>{{ s.product_count }}</td>
+          <td>{{ s.orders_count }}</td>
+          <td>{{ s.units_sold }}</td>
+          <td><strong>{{ format_inr(s.revenue) }}</strong></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="color:var(--admin-muted);">No shops found in marketplace.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 {% endblock %}

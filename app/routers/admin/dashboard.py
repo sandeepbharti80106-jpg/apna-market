@@ -22,6 +22,9 @@ def admin_dashboard_summary(
     return {
         "total_products": metrics["total_products"],
         "total_customers": metrics["total_customers"],
+        "active_shops": metrics["active_shops"],
+        "pending_shopkeepers": metrics["pending_shopkeepers"],
+        "approved_shopkeepers": metrics["approved_shopkeepers"],
         "total_orders": metrics["total_orders"],
         "pending_orders": metrics["pending_orders"],
         "product_revenue": str(metrics["product_revenue"]),

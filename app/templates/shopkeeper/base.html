@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Shopkeeper Portal — Apna Market{% endblock %}</title>
+  <link rel="stylesheet" href="/static/admin/css/admin.css?v=20261219">
+</head>
+<body
+  data-auth-role="{{ auth_page_role or 'protected' }}"
+  data-portal-session="/api/shopkeeper/auth/session"
+  data-portal-login="/shopkeeper/login"
+  data-portal-home="/shopkeeper/dashboard"
+>
+  <div class="admin-shell">
+    <div id="admin-sidebar-overlay" class="admin-sidebar-overlay" aria-hidden="true"></div>
+
+    <aside id="admin-sidebar" class="admin-sidebar" aria-label="Shopkeeper Navigation">
+      <div class="admin-brand">
+        <div class="admin-brand-info">
+          <span class="admin-brand-badge">AM</span>
+          <div>
+            <strong style="display:block;font-size:1rem;">Apna Market</strong>
+            <span style="font-size:0.75rem;color:#94a3b8;">Shopkeeper Seller Hub</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          id="admin-sidebar-close"
+          class="admin-sidebar-close"
+          aria-label="Close navigation menu"
+          aria-controls="admin-sidebar"
+        >&times;</button>
+      </div>
+
+      <nav class="admin-nav">
+        <a href="/shopkeeper/dashboard" class="{% if active_page == 'dashboard' %}active{% endif %}">Dashboard</a>
+        <a href="/shopkeeper/shop" class="{% if active_page == 'shop' %}active{% endif %}">My Shop</a>
+        <a href="/shopkeeper/products" class="{% if active_page == 'products' %}active{% endif %}">My Products &amp; Stock</a>
+        <a href="/shopkeeper/products/add" class="{% if active_page == 'add_product' %}active{% endif %}">+ Add Product</a>
+        <a href="/shopkeeper/orders" class="{% if active_page == 'orders' %}active{% endif %}">Shop Orders</a>
+        <a href="/shopkeeper/reports" class="{% if active_page == 'reports' %}active{% endif %}">Sales Reports</a>
+      </nav>
+
+      <div class="admin-sidebar-footer">
+        <a href="/" target="_blank" class="btn btn-outline btn-sm admin-storefront-link">View Storefront ↗</a>
+        <button type="button" class="btn btn-danger btn-sm" onclick="window.AdminApp.shopkeeperLogout()">Logout</button>
+      </div>
+    </aside>
+
+    <div class="admin-main">
+      <header class="admin-topbar">
+        <div class="admin-topbar-left">
+          <button
+            type="button"
+            id="admin-menu-toggle"
+            class="admin-menu-toggle"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="admin-sidebar"
+          >&#9776;</button>
+          <strong class="admin-topbar-heading">{% block page_heading %}Shopkeeper Dashboard{% endblock %}</strong>
+        </div>
+        <div class="admin-topbar-user">
+          Seller: <strong>{{ current_shopkeeper.business_name }}</strong> ({{ current_shopkeeper.user.full_name }})
+          <span class="pill pill-green" style="margin-left:6px;">{{ current_shopkeeper.approval_status|title }}</span>
+        </div>
+      </header>
+      <main class="admin-content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/admin/js/admin.js?v=20261219"></script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

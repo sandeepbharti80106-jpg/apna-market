@@ -1,0 +1,121 @@
+{% extends "admin/base.html" %}
+{% block title %}Shopkeepers — Apna Market Admin{% endblock %}
+{% block page_heading %}Shopkeeper Applications &amp; Vendors{% endblock %}
+
+{% block content %}
+<div class="panel" style="margin-bottom:18px;">
+  <form method="get" action="/admin/shopkeepers" class="admin-filter-form">
+    <input
+      class="form-control admin-filter-input-wide"
+      type="search"
+      name="q"
+      value="{{ q or '' }}"
+      placeholder="Search owner name, shop name, email, or mobile..."
+    >
+    <select class="form-control admin-filter-select" name="approval_status">
+      <option value="" {% if not selected_status %}selected{% endif %}>All Applications</option>
+      <option value="pending" {% if selected_status == 'pending' %}selected{% endif %}>Pending</option>
+      <option value="approved" {% if selected_status == 'approved' %}selected{% endif %}>Approved</option>
+      <option value="rejected" {% if selected_status == 'rejected' %}selected{% endif %}>Rejected</option>
+      <option value="suspended" {% if selected_status == 'suspended' %}selected{% endif %}>Suspended</option>
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    <a href="/admin/shopkeepers" class="btn btn-outline btn-sm">Clear</a>
+  </form>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <h2 class="panel-title">Registered Shopkeepers ({{ shopkeepers|length }})</h2>
+  </div>
+  <div id="admin-sk-alert" class="alert" style="display:none;"></div>
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Shopkeeper</th>
+          <th>Shop Application Details</th>
+          <th>Activity &amp; Stats</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sk in shopkeepers %}
+        <tr>
+          <td>
+            <strong>{{ sk.full_name }}</strong>
+            <div style="font-size:0.8rem;color:var(--admin-muted);">{{ sk.email }}</div>
+            <div style="font-size:0.8rem;color:var(--admin-muted);">{{ sk.mobile_number }}</div>
+            {% if sk.is_email_verified %}
+            <span class="pill pill-green" style="margin-top:4px;">OTP Verified</span>
+            {% else %}
+            <span class="pill pill-amber" style="margin-top:4px;">Email Unverified</span>
+            {% endif %}
+          </td>
+          <td>
+            <strong>{{ sk.business_name }}</strong>
+            {% if sk.preferred_category_name %}
+            <div><span class="pill pill-blue">{{ sk.preferred_category_name }}</span></div>
+            {% endif %}
+            {% if sk.business_address %}
+            <div style="font-size:0.78rem;color:var(--admin-muted);margin-top:4px;">{{ sk.business_address }}</div>
+            {% endif %}
+          </td>
+          <td>
+            <div style="font-size:0.84rem;">Shops: <strong>{{ sk.shop_count }}</strong> · Products: <strong>{{ sk.product_count }}</strong></div>
+            <div style="font-size:0.84rem;">Orders: <strong>{{ sk.orders_count }}</strong> · Sales: <strong>{{ format_inr(sk.total_sales) }}</strong></div>
+            <div style="font-size:0.76rem;color:var(--admin-muted);">
+              Last login: {{ sk.last_login_at.strftime('%d %b %Y %H:%M') if sk.last_login_at else 'Never' }}
+            </div>
+          </td>
+          <td>
+            <span class="pill {% if sk.approval_status == 'approved' %}pill-green{% elif sk.approval_status in ['rejected', 'suspended'] %}pill-red{% else %}pill-amber{% endif %}">
+              {{ sk.approval_status|title }}
+            </span>
+            {% if sk.approval_note %}
+            <div style="font-size:0.76rem;color:var(--admin-muted);margin-top:4px;max-width:180px;">{{ sk.approval_note }}</div>
+            {% endif %}
+          </td>
+          <td style="white-space:nowrap;">
+            {% if sk.approval_status == 'pending' %}
+            <button type="button" class="btn btn-success btn-sm" onclick="reviewShopkeeper({{ sk.id }}, 'approve')">Approve</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="reviewShopkeeper({{ sk.id }}, 'reject')">Reject</button>
+            {% elif sk.approval_status == 'approved' %}
+            <button type="button" class="btn btn-danger btn-sm" onclick="reviewShopkeeper({{ sk.id }}, 'suspend')">Suspend</button>
+            {% else %}
+            <button type="button" class="btn btn-success btn-sm" onclick="reviewShopkeeper({{ sk.id }}, 'reactivate')">Reactivate</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" style="color:var(--admin-muted);">No shopkeepers found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function reviewShopkeeper(id, action) {
+  let reason = null;
+  if (action === "reject" || action === "suspend") {
+    reason = prompt("Optional reason for " + action + ":") || null;
+  }
+  const box = document.getElementById("admin-sk-alert");
+  try {
+    await window.AdminApp.adminFetch("/api/admin/shopkeepers/" + id + "/" + action, {
+      method: "PATCH",
+      body: JSON.stringify({ reason: reason })
+    });
+    window.location.reload();
+  } catch (err) {
+    box.className = "alert alert-error";
+    box.textContent = err.message;
+    box.style.display = "block";
+  }
+}
+</script>
+{% endblock %}

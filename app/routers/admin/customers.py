@@ -21,7 +21,7 @@ def admin_list_customers(
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(require_admin),
 ) -> list[User]:
-    query = db.query(User).filter(User.is_deleted.is_(False))
+    query = db.query(User).filter(User.role == "customer", User.is_deleted.is_(False))
     if q and q.strip():
         term = f"%{q.strip()}%"
         query = query.filter(
@@ -42,7 +42,7 @@ def admin_customer_detail(
 ) -> dict:
     user = (
         db.query(User)
-        .filter(User.id == customer_id, User.is_deleted.is_(False))
+        .filter(User.id == customer_id, User.role == "customer", User.is_deleted.is_(False))
         .first()
     )
     if not user:
@@ -69,7 +69,7 @@ def admin_toggle_customer_status(
 ) -> User:
     user = (
         db.query(User)
-        .filter(User.id == customer_id, User.is_deleted.is_(False))
+        .filter(User.id == customer_id, User.role == "customer", User.is_deleted.is_(False))
         .first()
     )
     if not user:

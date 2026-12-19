@@ -47,6 +47,7 @@ def get_category(category_id: int, db: Session = Depends(get_db)) -> Category:
 def list_products(
     q: str | None = Query(default=None, max_length=120),
     category_id: int | None = Query(default=None, gt=0),
+    shop_id: int | None = Query(default=None, gt=0),
     min_price: Decimal | None = Query(default=None, ge=0),
     max_price: Decimal | None = Query(default=None, ge=0),
     sort: str = Query(default="newest", pattern=r"^(newest|price_asc|price_desc|name_asc)$"),
@@ -59,6 +60,7 @@ def list_products(
         db,
         q=q,
         category_id=category_id,
+        shop_id=shop_id,
         min_price=min_price,
         max_price=max_price,
         sort=sort,

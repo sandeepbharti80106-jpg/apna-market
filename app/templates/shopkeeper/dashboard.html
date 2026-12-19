@@ -1,0 +1,97 @@
+{% extends "shopkeeper/base.html" %}
+{% block title %}Dashboard — Shopkeeper Portal{% endblock %}
+{% block page_heading %}Shopkeeper Overview{% endblock %}
+
+{% block content %}
+{% if not shops %}
+<div class="alert alert-error" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412;">
+  <strong>No shop created yet:</strong> <a href="/shopkeeper/shop" style="text-decoration:underline;font-weight:700;">Create your shop</a> in My Shop to start adding products and receiving customer orders.
+</div>
+{% endif %}
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Sales</div>
+    <div class="kpi-value" style="color:var(--admin-primary);">{{ format_inr(metrics.total_sales) }}</div>
+    <div class="kpi-sub">{{ metrics.total_units_sold }} units sold</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Orders</div>
+    <div class="kpi-value">{{ metrics.total_orders }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Products</div>
+    <div class="kpi-value">{{ metrics.total_products }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Active Products</div>
+    <div class="kpi-value" style="color:var(--admin-success);">{{ metrics.active_products }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Out-of-Stock Products</div>
+    <div class="kpi-value" style="color:var(--admin-danger);">{{ metrics.out_of_stock_products }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">My Shops</div>
+    <div class="kpi-value">{{ metrics.shop_count }}</div>
+  </div>
+</div>
+
+<div class="form-grid-2">
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Recent Shop Orders</h2>
+      <a href="/shopkeeper/orders" class="btn btn-outline btn-sm">View All Orders →</a>
+    </div>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Order #</th><th>Customer</th><th>Status</th><th>Shop Sales</th></tr>
+        </thead>
+        <tbody>
+          {% for ord in metrics.recent_orders %}
+          <tr>
+            <td><strong>{{ ord.order_number }}</strong></td>
+            <td>{{ ord.shipping_full_name }}</td>
+            <td><span class="pill {% if ord.vendor_status == 'delivered' %}pill-green{% elif ord.vendor_status == 'cancelled' %}pill-red{% else %}pill-amber{% endif %}">{{ ord.vendor_status }}</span></td>
+            <td><strong>{{ format_inr(ord.vendor_subtotal) }}</strong></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="color:var(--admin-muted);">No customer orders for your shop yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Low / Out-of-Stock Alerts</h2>
+      <a href="/shopkeeper/products?stock_status=low_stock" class="btn btn-outline btn-sm">Manage Stock →</a>
+    </div>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Product</th><th>SKU</th><th>Stock</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          {% for prod in metrics.low_stock_items %}
+          <tr>
+            <td><strong>{{ prod.name }}</strong></td>
+            <td>{{ prod.sku }}</td>
+            <td>
+              <span class="pill {% if prod.stock_quantity <= 0 %}pill-red{% else %}pill-amber{% endif %}">
+                {{ prod.stock_quantity }}
+              </span>
+            </td>
+            <td><a href="/shopkeeper/products/{{ prod.id }}/edit" class="btn btn-outline btn-sm">Restock</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="color:var(--admin-muted);">All products are well stocked.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

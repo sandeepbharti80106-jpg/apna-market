@@ -49,6 +49,12 @@
   <div class="category-showcase-header">
     <h2 data-i18n="shops.shop_by_store">{{ t('shops.shop_by_store') }}</h2>
     <p data-i18n="shops.pick_store">{{ t('shops.pick_store') }}</p>
+    {% if not current_customer %}
+    <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
+      <a href="/shopkeeper/register" class="btn btn-outline btn-sm" data-i18n="shops.sell_cta">{{ t('shops.sell_cta') }}</a>
+      <a href="/shopkeeper/login" class="btn btn-outline btn-sm" data-i18n="shops.seller_login">{{ t('shops.seller_login') }}</a>
+    </div>
+    {% endif %}
   </div>
 
   {% if shops %}

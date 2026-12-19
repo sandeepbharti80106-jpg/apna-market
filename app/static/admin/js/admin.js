@@ -28,8 +28,56 @@
 
   async function adminLogout() {
     await adminFetch("/api/admin/auth/logout", { method: "POST" });
-    window.location.href = "/admin/login";
+    window.location.replace("/admin/login");
   }
+
+  async function shopkeeperLogout() {
+    try {
+      await adminFetch("/api/shopkeeper/auth/logout", { method: "POST" });
+    } catch (_) {}
+    window.location.replace("/shopkeeper/login");
+  }
+
+  function initPortalBackGuard() {
+    const body = document.body;
+    if (!body) return;
+    const sessionUrl = body.getAttribute("data-portal-session");
+    const loginUrl = body.getAttribute("data-portal-login");
+    const homeUrl = body.getAttribute("data-portal-home");
+    const role = body.getAttribute("data-auth-role");
+    if (!sessionUrl || !role) return;
+
+    window.addEventListener("pageshow", async function (event) {
+      const navEntries =
+        window.performance && typeof window.performance.getEntriesByType === "function"
+          ? window.performance.getEntriesByType("navigation")
+          : [];
+      const isBackForward =
+        Boolean(event && event.persisted) ||
+        (navEntries.length > 0 && navEntries[0].type === "back_forward");
+      if (!isBackForward) return;
+
+      document.documentElement.style.visibility = "hidden";
+      try {
+        const res = await fetch(sessionUrl, { cache: "no-store", credentials: "same-origin" });
+        if (res.ok) {
+          const data = await res.json();
+          const authed = Boolean(data && data.authenticated);
+          if (role === "guest" && authed && homeUrl) {
+            window.location.replace(homeUrl);
+            return;
+          }
+          if (role === "protected" && !authed && loginUrl) {
+            window.location.replace(loginUrl);
+            return;
+          }
+        }
+      } catch (_) {}
+      document.documentElement.style.visibility = "";
+    });
+  }
+
+  initPortalBackGuard();
 
   function initAdminDrawer() {
     const sidebar = document.getElementById("admin-sidebar");
@@ -430,6 +478,7 @@
   window.AdminApp = {
     adminFetch: adminFetch,
     adminLogout: adminLogout,
+    shopkeeperLogout: shopkeeperLogout,
     initImageUploader: initImageUploader,
     openSidebar: function () {
       if (drawerApi.openSidebar) drawerApi.openSidebar();

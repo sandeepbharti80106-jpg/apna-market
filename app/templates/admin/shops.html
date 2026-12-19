@@ -61,6 +61,9 @@
                 <div style="min-width:0;">
                   <strong>{{ shop.name }}</strong>
                   <div style="font-size:0.78rem;color:var(--admin-muted);">/{{ shop.slug }}</div>
+                  <div style="font-size:0.76rem;color:var(--admin-primary);">
+                    Owner: {{ shop.shopkeeper.user.full_name if shop.shopkeeper and shop.shopkeeper.user else 'Platform / Admin' }}
+                  </div>
                   {% if shop.description %}
                   <div style="font-size:0.78rem;color:var(--admin-muted);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                     {{ shop.description }}
@@ -78,7 +81,7 @@
             <td>
               <button
                 type="button"
-                class="btn btn-sm {% if shop.is_active %}btn-outline{% else %}btn-outline{% endif %}"
+                class="btn btn-sm btn-outline"
                 onclick="toggleShop({{ shop.id }})"
               >
                 {% if shop.is_active %}
@@ -87,6 +90,9 @@
                 <span class="pill pill-red">Inactive</span>
                 {% endif %}
               </button>
+              {% if shop.approval_status == 'suspended' %}
+              <div style="margin-top:4px;"><span class="pill pill-red">Suspended</span></div>
+              {% endif %}
             </td>
             <td style="white-space:nowrap;">
               <button type="button" class="btn btn-outline btn-sm" onclick="uploadShopLogo({{ shop.id }})">Upload Logo</button>

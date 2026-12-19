@@ -100,3 +100,22 @@ def send_delivery_otp_email(
         "<p>Share this OTP with the delivery partner <strong>only after receiving your order</strong>.</p>"
     )
     return dispatch_email(to_email, subject, text_body, html_body)
+
+
+def send_shopkeeper_status_email(
+    to_email: str,
+    full_name: str,
+    business_name: str,
+    status_label: str,
+    note: str | None = None,
+) -> bool:
+    """Notify shopkeeper when admin approves, rejects, or suspends their vendor account."""
+    subject = f"{settings.APP_NAME} - Shopkeeper Application {status_label.title()}"
+    note_line = f"\nNote from Administrator: {note}\n" if note else ""
+    text_body = (
+        f"Hello {full_name},\n\n"
+        f"Your shopkeeper account for '{business_name}' has been marked as: {status_label.upper()}.\n"
+        f"{note_line}\n"
+        "Sign in at the Shopkeeper Portal on Apna Market to manage your store."
+    )
+    return dispatch_email(to_email, subject, text_body)

@@ -11,6 +11,8 @@ from app.config import settings
 from app.models.order import Order, OrderItem
 from app.models.payment import Payment
 from app.models.product import Product
+from app.models.shop import Shop
+from app.models.shopkeeper import Shopkeeper
 from app.models.user import Address, User
 from app.services.cart_service import (
     build_buy_now_summary,
@@ -138,14 +140,17 @@ def _create_order_from_cart(
     for ci in summary.items:
         product = (
             db.query(Product)
-            .options(joinedload(Product.shop))
+            .options(
+                joinedload(Product.shop).joinedload(Shop.category),
+                joinedload(Product.shop).joinedload(Shop.shopkeeper).joinedload(Shopkeeper.user),
+            )
             .filter(Product.id == ci.product_id)
             .first()
         )
         inactive_shop = bool(
             product
             and product.shop_id is not None
-            and (not product.shop or not product.shop.is_active or product.shop.is_deleted)
+            and (not product.shop or not product.shop.is_storefront_visible)
         )
         if not product or product.is_deleted or not product.is_active or inactive_shop:
             raise HTTPException(
@@ -170,6 +175,7 @@ def _create_order_from_cart(
                 original_unit_price=product.original_price,
                 unit_price=product.discounted_price,
                 line_total=(product.discounted_price * ci.quantity).quantize(Decimal("0.01")),
+                item_status=initial_order_status,
             )
         )
     db.flush()
@@ -211,14 +217,23 @@ def place_cod_order(
         buy_now_quantity=buy_now_quantity,
     )
 
-    order_items = db.query(OrderItem).filter(OrderItem.order_id == order.id).all()
+    order_items = sorted(
+        db.query(OrderItem).filter(OrderItem.order_id == order.id).all(),
+        key=lambda it: it.product_id or 0,
+    )
     for item in order_items:
         product = (
             db.query(Product)
             .filter(Product.id == item.product_id)
+            .execution_options(populate_existing=True)
             .with_for_update()
             .first()
         )
+        if not product:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Product '{item.product_name}' is no longer available.",
+            )
         adjust_product_stock(
             db,
             product=product,
@@ -354,10 +369,21 @@ def complete_razorpay_payment(
     razorpay_signature: str,
 ) -> Order:
     """Verify Razorpay HMAC-SHA256 signature on backend, confirm order, and deduct stock."""
+    locked_order = (
+        db.query(Order)
+        .filter(Order.id == order_id, Order.user_id == user.id)
+        .execution_options(populate_existing=True)
+        .with_for_update()
+        .first()
+    )
+    if not locked_order:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found.")
+
     order = (
         db.query(Order)
         .options(joinedload(Order.items), joinedload(Order.payments))
         .filter(Order.id == order_id, Order.user_id == user.id)
+        .execution_options(populate_existing=True)
         .first()
     )
     if not order:
@@ -411,31 +437,62 @@ def complete_razorpay_payment(
             detail="Duplicate payment transaction ID detected.",
         )
 
-    for item in order.items:
+    if order.order_status == "cancelled":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Order has already been cancelled.",
+        )
+
+    for item in sorted(order.items, key=lambda it: it.product_id or 0):
         product = (
             db.query(Product)
             .filter(Product.id == item.product_id)
+            .execution_options(populate_existing=True)
             .with_for_update()
             .first()
         )
-        if not product or product.stock_quantity < item.quantity:
-            payment.status = "failed"
-            payment.failure_reason = f"Stock depleted before payment capture for {item.product_name}"
-            order.payment_status = "failed"
-            order.order_status = "cancelled"
-            db.commit()
+        failed_reason: str | None = None
+        if not product:
+            failed_reason = f"Product unavailable before payment capture for {item.product_name}"
+        else:
+            try:
+                adjust_product_stock(
+                    db,
+                    product=product,
+                    quantity_delta=-item.quantity,
+                    change_type="order_deduction",
+                    note=f"Deducted after verified Razorpay payment for {order.order_number}",
+                    order_id=order.id,
+                )
+            except HTTPException:
+                failed_reason = f"Stock depleted before payment capture for {item.product_name}"
+
+        if failed_reason is not None:
+            db.rollback()
+            failed_order = (
+                db.query(Order)
+                .filter(Order.id == order_id, Order.user_id == user.id)
+                .first()
+            )
+            failed_payment = (
+                db.query(Payment)
+                .filter(
+                    Payment.order_id == order_id,
+                    Payment.gateway == "razorpay",
+                    Payment.gateway_order_id == razorpay_order_id,
+                )
+                .first()
+            )
+            if failed_payment and failed_order:
+                failed_payment.status = "failed"
+                failed_payment.failure_reason = failed_reason
+                failed_order.payment_status = "failed"
+                failed_order.order_status = "cancelled"
+                db.commit()
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"Insufficient stock for '{item.product_name}'.",
             )
-        adjust_product_stock(
-            db,
-            product=product,
-            quantity_delta=-item.quantity,
-            change_type="order_deduction",
-            note=f"Deducted after verified Razorpay payment for {order.order_number}",
-            order_id=order.id,
-        )
 
     now = datetime.now(timezone.utc)
     payment.gateway_payment_id = razorpay_payment_id
@@ -444,6 +501,9 @@ def complete_razorpay_payment(
     payment.paid_at = now
     order.payment_status = "paid"
     order.order_status = "confirmed"
+    for item in order.items:
+        if item.item_status != "cancelled":
+            item.item_status = "confirmed"
 
     db.commit()
     checkout_mode = "cart"
@@ -510,10 +570,21 @@ def cancel_customer_order(
     db: Session, *, user: User, order_id: int, reason: str
 ) -> Order:
     """Allow customer to cancel eligible orders and restore inventory atomically."""
+    locked_order = (
+        db.query(Order)
+        .filter(Order.id == order_id, Order.user_id == user.id)
+        .execution_options(populate_existing=True)
+        .with_for_update()
+        .first()
+    )
+    if not locked_order:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found.")
+
     order = (
         db.query(Order)
         .options(joinedload(Order.items), joinedload(Order.payments))
         .filter(Order.id == order_id, Order.user_id == user.id)
+        .execution_options(populate_existing=True)
         .first()
     )
     if not order:
@@ -528,10 +599,13 @@ def cancel_customer_order(
     previous_status = order.order_status
     was_stock_deducted = order.payment_method == "cod" or order.payment_status == "paid"
     if was_stock_deducted and previous_status != "cancelled":
-        for item in order.items:
+        for item in sorted(order.items, key=lambda it: it.product_id or 0):
+            if item.item_status == "cancelled":
+                continue
             product = (
                 db.query(Product)
                 .filter(Product.id == item.product_id)
+                .execution_options(populate_existing=True)
                 .with_for_update()
                 .first()
             )
@@ -544,6 +618,10 @@ def cancel_customer_order(
                     note=f"Restored on customer cancellation of {order.order_number}",
                     order_id=order.id,
                 )
+            item.item_status = "cancelled"
+    else:
+        for item in order.items:
+            item.item_status = "cancelled"
 
     now = datetime.now(timezone.utc)
     order.order_status = "cancelled"
@@ -640,3 +718,24 @@ def verify_delivery_otp_for_order(db: Session, order: Order, submitted_otp: str)
     order.delivery_otp_hash = None
     order.delivery_otp_encrypted = None
     order.delivery_otp_verified_at = now
+
+
+def sync_parent_order_status_from_items(db: Session, order: Order) -> str:
+    """Recompute master Order.order_status from its OrderItem fulfillment statuses."""
+    items = db.query(OrderItem).filter(OrderItem.order_id == order.id).all()
+    if not items:
+        return order.order_status
+    rank = {
+        "pending": 0,
+        "confirmed": 1,
+        "processing": 2,
+        "shipped": 3,
+        "delivered": 4,
+    }
+    active_items = [it for it in items if it.item_status != "cancelled"]
+    if not active_items:
+        order.order_status = "cancelled"
+        return "cancelled"
+    min_item = min(active_items, key=lambda it: rank.get(it.item_status, 0))
+    order.order_status = min_item.item_status
+    return order.order_status

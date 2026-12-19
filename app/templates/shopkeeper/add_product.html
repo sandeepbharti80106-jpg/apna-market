@@ -1,0 +1,155 @@
+{% extends "shopkeeper/base.html" %}
+{% block title %}Add Product — Shopkeeper Portal{% endblock %}
+{% block page_heading %}Add New Product{% endblock %}
+
+{% block content %}
+<div class="panel" style="max-width:860px;">
+  <div id="sk-add-prod-alert" class="alert alert-error" style="display:none;"></div>
+  {% if not shops %}
+  <div class="alert alert-error">You must <a href="/shopkeeper/shop" style="text-decoration:underline;font-weight:700;">create a shop</a> before adding products.</div>
+  {% else %}
+  <form id="sk-add-product-form">
+    <div class="form-grid-2">
+      <div class="form-field">
+        <label>Product Name *</label>
+        <input id="skp-name" class="form-control" required>
+      </div>
+      <div class="form-field">
+        <label>My Shop *</label>
+        <select id="skp-shop" class="form-control" required>
+          {% for shop in shops %}
+          <option value="{{ shop.id }}">{{ shop.name }} ({{ shop.category.name if shop.category else '' }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Category *</label>
+        <select id="skp-cat" class="form-control" required>
+          {% for cat in categories %}
+          <option value="{{ cat.id }}">{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Original MRP (₹) *</label>
+        <input id="skp-orig" type="number" step="0.01" min="0" class="form-control" required>
+      </div>
+      <div class="form-field">
+        <label>Discounted Selling Price (₹) *</label>
+        <input id="skp-disc" type="number" step="0.01" min="0" class="form-control" required>
+      </div>
+      <div class="form-field">
+        <label>Initial Stock Quantity *</label>
+        <input id="skp-stock" type="number" min="0" value="25" class="form-control" required>
+      </div>
+      <div class="form-field">
+        <label>SKU (Optional — auto-generated)</label>
+        <input id="skp-sku" class="form-control" placeholder="VND-001">
+      </div>
+    </div>
+
+    <div class="form-field">
+      <label>Short Description</label>
+      <input id="skp-short" class="form-control" maxlength="300">
+    </div>
+    <div class="form-field">
+      <label>Full Description</label>
+      <textarea id="skp-desc" class="form-control" rows="4"></textarea>
+    </div>
+
+    <div class="form-field">
+      <label>Product Image (JPEG/PNG/WebP — Max {{ max_upload_mb or 5 }} MB)</label>
+      <div class="image-upload-widget">
+        <div class="image-upload-actions">
+          <button type="button" id="skp-capture-btn" class="btn btn-outline">📷 Capture Photo</button>
+          <button type="button" id="skp-gallery-btn" class="btn btn-primary">🖼️ Choose from Gallery</button>
+        </div>
+        <input id="skp-camera-input" type="file" accept="image/*" capture="environment" style="display:none;">
+        <input id="skp-image" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;">
+        <div id="skp-image-error" class="alert alert-error" style="display:none;margin:10px 0 0;"></div>
+        <div id="skp-preview-card" class="image-preview-card">
+          <img id="skp-image-preview" alt="Selected product preview" class="image-preview-thumb">
+          <div class="image-preview-info">
+            <div id="skp-image-meta" class="image-preview-meta"></div>
+            <div><button type="button" id="skp-remove-image" class="btn btn-danger btn-sm">Remove Image</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-field">
+      <label class="admin-checkbox-label"><input id="skp-active" type="checkbox" checked> Active on Storefront</label>
+    </div>
+    <div class="admin-form-actions">
+      <button type="submit" id="sk-add-submit" class="btn btn-primary">Create Product</button>
+      <a href="/shopkeeper/products" class="btn btn-outline">Cancel</a>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let createdSkProductId = null;
+const skAddUploader = window.AdminApp.initImageUploader({
+  galleryInputId: "skp-image",
+  cameraInputId: "skp-camera-input",
+  galleryBtnId: "skp-gallery-btn",
+  captureBtnId: "skp-capture-btn",
+  previewCardId: "skp-preview-card",
+  previewImgId: "skp-image-preview",
+  previewMetaId: "skp-image-meta",
+  removeBtnId: "skp-remove-image",
+  errorId: "skp-image-error",
+  maxSizeMb: {{ max_upload_mb or 5 }}
+});
+
+const skAddForm = document.getElementById("sk-add-product-form");
+if (skAddForm) {
+  skAddForm.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const alertBox = document.getElementById("sk-add-prod-alert");
+    const submitBtn = document.getElementById("sk-add-submit");
+    const selectedFile = skAddUploader.getFile();
+    alertBox.style.display = "none";
+    submitBtn.disabled = true;
+    submitBtn.textContent = selectedFile ? "Uploading & Saving..." : "Saving Product...";
+    try {
+      if (!createdSkProductId) {
+        const prod = await window.AdminApp.adminFetch("/api/shopkeeper/products", {
+          method: "POST",
+          body: JSON.stringify({
+            name: document.getElementById("skp-name").value,
+            shop_id: Number(document.getElementById("skp-shop").value),
+            category_id: Number(document.getElementById("skp-cat").value),
+            original_price: document.getElementById("skp-orig").value,
+            discounted_price: document.getElementById("skp-disc").value,
+            stock_quantity: Number(document.getElementById("skp-stock").value),
+            sku: document.getElementById("skp-sku").value || null,
+            short_description: document.getElementById("skp-short").value || null,
+            description: document.getElementById("skp-desc").value || null,
+            is_active: document.getElementById("skp-active").checked
+          })
+        });
+        createdSkProductId = prod.id;
+      }
+      if (selectedFile) {
+        const fd = new FormData();
+        fd.append("file", selectedFile);
+        await window.AdminApp.adminFetch(
+          "/api/shopkeeper/products/" + createdSkProductId + "/images?is_primary=true",
+          { method: "POST", body: fd }
+        );
+      }
+      window.location.href = "/shopkeeper/products";
+    } catch (err) {
+      alertBox.textContent = err.message;
+      alertBox.style.display = "block";
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Create Product";
+    }
+  });
+}
+</script>
+{% endblock %}

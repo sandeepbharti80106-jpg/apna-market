@@ -1,0 +1,176 @@
+{% extends "shopkeeper/base.html" %}
+{% block title %}Edit Product — Shopkeeper Portal{% endblock %}
+{% block page_heading %}Edit Product: {{ product.name }}{% endblock %}
+
+{% block content %}
+<div class="form-grid-2">
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:14px;">Product Details</h2>
+    <div id="sk-edit-prod-alert" class="alert" style="display:none;"></div>
+    <form id="sk-edit-product-form">
+      <div class="form-field"><label>Name</label><input id="skep-name" class="form-control" value="{{ product.name }}" required></div>
+      <div class="form-field">
+        <label>Shop *</label>
+        <select id="skep-shop" class="form-control" required>
+          {% for shop in shops %}
+          <option value="{{ shop.id }}" {% if product.shop_id == shop.id %}selected{% endif %}>{{ shop.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Category *</label>
+        <select id="skep-cat" class="form-control" required>
+          {% for cat in categories %}
+          <option value="{{ cat.id }}" {% if cat.id == product.category_id %}selected{% endif %}>{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-field"><label>Original Price (₹)</label><input id="skep-orig" type="number" step="0.01" class="form-control" value="{{ product.original_price }}" required></div>
+        <div class="form-field"><label>Discounted Price (₹)</label><input id="skep-disc" type="number" step="0.01" class="form-control" value="{{ product.discounted_price }}" required></div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-field"><label>Stock Quantity</label><input id="skep-stock" type="number" min="0" class="form-control" value="{{ product.stock_quantity }}" required></div>
+        <div class="form-field"><label>Low Stock Threshold</label><input id="skep-low" type="number" min="0" class="form-control" value="{{ product.low_stock_threshold }}"></div>
+      </div>
+      <div class="form-field"><label>Short Description</label><input id="skep-short" class="form-control" value="{{ product.short_description or '' }}"></div>
+      <div class="form-field"><label>Full Description</label><textarea id="skep-desc" class="form-control" rows="4">{{ product.description or '' }}</textarea></div>
+      <div class="form-field">
+        <label class="admin-checkbox-label"><input id="skep-active" type="checkbox" {% if product.is_active %}checked{% endif %}> Active on Storefront</label>
+      </div>
+      <button type="submit" class="btn btn-primary">Save Changes</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:14px;">Product Images</h2>
+    <div id="sk-upload-img-alert" class="alert alert-error" style="display:none;"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+      {% for img in product.images %}
+      <div style="border:1px solid var(--admin-border);border-radius:8px;padding:6px;text-align:center;">
+        <img src="{{ img.image_url }}" alt="{{ product.name }}" style="width:90px;height:90px;object-fit:cover;border-radius:6px;" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
+        {% if img.is_primary %}
+        <div style="margin-top:4px;font-size:0.74rem;font-weight:700;color:var(--admin-primary);">Primary</div>
+        {% endif %}
+        <div style="margin-top:6px;display:flex;gap:4px;justify-content:center;flex-wrap:wrap;">
+          {% if not img.is_primary %}
+          <button type="button" class="btn btn-outline btn-sm" onclick="skSetPrimaryImg({{ product.id }}, {{ img.id }})">Primary</button>
+          {% endif %}
+          <button type="button" class="btn btn-danger btn-sm" onclick="skDeleteImg({{ product.id }}, {{ img.id }})">Delete</button>
+        </div>
+      </div>
+      {% else %}
+      <p style="color:var(--admin-muted);">No images uploaded yet.</p>
+      {% endfor %}
+    </div>
+
+    <form id="sk-upload-img-form">
+      <div class="form-field">
+        <label>Add Image (JPEG/PNG/WebP — Max {{ max_upload_mb or 5 }} MB)</label>
+        <div class="image-upload-widget">
+          <div class="image-upload-actions">
+            <button type="button" id="skep-capture-btn" class="btn btn-outline">📷 Capture Photo</button>
+            <button type="button" id="skep-gallery-btn" class="btn btn-primary">🖼️ Choose from Gallery</button>
+          </div>
+          <input id="skep-img-camera" type="file" accept="image/*" capture="environment" style="display:none;">
+          <input id="skep-img-file" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;">
+          <div id="skep-img-error" class="alert alert-error" style="display:none;margin:10px 0 0;"></div>
+          <div id="skep-img-preview-card" class="image-preview-card">
+            <img id="skep-img-preview" alt="Preview" class="image-preview-thumb">
+            <div class="image-preview-info">
+              <div id="skep-img-meta" class="image-preview-meta"></div>
+              <div><button type="button" id="skep-img-remove" class="btn btn-danger btn-sm">Remove Image</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <label class="admin-checkbox-label" style="margin-bottom:12px;">
+        <input id="skep-img-primary" type="checkbox" checked> Set as Primary Image
+      </label>
+      <button type="submit" id="skep-upload-submit" class="btn btn-outline">Upload Image</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById("sk-edit-product-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const box = document.getElementById("sk-edit-prod-alert");
+  try {
+    await window.AdminApp.adminFetch("/api/shopkeeper/products/{{ product.id }}", {
+      method: "PUT",
+      body: JSON.stringify({
+        name: document.getElementById("skep-name").value,
+        shop_id: Number(document.getElementById("skep-shop").value),
+        category_id: Number(document.getElementById("skep-cat").value),
+        original_price: document.getElementById("skep-orig").value,
+        discounted_price: document.getElementById("skep-disc").value,
+        stock_quantity: Number(document.getElementById("skep-stock").value),
+        low_stock_threshold: Number(document.getElementById("skep-low").value),
+        short_description: document.getElementById("skep-short").value || null,
+        description: document.getElementById("skep-desc").value || null,
+        is_active: document.getElementById("skep-active").checked
+      })
+    });
+    box.className = "alert alert-success";
+    box.textContent = "Product updated successfully!";
+    box.style.display = "block";
+  } catch (err) {
+    box.className = "alert alert-error";
+    box.textContent = err.message;
+    box.style.display = "block";
+  }
+});
+
+const skEditUploader = window.AdminApp.initImageUploader({
+  galleryInputId: "skep-img-file",
+  cameraInputId: "skep-img-camera",
+  galleryBtnId: "skep-gallery-btn",
+  captureBtnId: "skep-capture-btn",
+  previewCardId: "skep-img-preview-card",
+  previewImgId: "skep-img-preview",
+  previewMetaId: "skep-img-meta",
+  removeBtnId: "skep-img-remove",
+  errorId: "skep-img-error",
+  maxSizeMb: {{ max_upload_mb or 5 }}
+});
+
+document.getElementById("sk-upload-img-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const errBox = document.getElementById("sk-upload-img-alert");
+  const file = skEditUploader.getFile();
+  errBox.style.display = "none";
+  if (!file) {
+    errBox.textContent = "Please choose or capture an image first.";
+    errBox.style.display = "block";
+    return;
+  }
+  const fd = new FormData();
+  fd.append("file", file);
+  const isPrim = document.getElementById("skep-img-primary").checked ? "true" : "false";
+  try {
+    await window.AdminApp.adminFetch("/api/shopkeeper/products/{{ product.id }}/images?is_primary=" + isPrim, {
+      method: "POST",
+      body: fd
+    });
+    window.location.reload();
+  } catch (err) {
+    errBox.textContent = err.message;
+    errBox.style.display = "block";
+  }
+});
+
+async function skSetPrimaryImg(pid, imgId) {
+  await window.AdminApp.adminFetch("/api/shopkeeper/products/" + pid + "/images/" + imgId + "/primary", { method: "PATCH" });
+  window.location.reload();
+}
+
+async function skDeleteImg(pid, imgId) {
+  if (!confirm("Delete this image?")) return;
+  await window.AdminApp.adminFetch("/api/shopkeeper/products/" + pid + "/images/" + imgId, { method: "DELETE" });
+  window.location.reload();
+}
+</script>
+{% endblock %}

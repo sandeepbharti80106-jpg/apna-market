@@ -23,6 +23,18 @@
     {% endif %}
     <p style="margin:4px 0 0;color:var(--text-muted);" data-i18n="catalog.products_found" data-i18n-params='{{ {"total": total}|tojson }}'>{{ t('catalog.products_found', total=total) }}</p>
   </div>
+  {% if filter_shops %}
+  <form method="get" action="{{ form_action }}" class="shop-search-bar">
+    {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
+    {% if selected_category_id and not locked_category %}<input type="hidden" name="category_id" value="{{ selected_category_id }}">{% endif %}
+    <select name="shop_id" class="form-control" onchange="this.form.submit()" aria-label="{{ t('shops.filter_by_shop') }}" data-i18n-aria-label="shops.filter_by_shop">
+      <option value="" data-i18n="shops.all_shops_filter">{{ t('shops.all_shops_filter') }}</option>
+      {% for fs in filter_shops %}
+      <option value="{{ fs.id }}" {% if selected_shop_id == fs.id %}selected{% endif %}>{{ fs.name }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  {% endif %}
 </div>
 
 {% if category %}
@@ -103,7 +115,7 @@
 
     <a href="/products/{{ product.id }}" class="product-card-title" data-i18n-product-name="{{ product.name }}">{{ tp(product.name) }}</a>
 
-    {% if product.shop and product.shop.is_active and not product.shop.is_deleted %}
+    {% if product.shop and product.shop.is_storefront_visible %}
     <a href="/shops/{{ product.shop.id }}" class="product-shop-pill">
       <span data-i18n="shops.store_label">{{ t('shops.store_label') }}</span>: {{ product.shop.name }}
     </a>

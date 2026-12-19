@@ -2,21 +2,15 @@
 
 from decimal import Decimal
 
-from sqlalchemy import and_, asc, desc, or_
+from sqlalchemy import asc, desc, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.banner import Banner
 from app.models.category import Category
 from app.models.product import Product
 from app.models.shop import Shop
-
-
-def _active_shop_clause():
-    """Allow unassigned products or products in active non-deleted shops."""
-    return or_(
-        Product.shop_id.is_(None),
-        and_(Shop.is_active.is_(True), Shop.is_deleted.is_(False)),
-    )
+from app.models.shopkeeper import Shopkeeper
+from app.services.shop_service import product_visible_shop_clause
 
 
 def get_active_banners(db: Session) -> list[Banner]:
@@ -49,12 +43,16 @@ def get_homepage_category_sections(
         products = (
             db.query(Product)
             .outerjoin(Shop, Product.shop_id == Shop.id)
-            .options(joinedload(Product.images), joinedload(Product.shop))
+            .options(
+                joinedload(Product.images),
+                joinedload(Product.shop).joinedload(Shop.category),
+                joinedload(Product.shop).joinedload(Shop.shopkeeper).joinedload(Shopkeeper.user),
+            )
             .filter(
                 Product.category_id == cat.id,
                 Product.is_active.is_(True),
                 Product.is_deleted.is_(False),
-                _active_shop_clause(),
+                product_visible_shop_clause(),
             )
             .order_by(Product.is_featured.desc(), Product.id.desc())
             .limit(per_category_limit)
@@ -67,7 +65,7 @@ def get_homepage_category_sections(
                 Product.category_id == cat.id,
                 Product.is_active.is_(True),
                 Product.is_deleted.is_(False),
-                _active_shop_clause(),
+                product_visible_shop_clause(),
             )
             .count()
         )
@@ -102,14 +100,15 @@ def search_products(
         .options(
             joinedload(Product.images),
             joinedload(Product.category),
-            joinedload(Product.shop),
+            joinedload(Product.shop).joinedload(Shop.category),
+            joinedload(Product.shop).joinedload(Shop.shopkeeper).joinedload(Shopkeeper.user),
         )
         .filter(
             Product.is_active.is_(True),
             Product.is_deleted.is_(False),
             Category.is_active.is_(True),
             Category.is_deleted.is_(False),
-            _active_shop_clause(),
+            product_visible_shop_clause(),
         )
     )
 
@@ -156,7 +155,7 @@ def search_products(
 
 
 def get_product_detail(db: Session, product_id: int) -> Product | None:
-    """Fetch a single active product with images, category, and active shop."""
+    """Fetch a single active product with images, category, and approved active shop."""
     return (
         db.query(Product)
         .join(Category, Product.category_id == Category.id)
@@ -164,7 +163,8 @@ def get_product_detail(db: Session, product_id: int) -> Product | None:
         .options(
             joinedload(Product.images),
             joinedload(Product.category),
-            joinedload(Product.shop),
+            joinedload(Product.shop).joinedload(Shop.category),
+            joinedload(Product.shop).joinedload(Shop.shopkeeper).joinedload(Shopkeeper.user),
         )
         .filter(
             Product.id == product_id,
@@ -172,7 +172,7 @@ def get_product_detail(db: Session, product_id: int) -> Product | None:
             Product.is_deleted.is_(False),
             Category.is_active.is_(True),
             Category.is_deleted.is_(False),
-            _active_shop_clause(),
+            product_visible_shop_clause(),
         )
         .first()
     )
@@ -185,13 +185,17 @@ def get_related_products(
     q = (
         db.query(Product)
         .outerjoin(Shop, Product.shop_id == Shop.id)
-        .options(joinedload(Product.images), joinedload(Product.shop))
+        .options(
+            joinedload(Product.images),
+            joinedload(Product.shop).joinedload(Shop.category),
+            joinedload(Product.shop).joinedload(Shop.shopkeeper).joinedload(Shopkeeper.user),
+        )
         .filter(
             Product.category_id == product.category_id,
             Product.id != product.id,
             Product.is_active.is_(True),
             Product.is_deleted.is_(False),
-            _active_shop_clause(),
+            product_visible_shop_clause(),
         )
     )
     if product.shop_id is not None:

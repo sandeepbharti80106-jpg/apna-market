@@ -158,6 +158,7 @@ class CustomerResponse(BaseModel):
     full_name: str
     email: EmailStr
     mobile_number: str
+    role: str = "customer"
     is_email_verified: bool
     is_active: bool
     last_login_at: datetime | None

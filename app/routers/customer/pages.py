@@ -217,6 +217,7 @@ def customer_search_page(
     request: Request,
     q: str | None = Query(default=None),
     category_id: str | None = Query(default=None),
+    shop_id: str | None = Query(default=None),
     min_price: str | None = Query(default=None),
     max_price: str | None = Query(default=None),
     sort: str = Query(default="newest"),
@@ -229,6 +230,7 @@ def customer_search_page(
         return _redirect_customer("/#shop-by-category", request=request, customer=customer)
 
     parsed_cat_id = int(category_id) if category_id and category_id.isdigit() else None
+    parsed_shop_id = int(shop_id) if shop_id and shop_id.isdigit() else None
     parsed_min = Decimal(min_price) if min_price and min_price.strip() else None
     parsed_max = Decimal(max_price) if max_price and max_price.strip() else None
     page_size = 24
@@ -237,6 +239,7 @@ def customer_search_page(
         db,
         q=q.strip(),
         category_id=parsed_cat_id,
+        shop_id=parsed_shop_id,
         min_price=parsed_min,
         max_price=parsed_max,
         sort=sort,
@@ -245,6 +248,7 @@ def customer_search_page(
         page_size=page_size,
     )
     total_pages = max(1, math.ceil(total / page_size))
+    filter_shops, _, _ = get_active_shops(db, category_id=parsed_cat_id, page_size=100)
 
     ctx = _base_context(
         request,
@@ -261,6 +265,8 @@ def customer_search_page(
             "form_action": "/search",
             "locked_category": False,
             "selected_category_id": parsed_cat_id,
+            "selected_shop_id": parsed_shop_id,
+            "filter_shops": filter_shops,
             "min_price": min_price or "",
             "max_price": max_price or "",
             "sort": sort,
@@ -279,6 +285,7 @@ def customer_category_page(
     request: Request,
     category_id: int,
     q: str | None = Query(default=None),
+    shop_id: str | None = Query(default=None),
     shop_q: str | None = Query(default=None),
     shop_page: int = Query(default=1, ge=1),
     min_price: str | None = Query(default=None),
@@ -309,8 +316,10 @@ def customer_category_page(
         page=shop_page,
         page_size=shop_page_size,
     )
+    all_cat_shops, _, _ = get_active_shops(db, category_id=category.id, page_size=100)
     shop_total_pages = max(1, math.ceil(shop_total / shop_page_size))
 
+    parsed_shop_id = int(shop_id) if shop_id and shop_id.isdigit() else None
     parsed_min = Decimal(min_price) if min_price and min_price.strip() else None
     parsed_max = Decimal(max_price) if max_price and max_price.strip() else None
     page_size = 24
@@ -318,6 +327,7 @@ def customer_category_page(
         db,
         q=q,
         category_id=category.id,
+        shop_id=parsed_shop_id,
         min_price=parsed_min,
         max_price=parsed_max,
         sort=sort,
@@ -338,6 +348,8 @@ def customer_category_page(
         {
             "category": category,
             "category_shops": category_shops,
+            "filter_shops": all_cat_shops,
+            "selected_shop_id": parsed_shop_id,
             "shop_counts": shop_counts,
             "shop_q": shop_q or "",
             "shop_page": shop_page,
@@ -362,6 +374,7 @@ def customer_category_page(
 
 
 @router.get("/shops/{shop_ref}", response_class=HTMLResponse)
+@router.get("/shops/{shop_ref}/products", response_class=HTMLResponse)
 def customer_shop_detail_page(
     request: Request,
     shop_ref: str,

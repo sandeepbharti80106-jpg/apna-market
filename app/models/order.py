@@ -4,7 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Numeric, String
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -14,6 +14,7 @@ from app.utils.images import PRODUCT_PLACEHOLDER_URL, resolve_image_url
 if TYPE_CHECKING:
     from app.models.payment import Payment
     from app.models.product import Product
+    from app.models.shop import Shop
     from app.models.user import User
 
 ORDER_STATUSES = (
@@ -110,6 +111,7 @@ class OrderItem(Base, TimestampMixin):
         CheckConstraint("original_unit_price >= 0", name="ck_order_items_orig_price_nonneg"),
         CheckConstraint("unit_price >= 0", name="ck_order_items_unit_price_nonneg"),
         CheckConstraint("line_total >= 0", name="ck_order_items_line_total_nonneg"),
+        Index("ix_order_items_shop_order", "shop_id", "order_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -130,9 +132,13 @@ class OrderItem(Base, TimestampMixin):
     original_unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     line_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    item_status: Mapped[str] = mapped_column(
+        String(30), default="pending", server_default="pending", nullable=False, index=True
+    )
 
     order: Mapped["Order"] = relationship("Order", back_populates="items")
     product: Mapped["Product"] = relationship("Product", back_populates="order_items")
+    shop: Mapped["Shop | None"] = relationship("Shop", back_populates="order_items")
 
     @property
     def display_image_url(self) -> str:

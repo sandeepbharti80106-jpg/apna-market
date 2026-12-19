@@ -1,0 +1,212 @@
+{% extends "shopkeeper/base.html" %}
+{% block title %}My Shop — Shopkeeper Portal{% endblock %}
+{% block page_heading %}Shop Management{% endblock %}
+
+{% block content %}
+<div class="form-grid-2">
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">My Shops ({{ shops|length }})</h2>
+    </div>
+    <div id="sk-shop-list-alert" class="alert" style="display:none;"></div>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Shop Info</th><th>Category</th><th>Products</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for shop in shops %}
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <img
+                  src="{{ shop.display_logo_url }}"
+                  alt="{{ shop.name }}"
+                  style="width:46px;height:46px;border-radius:10px;object-fit:cover;border:1px solid var(--admin-border);flex-shrink:0;"
+                  onerror="this.onerror=null;this.src='/static/customer/images/shop-placeholder.svg';"
+                >
+                <div>
+                  <strong>{{ shop.name }}</strong>
+                  <div style="font-size:0.78rem;color:var(--admin-muted);">/{{ shop.slug }}</div>
+                  {% if shop.contact_phone %}<div style="font-size:0.76rem;color:var(--admin-muted);">{{ shop.contact_phone }}</div>{% endif %}
+                </div>
+              </div>
+            </td>
+            <td><span class="pill pill-blue">{{ shop.category.name if shop.category else '-' }}</span></td>
+            <td><a href="/shopkeeper/products?shop_id={{ shop.id }}" style="font-weight:700;">{{ shop_counts.get(shop.id, 0) }}</a></td>
+            <td>
+              {% if shop.approval_status == 'suspended' %}
+              <span class="pill pill-red">Suspended by Admin</span>
+              {% else %}
+              <button type="button" class="btn btn-outline btn-sm" onclick="toggleMyShop({{ shop.id }})">
+                {% if shop.is_active %}<span class="pill pill-green">Open</span>{% else %}<span class="pill pill-red">Closed</span>{% endif %}
+              </button>
+              {% endif %}
+            </td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="uploadMyShopLogo({{ shop.id }})">Logo</button>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                data-id="{{ shop.id }}"
+                data-name="{{ shop.name }}"
+                data-cat="{{ shop.category_id }}"
+                data-desc="{{ shop.description or '' }}"
+                data-phone="{{ shop.contact_phone or '' }}"
+                data-email="{{ shop.contact_email or '' }}"
+                data-addr="{{ shop.address or '' }}"
+                data-active="{{ '1' if shop.is_active else '0' }}"
+                onclick="fillEditShop(this)"
+              >Edit</button>
+              <a href="/shops/{{ shop.id }}" target="_blank" class="btn btn-outline btn-sm">Storefront ↗</a>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" style="color:var(--admin-muted);">You haven't created a shop yet. Use the form to create your shop!</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <input type="file" id="sk-shop-logo-input" accept="image/jpeg,image/png,image/webp" style="display:none;">
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title" id="sk-shop-form-title">Create New Shop</h2>
+      <button type="button" id="sk-shop-reset-btn" class="btn btn-outline btn-sm" style="display:none;" onclick="resetShopForm()">+ New Shop Mode</button>
+    </div>
+    <div id="sk-shop-form-alert" class="alert" style="display:none;"></div>
+    <form id="sk-shop-form">
+      <input type="hidden" id="sks-id">
+      <div class="form-field">
+        <label for="sks-name">Shop Name *</label>
+        <input id="sks-name" class="form-control" required minlength="2" maxlength="150" value="{{ current_shopkeeper.business_name if not shops else '' }}">
+      </div>
+      <div class="form-field">
+        <label for="sks-cat">Primary Category *</label>
+        <select id="sks-cat" class="form-control" required>
+          {% for cat in categories %}
+          <option value="{{ cat.id }}" {% if current_shopkeeper.preferred_category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label for="sks-phone">Contact Phone</label>
+          <input id="sks-phone" class="form-control" value="{{ current_shopkeeper.business_phone if not shops else '' }}">
+        </div>
+        <div class="form-field">
+          <label for="sks-email">Contact Email</label>
+          <input id="sks-email" class="form-control" type="email" value="{{ current_shopkeeper.user.email if not shops else '' }}">
+        </div>
+      </div>
+      <div class="form-field">
+        <label for="sks-addr">Shop Address</label>
+        <input id="sks-addr" class="form-control" value="{{ (current_shopkeeper.business_address or '') if not shops else '' }}">
+      </div>
+      <div class="form-field">
+        <label for="sks-desc">Shop Description</label>
+        <textarea id="sks-desc" class="form-control" rows="3">{{ (current_shopkeeper.business_description or '') if not shops else '' }}</textarea>
+      </div>
+      <div class="form-field">
+        <label class="admin-checkbox-label"><input id="sks-active" type="checkbox" checked> Shop Visible on Storefront</label>
+      </div>
+      <button type="submit" id="sks-submit" class="btn btn-primary">Create Shop</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let logoTargetShopId = null;
+
+function fillEditShop(btn) {
+  document.getElementById("sks-id").value = btn.dataset.id;
+  document.getElementById("sks-name").value = btn.dataset.name;
+  document.getElementById("sks-cat").value = btn.dataset.cat;
+  document.getElementById("sks-desc").value = btn.dataset.desc;
+  document.getElementById("sks-phone").value = btn.dataset.phone;
+  document.getElementById("sks-email").value = btn.dataset.email;
+  document.getElementById("sks-addr").value = btn.dataset.addr;
+  document.getElementById("sks-active").checked = btn.dataset.active === "1";
+  document.getElementById("sk-shop-form-title").textContent = "Edit Shop #" + btn.dataset.id;
+  document.getElementById("sks-submit").textContent = "Save Shop Changes";
+  document.getElementById("sk-shop-reset-btn").style.display = "inline-flex";
+}
+
+function resetShopForm() {
+  document.getElementById("sk-shop-form").reset();
+  document.getElementById("sks-id").value = "";
+  document.getElementById("sk-shop-form-title").textContent = "Create New Shop";
+  document.getElementById("sks-submit").textContent = "Create Shop";
+  document.getElementById("sk-shop-reset-btn").style.display = "none";
+}
+
+document.getElementById("sk-shop-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const box = document.getElementById("sk-shop-form-alert");
+  box.style.display = "none";
+  const editId = document.getElementById("sks-id").value;
+  const payload = {
+    name: document.getElementById("sks-name").value,
+    category_id: Number(document.getElementById("sks-cat").value),
+    contact_phone: document.getElementById("sks-phone").value || null,
+    contact_email: document.getElementById("sks-email").value || null,
+    address: document.getElementById("sks-addr").value || null,
+    description: document.getElementById("sks-desc").value || null,
+    is_active: document.getElementById("sks-active").checked
+  };
+  try {
+    if (editId) {
+      await window.AdminApp.adminFetch("/api/shopkeeper/shops/" + editId, {
+        method: "PUT",
+        body: JSON.stringify(payload)
+      });
+    } else {
+      await window.AdminApp.adminFetch("/api/shopkeeper/shops", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+    }
+    window.location.reload();
+  } catch (err) {
+    box.className = "alert alert-error";
+    box.textContent = err.message;
+    box.style.display = "block";
+  }
+});
+
+async function toggleMyShop(id) {
+  try {
+    await window.AdminApp.adminFetch("/api/shopkeeper/shops/" + id + "/toggle", { method: "PATCH" });
+    window.location.reload();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+function uploadMyShopLogo(id) {
+  logoTargetShopId = id;
+  document.getElementById("sk-shop-logo-input").click();
+}
+
+document.getElementById("sk-shop-logo-input").addEventListener("change", async function () {
+  const file = this.files && this.files[0];
+  if (!file || !logoTargetShopId) return;
+  const fd = new FormData();
+  fd.append("file", file);
+  try {
+    await window.AdminApp.adminFetch("/api/shopkeeper/shops/" + logoTargetShopId + "/logo", {
+      method: "POST",
+      body: fd
+    });
+    window.location.reload();
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    this.value = "";
+  }
+});
+</script>
+{% endblock %}

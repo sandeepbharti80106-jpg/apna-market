@@ -38,6 +38,7 @@ from app.schemas.user import CustomerRegisterRequest
 EXPECTED_TABLES = {
     "users",
     "admin_users",
+    "shopkeepers",
     "addresses",
     "email_otps",
     "categories",

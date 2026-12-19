@@ -3,7 +3,6 @@
 from decimal import Decimal
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
@@ -11,6 +10,7 @@ from app.models.cart import Cart, CartItem
 from app.models.category import Category
 from app.models.product import Product
 from app.models.shop import Shop
+from app.models.shopkeeper import Shopkeeper
 from app.models.store_setting import StoreSetting
 from app.schemas.cart import CartItemResponse, CartSummaryResponse
 from app.services.settings_service import (
@@ -18,6 +18,7 @@ from app.services.settings_service import (
     calculate_dynamic_shipping_charge,
     get_store_settings,
 )
+from app.services.shop_service import product_visible_shop_clause
 from app.utils.helpers import format_inr
 
 
@@ -46,7 +47,8 @@ def get_or_create_cart(db: Session, user_id: int) -> Cart:
         db.query(Cart)
         .options(
             joinedload(Cart.items).joinedload(CartItem.product).joinedload(Product.images),
-            joinedload(Cart.items).joinedload(CartItem.product).joinedload(Product.shop),
+            joinedload(Cart.items).joinedload(CartItem.product).joinedload(Product.shop).joinedload(Shop.category),
+            joinedload(Cart.items).joinedload(CartItem.product).joinedload(Product.shop).joinedload(Shop.shopkeeper).joinedload(Shopkeeper.user),
         )
         .execution_options(populate_existing=True)
         .filter(Cart.user_id == user_id)
@@ -75,7 +77,7 @@ def _summarize_line_items(
 
     for line_id, prod, qty in line_tuples:
         inactive_shop = bool(
-            prod and prod.shop_id is not None and (not prod.shop or not prod.shop.is_active or prod.shop.is_deleted)
+            prod and prod.shop_id is not None and (not prod.shop or not prod.shop.is_storefront_visible)
         )
         if not prod or prod.is_deleted or not prod.is_active or inactive_shop:
             has_stock_issues = True
@@ -175,16 +177,17 @@ def _get_sellable_product(db: Session, product_id: int) -> Product:
         db.query(Product)
         .join(Category, Product.category_id == Category.id)
         .outerjoin(Shop, Product.shop_id == Shop.id)
+        .options(
+            joinedload(Product.shop).joinedload(Shop.category),
+            joinedload(Product.shop).joinedload(Shop.shopkeeper).joinedload(Shopkeeper.user),
+        )
         .filter(
             Product.id == product_id,
             Product.is_active.is_(True),
             Product.is_deleted.is_(False),
             Category.is_active.is_(True),
             Category.is_deleted.is_(False),
-            or_(
-                Product.shop_id.is_(None),
-                and_(Shop.is_active.is_(True), Shop.is_deleted.is_(False)),
-            ),
+            product_visible_shop_clause(),
         )
         .first()
     )

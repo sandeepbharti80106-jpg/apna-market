@@ -21,6 +21,7 @@ _password_hasher = PasswordHasher(
 )
 
 CUSTOMER_COOKIE_NAME = "am_customer_token"
+SHOPKEEPER_COOKIE_NAME = "am_shopkeeper_token"
 ADMIN_COOKIE_NAME = "am_admin_token"
 CSRF_COOKIE_NAME = "am_csrf_token"
 
@@ -172,10 +173,11 @@ def apply_no_store_headers(response: Any) -> Any:
     return response
 
 
-def clear_customer_auth_cookies(response: Any, *, include_csrf: bool = False) -> None:
-    """Clear customer authentication cookie (and optionally shared CSRF cookie) with matching flags."""
+def _clear_role_auth_cookies(
+    response: Any, *, token_cookie_name: str, include_csrf: bool = False
+) -> None:
     response.delete_cookie(
-        key=CUSTOMER_COOKIE_NAME,
+        key=token_cookie_name,
         path="/",
         httponly=True,
         secure=settings.COOKIE_SECURE,
@@ -189,3 +191,17 @@ def clear_customer_auth_cookies(response: Any, *, include_csrf: bool = False) ->
             secure=settings.COOKIE_SECURE,
             samesite=settings.COOKIE_SAMESITE,
         )
+
+
+def clear_customer_auth_cookies(response: Any, *, include_csrf: bool = False) -> None:
+    """Clear customer authentication cookie (and optionally shared CSRF cookie) with matching flags."""
+    _clear_role_auth_cookies(
+        response, token_cookie_name=CUSTOMER_COOKIE_NAME, include_csrf=include_csrf
+    )
+
+
+def clear_shopkeeper_auth_cookies(response: Any, *, include_csrf: bool = False) -> None:
+    """Clear shopkeeper authentication cookie (and optionally shared CSRF cookie) with matching flags."""
+    _clear_role_auth_cookies(
+        response, token_cookie_name=SHOPKEEPER_COOKIE_NAME, include_csrf=include_csrf
+    )

@@ -106,10 +106,21 @@ def admin_update_order_status(
     db: Session = Depends(get_db),
     admin: AdminUser = Depends(require_admin),
 ) -> Order:
+    locked_order = (
+        db.query(Order)
+        .filter(Order.id == order_id)
+        .execution_options(populate_existing=True)
+        .with_for_update()
+        .first()
+    )
+    if not locked_order:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found.")
+
     order = (
         db.query(Order)
         .options(joinedload(Order.items), joinedload(Order.payments), joinedload(Order.user))
         .filter(Order.id == order_id)
+        .execution_options(populate_existing=True)
         .first()
     )
     if not order:
@@ -131,18 +142,28 @@ def admin_update_order_status(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Delivered orders cannot be cancelled.",
             )
-        for item in order.items:
-            product = db.query(Product).filter(Product.id == item.product_id).first()
-            if product:
-                adjust_product_stock(
-                    db,
-                    product=product,
-                    quantity_delta=item.quantity,
-                    change_type="order_cancellation_restore",
-                    note=f"Restored after admin cancelled order {order.order_number}",
-                    admin_id=admin.id,
-                    order_id=order.id,
+        was_stock_deducted = order.payment_method == "cod" or order.payment_status == "paid"
+        if was_stock_deducted:
+            for item in sorted(order.items, key=lambda it: it.product_id or 0):
+                if item.item_status == "cancelled":
+                    continue
+                product = (
+                    db.query(Product)
+                    .filter(Product.id == item.product_id)
+                    .execution_options(populate_existing=True)
+                    .with_for_update()
+                    .first()
                 )
+                if product:
+                    adjust_product_stock(
+                        db,
+                        product=product,
+                        quantity_delta=item.quantity,
+                        change_type="order_cancellation_restore",
+                        note=f"Restored after admin cancelled order {order.order_number}",
+                        admin_id=admin.id,
+                        order_id=order.id,
+                    )
         order.cancelled_at = now
         order.cancelled_reason = payload.reason or "Cancelled by administrator"
         order.delivery_otp_hash = None
@@ -155,6 +176,8 @@ def admin_update_order_status(
             elif payment.status in ("created", "pending"):
                 payment.status = "cancelled"
                 order.payment_status = "cancelled"
+        for item in order.items:
+            item.item_status = "cancelled"
 
     elif new_status == "shipped" and previous_status != "shipped":
         if previous_status == "delivered":
@@ -182,6 +205,10 @@ def admin_update_order_status(
                     payment.paid_at = now
 
     order.order_status = new_status
+    if new_status != "cancelled":
+        for item in order.items:
+            if item.item_status != "cancelled":
+                item.item_status = new_status
     db.commit()
     db.refresh(order)
 

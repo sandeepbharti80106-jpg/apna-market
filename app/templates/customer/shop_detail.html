@@ -28,6 +28,12 @@
     <p style="margin:0;color:var(--text-muted);font-size:0.95rem;" {% if not shop.description %}data-i18n="shops.default_desc"{% endif %}>
       {{ shop.description or t('shops.default_desc') }}
     </p>
+    {% if shop.address or shop.contact_phone %}
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:0.84rem;color:var(--text-muted);">
+      {% if shop.address %}<span>📍 {{ shop.address }}</span>{% endif %}
+      {% if shop.contact_phone %}<span>📞 {{ shop.contact_phone }}</span>{% endif %}
+    </div>
+    {% endif %}
   </div>
 </section>
 
@@ -86,6 +92,10 @@
     </div>
 
     <a href="/products/{{ product.id }}" class="product-card-title" data-i18n-product-name="{{ product.name }}">{{ tp(product.name) }}</a>
+
+    <a href="/shops/{{ shop.id }}" class="product-shop-pill">
+      <span data-i18n="shops.store_label">{{ t('shops.store_label') }}</span>: {{ shop.name }}
+    </a>
 
     <div style="font-size:0.78rem;">
       {% if product.stock_quantity > 0 %}

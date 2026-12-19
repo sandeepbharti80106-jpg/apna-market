@@ -2,12 +2,14 @@
 
 from fastapi import Depends, HTTPException, Request, status
 
-from app.dependencies.auth import get_current_admin, get_current_customer
+from app.dependencies.auth import get_current_admin, get_current_customer, get_current_shopkeeper
+from app.models.shopkeeper import Shopkeeper
 from app.models.user import AdminUser, User
 from app.utils.security import (
     ADMIN_COOKIE_NAME,
     CSRF_COOKIE_NAME,
     CUSTOMER_COOKIE_NAME,
+    SHOPKEEPER_COOKIE_NAME,
     verify_csrf_token,
 )
 
@@ -25,6 +27,7 @@ def require_csrf(request: Request) -> None:
 
     has_session_cookie = bool(
         request.cookies.get(CUSTOMER_COOKIE_NAME)
+        or request.cookies.get(SHOPKEEPER_COOKIE_NAME)
         or request.cookies.get(ADMIN_COOKIE_NAME)
     )
     if not has_session_cookie:
@@ -45,6 +48,14 @@ def require_customer(
 ) -> User:
     """Dependency requiring an authenticated customer plus CSRF validation."""
     return customer
+
+
+def require_shopkeeper(
+    _: None = Depends(require_csrf),
+    shopkeeper: Shopkeeper = Depends(get_current_shopkeeper),
+) -> Shopkeeper:
+    """Dependency requiring an authenticated, approved shopkeeper plus CSRF validation."""
+    return shopkeeper
 
 
 def require_admin(

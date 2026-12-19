@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Verify Shopkeeper Email — Apna Market</title>
+  <link rel="stylesheet" href="/static/admin/css/admin.css?v=20261219">
+</head>
+<body
+  data-auth-role="guest"
+  data-portal-session="/api/shopkeeper/auth/session"
+  data-portal-login="/shopkeeper/login"
+  data-portal-home="/shopkeeper/dashboard"
+>
+  <div class="admin-login-box">
+    <h1 style="margin:0 0 6px;font-size:1.35rem;">Verify Shopkeeper Email</h1>
+    <p style="margin:0 0 16px;font-size:0.86rem;color:var(--admin-muted);">
+      Enter the 6-digit OTP sent to your email. After verification, an Administrator reviews your application.
+    </p>
+
+    <div id="sk-verify-alert" class="alert" style="display:none;"></div>
+
+    <form id="sk-verify-form">
+      <div class="form-field">
+        <label for="skv-email">Email *</label>
+        <input id="skv-email" class="form-control" type="email" required value="{{ prefill_email or '' }}">
+      </div>
+      <div class="form-field">
+        <label for="skv-otp">6-Digit OTP *</label>
+        <input id="skv-otp" class="form-control" type="text" maxlength="6" pattern="\d{6}" required placeholder="123456">
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Verify Email</button>
+    </form>
+
+    <button type="button" id="sk-resend-btn" class="btn btn-outline" style="width:100%;margin-top:10px;">Resend OTP</button>
+
+    <p style="margin:14px 0 0;text-align:center;font-size:0.84rem;">
+      <a href="/shopkeeper/login" style="color:var(--admin-primary);font-weight:600;">Go to Shopkeeper Sign In</a>
+    </p>
+  </div>
+
+  <script src="/static/admin/js/admin.js?v=20261219"></script>
+  <script>
+    const box = document.getElementById("sk-verify-alert");
+    document.getElementById("sk-verify-form").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      box.style.display = "none";
+      try {
+        const res = await window.AdminApp.adminFetch("/api/shopkeeper/auth/verify-email", {
+          method: "POST",
+          body: JSON.stringify({
+            email: document.getElementById("skv-email").value,
+            otp: document.getElementById("skv-otp").value
+          })
+        });
+        box.className = "alert alert-success";
+        box.textContent = res.message;
+        box.style.display = "block";
+      } catch (err) {
+        box.className = "alert alert-error";
+        box.textContent = err.message;
+        box.style.display = "block";
+      }
+    });
+
+    document.getElementById("sk-resend-btn").addEventListener("click", async function () {
+      const email = document.getElementById("skv-email").value.trim();
+      if (!email) {
+        box.className = "alert alert-error";
+        box.textContent = "Enter your email first.";
+        box.style.display = "block";
+        return;
+      }
+      try {
+        const res = await window.AdminApp.adminFetch("/api/shopkeeper/auth/resend-otp", {
+          method: "POST",
+          body: JSON.stringify({ email: email, purpose: "email_verification" })
+        });
+        box.className = "alert alert-success";
+        box.textContent = res.message;
+        box.style.display = "block";
+      } catch (err) {
+        box.className = "alert alert-error";
+        box.textContent = err.message;
+        box.style.display = "block";
+      }
+    });
+  </script>
+</body>
+</html>

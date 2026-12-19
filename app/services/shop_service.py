@@ -3,13 +3,41 @@
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, or_
+from sqlalchemy import and_, exists, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.category import Category
 from app.models.product import Product
 from app.models.shop import Shop
+from app.models.shopkeeper import Shopkeeper
+from app.models.user import User
 from app.utils.helpers import slugify
+
+
+def visible_shop_clause():
+    """SQLAlchemy expression matching storefront-visible shops (approved, active, non-deleted, approved owner)."""
+    approved_owner_exists = exists().where(
+        Shopkeeper.id == Shop.shopkeeper_id,
+        Shopkeeper.is_deleted.is_(False),
+        Shopkeeper.approval_status == "approved",
+        User.id == Shopkeeper.user_id,
+        User.is_active.is_(True),
+        User.is_deleted.is_(False),
+    )
+    return and_(
+        Shop.is_active.is_(True),
+        Shop.is_deleted.is_(False),
+        Shop.approval_status == "approved",
+        or_(Shop.shopkeeper_id.is_(None), approved_owner_exists),
+    )
+
+
+def product_visible_shop_clause():
+    """Allow unassigned house products or products in approved, active storefront shops."""
+    return or_(
+        Product.shop_id.is_(None),
+        visible_shop_clause(),
+    )
 
 
 def _unique_shop_slug(db: Session, base_slug: str, exclude_id: int | None = None) -> str:
@@ -54,15 +82,24 @@ def _all_product_counts_by_shop(db: Session, shop_ids: list[int]) -> dict[int, i
 
 
 def serialize_shop(shop: Shop, *, product_count: int = 0) -> dict:
+    owner_name = None
+    if shop.shopkeeper and shop.shopkeeper.user and not shop.shopkeeper.is_deleted:
+        owner_name = shop.shopkeeper.user.full_name
     return {
         "id": shop.id,
+        "shopkeeper_id": shop.shopkeeper_id,
+        "owner_name": owner_name,
         "name": shop.name,
         "slug": shop.slug,
         "description": shop.description,
         "logo_url": shop.logo_url,
         "display_logo_url": shop.display_logo_url,
+        "contact_email": shop.contact_email,
+        "contact_phone": shop.contact_phone,
+        "address": shop.address,
         "category_id": shop.category_id,
         "category_name": shop.category.name if shop.category else None,
+        "approval_status": shop.approval_status,
         "product_count": product_count,
         "is_active": bool(shop.is_active),
         "created_at": shop.created_at,
@@ -78,14 +115,16 @@ def get_active_shops(
     page: int = 1,
     page_size: int = 24,
 ) -> tuple[list[Shop], dict[int, int], int]:
-    """Return active non-deleted shops within active categories, optionally filtered & paginated."""
+    """Return active approved non-deleted shops within active categories."""
     query = (
         db.query(Shop)
         .join(Category, Shop.category_id == Category.id)
-        .options(joinedload(Shop.category))
+        .options(
+            joinedload(Shop.category),
+            joinedload(Shop.shopkeeper).joinedload(Shopkeeper.user),
+        )
         .filter(
-            Shop.is_active.is_(True),
-            Shop.is_deleted.is_(False),
+            visible_shop_clause(),
             Category.is_active.is_(True),
             Category.is_deleted.is_(False),
         )
@@ -109,14 +148,16 @@ def get_active_shops(
 
 
 def get_active_shop_by_ref(db: Session, shop_ref: str) -> Shop | None:
-    """Resolve an active non-deleted shop by numeric ID or URL slug."""
+    """Resolve an active approved non-deleted shop by numeric ID or URL slug."""
     base_q = (
         db.query(Shop)
         .join(Category, Shop.category_id == Category.id)
-        .options(joinedload(Shop.category))
+        .options(
+            joinedload(Shop.category),
+            joinedload(Shop.shopkeeper).joinedload(Shopkeeper.user),
+        )
         .filter(
-            Shop.is_active.is_(True),
-            Shop.is_deleted.is_(False),
+            visible_shop_clause(),
             Category.is_active.is_(True),
             Category.is_deleted.is_(False),
         )
@@ -141,7 +182,12 @@ def get_shop_products(
 
     query = (
         db.query(Product)
-        .options(joinedload(Product.images), joinedload(Product.category), joinedload(Product.shop))
+        .options(
+            joinedload(Product.images),
+            joinedload(Product.category),
+            joinedload(Product.shop).joinedload(Shop.category),
+            joinedload(Product.shop).joinedload(Shop.shopkeeper).joinedload(Shopkeeper.user),
+        )
         .filter(
             Product.shop_id == shop_id,
             Product.is_active.is_(True),
@@ -177,10 +223,14 @@ def admin_list_shops(
     q: str | None = None,
     category_id: int | None = None,
     status_filter: str | None = None,
+    approval_status: str | None = None,
 ) -> tuple[list[Shop], dict[int, int]]:
     query = (
         db.query(Shop)
-        .options(joinedload(Shop.category))
+        .options(
+            joinedload(Shop.category),
+            joinedload(Shop.shopkeeper).joinedload(Shopkeeper.user),
+        )
         .filter(Shop.is_deleted.is_(False))
     )
     if q and q.strip():
@@ -192,6 +242,8 @@ def admin_list_shops(
         query = query.filter(Shop.is_active.is_(True))
     elif status_filter == "inactive":
         query = query.filter(Shop.is_active.is_(False))
+    if approval_status in ("pending", "approved", "suspended"):
+        query = query.filter(Shop.approval_status == approval_status)
 
     shops = query.order_by(Shop.id.desc()).all()
     counts = _all_product_counts_by_shop(db, [s.id for s in shops])
@@ -206,6 +258,9 @@ def admin_create_shop(
     slug: str | None = None,
     description: str | None = None,
     logo_url: str | None = None,
+    contact_email: str | None = None,
+    contact_phone: str | None = None,
+    address: str | None = None,
     is_active: bool = True,
 ) -> Shop:
     cat = (
@@ -231,7 +286,11 @@ def admin_create_shop(
         slug=unique_slug,
         description=(description.strip() if description and description.strip() else None),
         logo_url=(logo_url.strip() if logo_url and logo_url.strip() else None),
+        contact_email=(contact_email.strip() if contact_email and contact_email.strip() else None),
+        contact_phone=(contact_phone.strip() if contact_phone and contact_phone.strip() else None),
+        address=(address.strip() if address and address.strip() else None),
         category_id=cat.id,
+        approval_status="approved",
         is_active=bool(is_active),
     )
     db.add(shop)
@@ -243,7 +302,10 @@ def admin_create_shop(
 def admin_update_shop(db: Session, shop_id: int, updates: dict) -> Shop:
     shop = (
         db.query(Shop)
-        .options(joinedload(Shop.category))
+        .options(
+            joinedload(Shop.category),
+            joinedload(Shop.shopkeeper).joinedload(Shopkeeper.user),
+        )
         .filter(Shop.id == shop_id, Shop.is_deleted.is_(False))
         .first()
     )

@@ -1,0 +1,123 @@
+{% extends "shopkeeper/base.html" %}
+{% block title %}My Products — Shopkeeper Portal{% endblock %}
+{% block page_heading %}My Products &amp; Stock{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-header">
+    <form method="get" action="/shopkeeper/products" class="admin-filter-form">
+      <input class="form-control admin-filter-input" type="search" name="q" value="{{ q or '' }}" placeholder="Search name or SKU...">
+      <select class="form-control admin-filter-select" name="category_id">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+        <option value="{{ cat.id }}" {% if selected_category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+        {% endfor %}
+      </select>
+      <select class="form-control admin-filter-select" name="shop_id">
+        <option value="">All My Shops</option>
+        {% for shop in shops %}
+        <option value="{{ shop.id }}" {% if selected_shop_id == shop.id %}selected{% endif %}>{{ shop.name }}</option>
+        {% endfor %}
+      </select>
+      <select class="form-control admin-filter-select" name="stock_status">
+        <option value="">All Stock States</option>
+        <option value="in_stock" {% if selected_stock_status == 'in_stock' %}selected{% endif %}>In Stock</option>
+        <option value="low_stock" {% if selected_stock_status == 'low_stock' %}selected{% endif %}>Low Stock</option>
+        <option value="out_of_stock" {% if selected_stock_status == 'out_of_stock' %}selected{% endif %}>Out of Stock</option>
+        <option value="inactive" {% if selected_stock_status == 'inactive' %}selected{% endif %}>Inactive</option>
+      </select>
+      <button type="submit" class="btn btn-outline btn-sm">Filter</button>
+    </form>
+    <a href="/shopkeeper/products/add" class="btn btn-primary">+ Add Product</a>
+  </div>
+
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>SKU</th>
+          <th>Shop / Category</th>
+          <th>Selling Price (₹)</th>
+          <th>Stock</th>
+          <th>Quick Save</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for prod in products %}
+        <tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <img src="{{ prod.primary_image_url }}" alt="{{ prod.name }}" style="width:42px;height:42px;border-radius:6px;object-fit:cover;border:1px solid var(--admin-border);" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
+              <div>
+                <strong>{{ prod.name }}</strong>
+                <div style="font-size:0.76rem;color:var(--admin-muted);">MRP {{ format_inr(prod.original_price) }} ({{ prod.discount_percentage }}% off)</div>
+              </div>
+            </div>
+          </td>
+          <td>{{ prod.sku }}</td>
+          <td>
+            <div>{{ prod.shop.name if prod.shop else '-' }}</div>
+            <span class="pill pill-slate">{{ prod.category.name if prod.category else '-' }}</span>
+          </td>
+          <td>
+            <input type="number" step="0.01" min="0" class="form-control quick-inline-input" id="qp-{{ prod.id }}" value="{{ prod.discounted_price }}">
+          </td>
+          <td>
+            <input type="number" min="0" class="form-control quick-inline-input" id="qs-{{ prod.id }}" value="{{ prod.stock_quantity }}">
+          </td>
+          <td>
+            <button type="button" class="btn btn-primary btn-sm" onclick="quickSaveProduct({{ prod.id }})">Save</button>
+          </td>
+          <td>
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleMyProduct({{ prod.id }})">
+              {% if prod.is_active %}<span class="pill pill-green">Active</span>{% else %}<span class="pill pill-red">Hidden</span>{% endif %}
+            </button>
+          </td>
+          <td style="white-space:nowrap;">
+            <a href="/shopkeeper/products/{{ prod.id }}/edit" class="btn btn-outline btn-sm">Edit</a>
+            <button type="button" class="btn btn-danger btn-sm" onclick="deleteMyProduct({{ prod.id }})">Delete</button>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="color:var(--admin-muted);">No products match your search criteria.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function quickSaveProduct(id) {
+  try {
+    await window.AdminApp.adminFetch("/api/shopkeeper/products/" + id + "/quick", {
+      method: "PATCH",
+      body: JSON.stringify({
+        discounted_price: document.getElementById("qp-" + id).value,
+        stock_quantity: Number(document.getElementById("qs-" + id).value)
+      })
+    });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+}
+
+async function toggleMyProduct(id) {
+  try {
+    await window.AdminApp.adminFetch("/api/shopkeeper/products/" + id + "/toggle", { method: "PATCH" });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+}
+
+async function deleteMyProduct(id) {
+  if (!confirm("Delete this product?")) return;
+  try {
+    await window.AdminApp.adminFetch("/api/shopkeeper/products/" + id, { method: "DELETE" });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,163 @@
+{% extends "shopkeeper/base.html" %}
+{% block title %}Shop Orders — Shopkeeper Portal{% endblock %}
+{% block page_heading %}Shop-Wise Orders &amp; Fulfillment{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-header">
+    <form method="get" action="/shopkeeper/orders" class="admin-filter-form">
+      <select class="form-control admin-filter-select" name="order_status">
+        <option value="">All Fulfillment Statuses</option>
+        {% for st in ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'] %}
+        <option value="{{ st }}" {% if selected_status == st %}selected{% endif %}>{{ st|title }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-outline btn-sm">Filter</button>
+    </form>
+  </div>
+
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Order #</th>
+          <th>Customer &amp; Delivery Info</th>
+          <th>My Ordered Products</th>
+          <th>Shop Subtotal</th>
+          <th>Payment</th>
+          <th>Fulfillment Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ord in orders %}
+        <tr>
+          <td>
+            <strong>{{ ord.order_number }}</strong>
+            <div style="font-size:0.78rem;color:var(--admin-muted);">{{ ord.created_at.strftime('%d %b %Y %H:%M') }}</div>
+          </td>
+          <td>
+            <strong>{{ ord.shipping_full_name }}</strong> ({{ ord.masked_shipping_mobile }})
+            <div style="font-size:0.8rem;color:var(--admin-muted);max-width:240px;">{{ ord.shipping_address }}</div>
+          </td>
+          <td>
+            {% for it in ord.items %}
+            <div style="font-size:0.84rem;">
+              <strong>{{ it.product_name }}</strong> × {{ it.quantity }}
+              <span style="color:var(--admin-muted);">({{ format_inr(it.unit_price) }} = {{ format_inr(it.line_total) }})</span>
+            </div>
+            {% endfor %}
+          </td>
+          <td><strong>{{ format_inr(ord.vendor_subtotal) }}</strong></td>
+          <td>
+            {{ ord.payment_method|upper }}<br>
+            <span class="pill pill-blue">{{ ord.payment_status }}</span>
+          </td>
+          <td>
+            <span class="pill {% if ord.vendor_status == 'delivered' %}pill-green{% elif ord.vendor_status == 'cancelled' %}pill-red{% else %}pill-amber{% endif %}">
+              {{ ord.vendor_status }}
+            </span>
+          </td>
+          <td>
+            {% if ord.vendor_status not in ['cancelled', 'delivered'] %}
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <select class="form-control admin-order-select" id="sk-ord-sel-{{ ord.order_id }}">
+                {% for st in ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'] %}
+                <option value="{{ st }}" {% if ord.vendor_status == st %}selected{% endif %}>{{ st|title }}</option>
+                {% endfor %}
+              </select>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                onclick="skUpdateOrderStatus({{ ord.order_id }}, '{{ ord.order_number }}', '{{ ord.masked_shipping_mobile }}')"
+              >Save</button>
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                onclick="skSendDeliveryOtp({{ ord.order_id }})"
+              >Send OTP</button>
+            </div>
+            {% else %}
+            <span style="font-size:0.82rem;color:var(--admin-muted);">{{ ord.vendor_status|title }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" style="color:var(--admin-muted);">No orders containing your shop's products yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div id="sk-deliv-modal" class="admin-modal-backdrop">
+  <div class="panel admin-modal-panel" style="max-width:440px;">
+    <div class="panel-header">
+      <h2 class="panel-title">Confirm Delivery via Customer OTP</h2>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeSkOtpModal()">✕</button>
+    </div>
+    <p id="sk-deliv-desc" style="font-size:0.9rem;color:var(--admin-muted);margin:0 0 12px;"></p>
+    <div id="sk-deliv-alert" class="alert" style="display:none;"></div>
+    <form id="sk-deliv-form">
+      <input type="hidden" id="sk-deliv-order-id">
+      <div class="form-field">
+        <label for="sk-deliv-otp">Customer 6-Digit Delivery OTP *</label>
+        <input id="sk-deliv-otp" class="form-control" type="text" maxlength="6" pattern="\d{6}" required placeholder="123456">
+      </div>
+      <button type="submit" class="btn btn-primary">Verify OTP &amp; Mark Delivered</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function closeSkOtpModal() {
+  document.getElementById("sk-deliv-modal").style.display = "none";
+}
+
+async function skSendDeliveryOtp(orderId) {
+  try {
+    const res = await window.AdminApp.adminFetch("/api/shopkeeper/orders/" + orderId + "/send-delivery-otp", { method: "POST" });
+    alert(res.message);
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+}
+
+async function skUpdateOrderStatus(orderId, orderNum, maskedPhone) {
+  const newStatus = document.getElementById("sk-ord-sel-" + orderId).value;
+  if (newStatus === "delivered") {
+    document.getElementById("sk-deliv-order-id").value = String(orderId);
+    document.getElementById("sk-deliv-desc").textContent = "Enter the customer OTP for " + orderNum + " (" + maskedPhone + ").";
+    document.getElementById("sk-deliv-modal").style.display = "flex";
+    return;
+  }
+  try {
+    await window.AdminApp.adminFetch("/api/shopkeeper/orders/" + orderId + "/status", {
+      method: "PATCH",
+      body: JSON.stringify({ order_status: newStatus })
+    });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+}
+
+document.getElementById("sk-deliv-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const orderId = document.getElementById("sk-deliv-order-id").value;
+  const otp = document.getElementById("sk-deliv-otp").value;
+  const errBox = document.getElementById("sk-deliv-alert");
+  errBox.style.display = "none";
+  try {
+    await window.AdminApp.adminFetch("/api/shopkeeper/orders/" + orderId + "/status", {
+      method: "PATCH",
+      body: JSON.stringify({ order_status: "delivered", delivery_otp: otp })
+    });
+    window.location.reload();
+  } catch (err) {
+    errBox.className = "alert alert-error";
+    errBox.textContent = err.message;
+    errBox.style.display = "block";
+  }
+});
+</script>
+{% endblock %}

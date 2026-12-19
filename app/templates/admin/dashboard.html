@@ -40,6 +40,16 @@
     <div class="kpi-label">Low Stock Alerts</div>
     <div class="kpi-value" style="color:var(--admin-danger);">{{ metrics.low_stock_count }}</div>
   </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Active Shops</div>
+    <div class="kpi-value" style="color:var(--admin-primary);">{{ metrics.active_shops }}</div>
+    <div class="kpi-sub"><a href="/admin/shops">Manage Shops →</a></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Pending Shopkeepers</div>
+    <div class="kpi-value" style="color:var(--admin-warning);">{{ metrics.pending_shopkeepers }}</div>
+    <div class="kpi-sub"><a href="/admin/shopkeepers?approval_status=pending">Review Applications →</a></div>
+  </div>
 </div>
 
 <div class="form-grid-2">

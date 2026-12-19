@@ -38,6 +38,7 @@ class Product(Base, TimestampMixin, SoftDeleteMixin):
         ),
         CheckConstraint("stock_quantity >= 0", name="ck_products_stock_nonneg"),
         Index("ix_products_category_active", "category_id", "is_active", "is_deleted"),
+        Index("ix_products_shop_active", "shop_id", "is_active", "is_deleted"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -101,7 +102,7 @@ class Product(Base, TimestampMixin, SoftDeleteMixin):
 
     @property
     def shop_name(self) -> str | None:
-        if self.shop and not self.shop.is_deleted:
+        if self.shop and self.shop.is_storefront_visible:
             return self.shop.name
         return None
 
@@ -134,6 +135,9 @@ class InventoryTransaction(Base, TimestampMixin):
     )
     admin_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("admin_users.id", ondelete="SET NULL"), nullable=True
+    )
+    shopkeeper_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("shopkeepers.id", ondelete="SET NULL"), nullable=True, index=True
     )
     order_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("orders.id", ondelete="SET NULL"), nullable=True, index=True
