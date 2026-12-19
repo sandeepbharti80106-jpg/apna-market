@@ -16,8 +16,14 @@ from app.schemas.user import (
     CustomerResponse,
     ProfileUpdateRequest,
 )
+from app.services.session_service import revoke_all_user_sessions
 from app.utils.i18n import get_request_language, localize_api_message
-from app.utils.security import hash_password, verify_password
+from app.utils.security import (
+    CUSTOMER_COOKIE_NAME,
+    decode_access_token_ignore_exp,
+    hash_password,
+    verify_password,
+)
 
 router = APIRouter(prefix="/api/profile", tags=["Customer Profile"])
 
@@ -68,6 +74,19 @@ def change_my_password(
         )
 
     customer.password_hash = hash_password(payload.new_password)
+    raw_tok = request.headers.get("authorization", "")
+    if raw_tok.lower().startswith("bearer "):
+        tok = raw_tok[7:].strip()
+    else:
+        tok = request.cookies.get(CUSTOMER_COOKIE_NAME)
+    claims = decode_access_token_ignore_exp(tok) if tok else None
+    current_sid = str(claims["sid"]) if claims and claims.get("sid") else None
+    revoke_all_user_sessions(
+        db,
+        user_id=customer.id,
+        reason="password_changed",
+        exclude_session_id=current_sid,
+    )
     db.commit()
     return {
         "message": localize_api_message(

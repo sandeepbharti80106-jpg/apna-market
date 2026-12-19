@@ -1,4 +1,4 @@
-"""Central model exports so Alembic and SQLAlchemy discover all 19 tables."""
+"""Central model exports so Alembic and SQLAlchemy discover all 20 tables."""
 
 from app.models.banner import Banner
 from app.models.cart import Cart, CartItem
@@ -9,11 +9,12 @@ from app.models.product import InventoryTransaction, Product, ProductImage
 from app.models.shop import Shop
 from app.models.shopkeeper import SHOP_APPROVAL_STATUSES, SHOPKEEPER_APPROVAL_STATUSES, Shopkeeper
 from app.models.store_setting import StoreSetting
-from app.models.user import Address, AdminUser, EmailOTP, User
+from app.models.user import Address, AdminUser, EmailOTP, User, UserSession
 from app.models.wishlist import Wishlist, WishlistItem
 
 __all__ = [
     "User",
+    "UserSession",
     "AdminUser",
     "Shopkeeper",
     "SHOPKEEPER_APPROVAL_STATUSES",

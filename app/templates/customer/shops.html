@@ -1,0 +1,80 @@
+{% extends "customer/base.html" %}
+{% block title %}{{ t('shops.all_shops_title') }}{% endblock %}
+{% block i18n_title_key %}shops.all_shops_title{% endblock %}
+
+{% block content %}
+<div class="catalog-header">
+  <div>
+    <div style="margin-bottom:6px;">
+      <a href="/" class="btn btn-outline btn-sm" data-i18n="shops.back_to_home">{{ t('shops.back_to_home') }}</a>
+    </div>
+    <h1 style="margin:0;font-size:1.75rem;" data-i18n="shops.all_shops_heading">{{ t('shops.all_shops_heading') }}</h1>
+    <p style="margin:4px 0 0;color:var(--text-muted);font-size:0.94rem;" data-i18n="shops.all_shops_subtitle">{{ t('shops.all_shops_subtitle') }}</p>
+    <p
+      style="margin:6px 0 0;color:var(--text-light);font-size:0.86rem;font-weight:600;"
+      data-i18n="shops.shops_found"
+      data-i18n-params='{{ {"total": total}|tojson }}'
+    >{{ t('shops.shops_found', total=total) }}</p>
+  </div>
+
+  <form method="get" action="/shops" class="shop-search-bar shops-filter-bar">
+    <select
+      name="category_id"
+      class="form-control"
+      onchange="this.form.submit()"
+      aria-label="{{ t('shops.filter_by_category') }}"
+      data-i18n-aria-label="shops.filter_by_category"
+    >
+      <option value="" data-i18n="shops.all_categories">{{ t('shops.all_categories') }}</option>
+      {% for cat in categories %}
+      <option value="{{ cat.id }}" {% if selected_category_id == cat.id %}selected{% endif %} data-i18n-category="{{ cat.name }}">
+        {{ tc(cat.name) }}
+      </option>
+      {% endfor %}
+    </select>
+
+    <input
+      type="search"
+      name="q"
+      value="{{ shop_q or '' }}"
+      class="form-control"
+      placeholder="{{ t('shops.search_shops') }}"
+      data-i18n-placeholder="shops.search_shops"
+    >
+    <button type="submit" class="btn btn-primary btn-sm" data-i18n="shops.search_btn">{{ t('shops.search_btn') }}</button>
+    {% if shop_q or selected_category_id %}
+    <a href="/shops" class="btn btn-outline btn-sm" data-i18n="shops.clear_search">{{ t('shops.clear_search') }}</a>
+    {% endif %}
+  </form>
+</div>
+
+<section class="category-showcase shop-showcase" id="all-shops-directory" aria-label="{{ t('shops.all_shops_heading') }}" data-i18n-aria-label="shops.all_shops_heading">
+  {% if shops %}
+  <div class="shops-showcase-grid">
+    {% for shop in shops %}
+    {% set loop_idx = loop.index0 %}
+    {% include "customer/_shop_tile.html" %}
+    {% endfor %}
+  </div>
+
+  {% if total_pages > 1 %}
+  <div class="catalog-pagination" style="margin-top:20px;">
+    {% for p in range(1, total_pages + 1) %}
+    <a
+      href="/shops?page={{ p }}{% if selected_category_id %}&category_id={{ selected_category_id }}{% endif %}{% if shop_q %}&q={{ shop_q }}{% endif %}"
+      class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-outline{% endif %}"
+    >{{ p }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="empty-state" style="padding:28px 16px;">
+    <h3 style="margin:0 0 6px;" data-i18n="shops.no_shops">{{ t('shops.no_shops') }}</h3>
+    <p style="margin:0 0 12px;color:var(--text-muted);" data-i18n="shops.no_shops_desc">{{ t('shops.no_shops_desc') }}</p>
+    {% if shop_q or selected_category_id %}
+    <a href="/shops" class="btn btn-primary btn-sm" data-i18n="shops.clear_search">{{ t('shops.clear_search') }}</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

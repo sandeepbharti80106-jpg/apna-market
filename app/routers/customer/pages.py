@@ -13,11 +13,12 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
 from app.database import get_db
-from app.dependencies.auth import get_current_customer_optional
+from app.dependencies.auth import get_current_customer_optional, get_current_shopkeeper_optional
 from app.models.cart import Cart, CartItem
 from app.models.category import Category
 from app.models.order import Order, OrderItem
 from app.models.product import Product
+from app.models.shopkeeper import Shopkeeper
 from app.models.user import Address, User
 from app.models.wishlist import Wishlist
 from app.services.product_service import (
@@ -51,6 +52,9 @@ from app.utils.i18n import (
 from app.utils.security import (
     ADMIN_COOKIE_NAME,
     CUSTOMER_COOKIE_NAME,
+    CUSTOMER_REFRESH_COOKIE_NAME,
+    SHOPKEEPER_COOKIE_NAME,
+    SHOPKEEPER_REFRESH_COOKIE_NAME,
     apply_no_store_headers,
     clear_customer_auth_cookies,
     decrypt_delivery_otp,
@@ -155,10 +159,17 @@ def set_customer_language(payload: _LanguageRequest, response: Response) -> dict
 def _clear_invalid_customer_cookie_if_needed(
     request: Request, response: Response, customer: User | None
 ) -> None:
-    """Clear an invalid/expired customer cookie without disturbing active admin sessions."""
-    if customer is None and request.cookies.get(CUSTOMER_COOKIE_NAME):
-        has_admin_cookie = bool(request.cookies.get(ADMIN_COOKIE_NAME))
-        clear_customer_auth_cookies(response, include_csrf=not has_admin_cookie)
+    """Clear an invalid/expired customer cookie without disturbing active admin/shopkeeper sessions."""
+    if customer is None and (
+        request.cookies.get(CUSTOMER_COOKIE_NAME)
+        or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
+    ):
+        has_other_cookie = bool(
+            request.cookies.get(ADMIN_COOKIE_NAME)
+            or request.cookies.get(SHOPKEEPER_COOKIE_NAME)
+            or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
+        )
+        clear_customer_auth_cookies(response, include_csrf=not has_other_cookie)
 
 
 def _render_customer_page(
@@ -196,9 +207,16 @@ def customer_home_page(
     request: Request,
     db: Session = Depends(get_db),
     customer: User | None = Depends(get_current_customer_optional),
+    shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
 ):
+    if not customer:
+        if shopkeeper:
+            return _redirect_customer("/shopkeeper/dashboard", request=request, customer=None)
+        ctx = _base_context(request, db, None, auth_page_role="guest")
+        return _render_customer_page(request, "customer/register.html", ctx, customer=None)
+
     banners = get_active_banners(db)
-    shops, shop_counts, _ = get_active_shops(db, page_size=50)
+    shops, shop_counts, shop_total = get_active_shops(db, page=1, page_size=2)
     sections = get_homepage_category_sections(db, per_category_limit=12)
     ctx = _base_context(request, db, customer, active_nav="home")
     ctx.update(
@@ -206,6 +224,7 @@ def customer_home_page(
             "banners": banners,
             "shops": shops,
             "shop_counts": shop_counts,
+            "shop_total": shop_total,
             "category_sections": sections,
         }
     )
@@ -373,6 +392,48 @@ def customer_category_page(
     return _render_customer_page(request, "customer/products.html", ctx, customer=customer)
 
 
+@router.get("/shops", response_class=HTMLResponse)
+def customer_all_shops_page(
+    request: Request,
+    category_id: str | None = Query(default=None),
+    q: str | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    parsed_cat_id = int(category_id) if category_id and category_id.isdigit() else None
+    page_size = 24
+    shops, shop_counts, total = get_active_shops(
+        db,
+        category_id=parsed_cat_id,
+        q=q,
+        page=page,
+        page_size=page_size,
+    )
+    total_pages = max(1, math.ceil(total / page_size))
+    categories = get_active_categories(db)
+    ctx = _base_context(
+        request,
+        db,
+        customer,
+        active_nav="shops",
+        active_category_id=parsed_cat_id,
+    )
+    ctx.update(
+        {
+            "shops": shops,
+            "shop_counts": shop_counts,
+            "total": total,
+            "page": page,
+            "total_pages": total_pages,
+            "categories": categories,
+            "selected_category_id": parsed_cat_id,
+            "shop_q": (q or "").strip(),
+        }
+    )
+    return _render_customer_page(request, "customer/shops.html", ctx, customer=customer)
+
+
 @router.get("/shops/{shop_ref}", response_class=HTMLResponse)
 @router.get("/shops/{shop_ref}/products", response_class=HTMLResponse)
 def customer_shop_detail_page(
@@ -441,9 +502,12 @@ def customer_login_page(
     request: Request,
     db: Session = Depends(get_db),
     customer: User | None = Depends(get_current_customer_optional),
+    shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
 ):
     if customer:
         return _redirect_customer("/", request=request, customer=customer)
+    if shopkeeper:
+        return _redirect_customer("/shopkeeper/dashboard", request=request, customer=None)
     ctx = _base_context(request, db, None, auth_page_role="guest")
     return _render_customer_page(request, "customer/login.html", ctx, customer=None)
 
@@ -453,9 +517,12 @@ def customer_register_page(
     request: Request,
     db: Session = Depends(get_db),
     customer: User | None = Depends(get_current_customer_optional),
+    shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
 ):
     if customer:
         return _redirect_customer("/", request=request, customer=customer)
+    if shopkeeper:
+        return _redirect_customer("/shopkeeper/dashboard", request=request, customer=None)
     ctx = _base_context(request, db, None, auth_page_role="guest")
     return _render_customer_page(request, "customer/register.html", ctx, customer=None)
 
@@ -466,9 +533,12 @@ def customer_verify_email_page(
     email: str | None = Query(default=None),
     db: Session = Depends(get_db),
     customer: User | None = Depends(get_current_customer_optional),
+    shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
 ):
     if customer and customer.is_email_verified:
         return _redirect_customer("/", request=request, customer=customer)
+    if not customer and shopkeeper:
+        return _redirect_customer("/shopkeeper/dashboard", request=request, customer=None)
     ctx = _base_context(
         request,
         db,
@@ -484,9 +554,12 @@ def customer_forgot_password_page(
     request: Request,
     db: Session = Depends(get_db),
     customer: User | None = Depends(get_current_customer_optional),
+    shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
 ):
     if customer:
         return _redirect_customer("/", request=request, customer=customer)
+    if shopkeeper:
+        return _redirect_customer("/shopkeeper/dashboard", request=request, customer=None)
     ctx = _base_context(request, db, None, auth_page_role="guest")
     return _render_customer_page(request, "customer/forgot_password.html", ctx, customer=None)
 

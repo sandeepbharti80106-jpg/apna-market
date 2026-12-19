@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     CSRF_SECRET_KEY: str = Field(default="dev-only-insecure-csrf-key-change-in-env")
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 30
     ADMIN_TOKEN_EXPIRE_MINUTES: int = 120
     COOKIE_SECURE: bool = False
     COOKIE_SAMESITE: str = "lax"

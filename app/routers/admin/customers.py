@@ -11,6 +11,7 @@ from app.models.user import AdminUser, User
 from app.schemas.admin import CustomerStatusUpdateRequest
 from app.schemas.order import OrderResponse
 from app.schemas.user import CustomerResponse
+from app.services.session_service import revoke_all_user_sessions
 
 router = APIRouter(prefix="/api/admin/customers", tags=["Admin Customers"])
 
@@ -75,6 +76,8 @@ def admin_toggle_customer_status(
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found.")
     user.is_active = payload.is_active
+    if not payload.is_active:
+        revoke_all_user_sessions(db, user_id=user.id, reason="account_deactivated")
     db.commit()
     db.refresh(user)
     return user

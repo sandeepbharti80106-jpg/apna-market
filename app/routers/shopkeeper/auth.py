@@ -1,6 +1,7 @@
 """Shopkeeper authentication REST API routes (/api/shopkeeper/auth/*)."""
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -16,49 +17,45 @@ from app.schemas.user import (
     VerifyEmailRequest,
 )
 from app.services.auth_service import (
-    authenticate_shopkeeper,
+    authenticate_shopkeeper_session,
     register_shopkeeper,
     request_shopkeeper_password_reset,
     resend_shopkeeper_otp,
     reset_shopkeeper_password,
     verify_shopkeeper_email,
 )
+from app.services.session_service import (
+    apply_role_auth_cookies,
+    refresh_persistent_session,
+    revoke_session_by_tokens,
+)
 from app.utils.rate_limit import rate_limit
 from app.utils.security import (
     ADMIN_COOKIE_NAME,
-    CSRF_COOKIE_NAME,
     CUSTOMER_COOKIE_NAME,
+    CUSTOMER_REFRESH_COOKIE_NAME,
     SHOPKEEPER_COOKIE_NAME,
+    SHOPKEEPER_REFRESH_COOKIE_NAME,
     apply_no_store_headers,
     clear_shopkeeper_auth_cookies,
-    generate_csrf_token,
 )
 
 router = APIRouter(prefix="/api/shopkeeper/auth", tags=["Shopkeeper Auth"])
 
 
-def _set_shopkeeper_cookies(response: Response, token: str) -> str:
-    csrf_token = generate_csrf_token()
-    max_age = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
-    response.set_cookie(
-        key=SHOPKEEPER_COOKIE_NAME,
-        value=token,
-        httponly=True,
-        secure=settings.COOKIE_SECURE,
-        samesite=settings.COOKIE_SAMESITE,
-        max_age=max_age,
-        path="/",
+class _ShopkeeperRefreshRequest(BaseModel):
+    refresh_token: str | None = None
+
+
+def _set_shopkeeper_cookies(
+    response: Response, token: str, *, refresh_token: str | None = None
+) -> str:
+    return apply_role_auth_cookies(
+        response,
+        role="shopkeeper",
+        access_token=token,
+        refresh_token=refresh_token,
     )
-    response.set_cookie(
-        key=CSRF_COOKIE_NAME,
-        value=csrf_token,
-        httponly=False,
-        secure=settings.COOKIE_SECURE,
-        samesite=settings.COOKIE_SAMESITE,
-        max_age=max_age,
-        path="/",
-    )
-    return csrf_token
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
@@ -113,12 +110,18 @@ def api_shopkeeper_resend_otp(
 @router.post("/login")
 def api_shopkeeper_login(
     payload: ShopkeeperLoginRequest,
+    request: Request,
     response: Response,
     db: Session = Depends(get_db),
     _: None = Depends(rate_limit("shopkeeper_login", max_requests=15, window_seconds=60)),
 ) -> dict:
-    sk, token = authenticate_shopkeeper(db, payload)
-    csrf_token = _set_shopkeeper_cookies(response, token)
+    sk, token, refresh_token = authenticate_shopkeeper_session(
+        db,
+        payload,
+        user_agent=request.headers.get("user-agent"),
+        ip_address=request.client.host if request.client else None,
+    )
+    csrf_token = _set_shopkeeper_cookies(response, token, refresh_token=refresh_token)
     apply_no_store_headers(response)
     return {
         "message": "Shopkeeper login successful.",
@@ -137,14 +140,82 @@ def api_shopkeeper_login(
     }
 
 
-@router.post("/logout")
-def api_shopkeeper_logout(request: Request, response: Response) -> dict:
-    has_other_session = bool(
-        request.cookies.get(CUSTOMER_COOKIE_NAME) or request.cookies.get(ADMIN_COOKIE_NAME)
+@router.post("/refresh")
+def api_shopkeeper_refresh(
+    request: Request,
+    response: Response,
+    payload: _ShopkeeperRefreshRequest | None = Body(default=None),
+    db: Session = Depends(get_db),
+) -> dict:
+    raw_refresh = (
+        payload.refresh_token if payload and payload.refresh_token else None
+    ) or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
+    refreshed = refresh_persistent_session(
+        db,
+        raw_refresh_token=raw_refresh,
+        expected_role="shopkeeper",
+        user_agent=request.headers.get("user-agent"),
+        ip_address=request.client.host if request.client else None,
     )
-    clear_shopkeeper_auth_cookies(response, include_csrf=not has_other_session)
+    if refreshed is None or refreshed[2] is None:
+        has_other = bool(
+            request.cookies.get(CUSTOMER_COOKIE_NAME)
+            or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
+            or request.cookies.get(ADMIN_COOKIE_NAME)
+        )
+        clear_shopkeeper_auth_cookies(response, include_csrf=not has_other)
+        apply_no_store_headers(response)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Shopkeeper session expired, revoked, or suspended.",
+        )
+    _, _, sk, access_token, new_refresh = refreshed
+    csrf_token = _set_shopkeeper_cookies(
+        response, access_token, refresh_token=new_refresh
+    )
     apply_no_store_headers(response)
-    return {"message": "Shopkeeper logged out successfully.", "redirect_url": "/shopkeeper/login"}
+    return {
+        "authenticated": True,
+        "access_token": access_token,
+        "token_type": "bearer",
+        "role": "shopkeeper",
+        "csrf_token": csrf_token,
+        "shopkeeper": {
+            "id": sk.id,
+            "user_id": sk.user_id,
+            "full_name": sk.user.full_name,
+            "email": sk.user.email,
+            "business_name": sk.business_name,
+            "approval_status": sk.approval_status,
+        },
+    }
+
+
+@router.post("/logout")
+def api_shopkeeper_logout(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> dict:
+    auth_header = request.headers.get("authorization", "")
+    bearer = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else None
+    raw_access = bearer or request.cookies.get(SHOPKEEPER_COOKIE_NAME)
+    raw_refresh = request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
+    revoke_session_by_tokens(
+        db,
+        access_token=raw_access,
+        raw_refresh_token=raw_refresh,
+        role="shopkeeper",
+        reason="shopkeeper_logout",
+    )
+    has_other = bool(
+        request.cookies.get(CUSTOMER_COOKIE_NAME)
+        or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
+        or request.cookies.get(ADMIN_COOKIE_NAME)
+    )
+    clear_shopkeeper_auth_cookies(response, include_csrf=not has_other)
+    apply_no_store_headers(response)
+    return {"message": "Shopkeeper logged out successfully.", "redirect_url": "/"}
 
 
 @router.get("/session")
@@ -154,11 +225,16 @@ def api_shopkeeper_session(
     shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
 ) -> dict:
     apply_no_store_headers(response)
-    if shopkeeper is None and request.cookies.get(SHOPKEEPER_COOKIE_NAME):
-        has_other_session = bool(
-            request.cookies.get(CUSTOMER_COOKIE_NAME) or request.cookies.get(ADMIN_COOKIE_NAME)
+    if shopkeeper is None and (
+        request.cookies.get(SHOPKEEPER_COOKIE_NAME)
+        or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
+    ):
+        has_other = bool(
+            request.cookies.get(CUSTOMER_COOKIE_NAME)
+            or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
+            or request.cookies.get(ADMIN_COOKIE_NAME)
         )
-        clear_shopkeeper_auth_cookies(response, include_csrf=not has_other_session)
+        clear_shopkeeper_auth_cookies(response, include_csrf=not has_other)
     return {"authenticated": shopkeeper is not None}
 
 

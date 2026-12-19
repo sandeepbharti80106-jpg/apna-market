@@ -107,15 +107,16 @@ def test_dynamic_shops_crud_storefront_isolation_safe_delete_and_i18n(
     db_session.add_all([cat_veg, cat_hw])
     db_session.commit()
 
-    # Empty state when no shops exist yet
+    # Customer cannot create/edit/delete admin shops
+    cust = _register_customer(client)
+
+    # Authenticated customer sees compact Shop by Store empty state + More Shops link above Shop by Category
     home_empty = client.get("/")
     assert home_empty.status_code == 200
     assert "Shop by Store" in home_empty.text
+    assert "More Shops" in home_empty.text
     assert "No Shops Available" in home_empty.text
     assert home_empty.text.index('id="shop-by-store"') < home_empty.text.index('id="shop-by-category"')
-
-    # Customer cannot create/edit/delete admin shops
-    cust = _register_customer(client)
     assert (
         client.post(
             "/api/admin/shops",
@@ -226,17 +227,26 @@ def test_dynamic_shops_crud_storefront_isolation_safe_delete_and_i18n(
     )
     assert p_hidden_shop.status_code == 201
 
-    # Homepage displays ONLY active shops above Shop by Category
+    # Homepage displays compact Shop by Store (max 2 cards + More Shops) above Shop by Category
     home_html = client.get("/").text
     assert "Fresh Vegetable Shop" in home_html
     assert "Electrical Hardware Shop" in home_html
     assert "Hidden Draft Store" not in home_html
     assert "Visit Shop" in home_html
-    assert 'class="shop-tile"' in home_html
-    assert 'class="category-tile-icon shop-tile-icon"' in home_html
-    assert "shop-visit-btn" in home_html
+    assert 'class="shop-compact-card"' in home_html
+    assert 'id="more-shops-link"' in home_html
+    assert 'href="/shops"' in home_html
     assert 'class="category-tile"' in home_html
     assert home_html.index('id="shop-by-store"') < home_html.index('id="shop-by-category"')
+
+    # Full /shops ("More Shops") page renders the full Shop by Store grid and cards
+    all_shops_html = client.get("/shops").text
+    assert "Fresh Vegetable Shop" in all_shops_html
+    assert "Electrical Hardware Shop" in all_shops_html
+    assert "Hidden Draft Store" not in all_shops_html
+    assert 'class="shop-tile"' in all_shops_html
+    assert 'class="category-tile-icon shop-tile-icon"' in all_shops_html
+    assert "shop-visit-btn" in all_shops_html
 
     css_text = client.get("/static/customer/css/storefront.css").text
     assert "repeat(auto-fill, minmax(210px, 1fr))" in css_text
@@ -296,6 +306,7 @@ def test_dynamic_shops_crud_storefront_isolation_safe_delete_and_i18n(
     client.post("/api/language", json={"language": "hi"})
     hi_home = client.get("/").text
     assert "स्टोर के अनुसार खरीदें" in hi_home
+    assert "और दुकानें देखें →" in hi_home
     assert "दुकान देखें" in hi_home
     assert "Fresh Greens Mart" in hi_home  # Shop name stays intact
     hi_shop = client.get(f"/shops/{s1_id}").text
@@ -304,6 +315,7 @@ def test_dynamic_shops_crud_storefront_isolation_safe_delete_and_i18n(
     client.post("/api/language", json={"language": "mr"})
     mr_home = client.get("/").text
     assert "दुकानानुसार खरेदी करा" in mr_home
+    assert "आणखी दुकाने पहा →" in mr_home
     assert "दुकान पहा" in mr_home
     mr_cat = client.get(f"/categories/{cat_veg.id}").text
     assert "या श्रेणीतील दुकाने" in mr_cat

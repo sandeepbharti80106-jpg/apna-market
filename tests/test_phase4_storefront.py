@@ -53,6 +53,18 @@ def test_homepage_shows_category_icon_grid_and_disables_all_products(
 ) -> None:
     """Verify homepage shows Shop by Category icon grid and removes/disables All Products."""
     cats = _seed_storefront(db_session)
+    client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Storefront Buyer",
+            "email": "sfbuyer@example.com",
+            "mobile_number": "9811100022",
+            "password": "BuyerPass123",
+            "confirm_password": "BuyerPass123",
+        },
+    )
+    client.post("/api/auth/login", json={"email": "sfbuyer@example.com", "password": "BuyerPass123"})
+
     resp = client.get("/")
     assert resp.status_code == 200
     html = resp.text

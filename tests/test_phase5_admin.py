@@ -416,6 +416,18 @@ def test_legacy_local_upload_and_missing_fallback_behavior(
     assert cat_existing.display_image_url == "/uploads/categories/existing.png"
     assert banner_missing.display_image_url == "/static/customer/images/banner-placeholder.svg"
 
+    client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Img Checker",
+            "email": "imgcheck@example.com",
+            "mobile_number": "9800055566",
+            "password": "ImgCheck123",
+            "confirm_password": "ImgCheck123",
+        },
+    )
+    client.post("/api/auth/login", json={"email": "imgcheck@example.com", "password": "ImgCheck123"})
+
     home_html = client.get("/").text
     assert "/uploads/categories/existing.png" in home_html
     assert "/uploads/categories/missing.png" not in home_html

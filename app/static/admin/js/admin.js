@@ -6,7 +6,7 @@
   }
 
   async function adminFetch(url, options) {
-    const opts = Object.assign({ headers: {} }, options || {});
+    const opts = Object.assign({ headers: {}, credentials: "same-origin" }, options || {});
     const method = (opts.method || "GET").toUpperCase();
     const csrf = getCookie("am_csrf_token");
     if (["POST", "PUT", "PATCH", "DELETE"].includes(method) && csrf) {
@@ -16,6 +16,23 @@
       opts.headers["Content-Type"] = "application/json";
     }
     const res = await fetch(url, opts);
+    if (
+      res.status === 401 &&
+      !opts._retriedRefresh &&
+      String(url || "").startsWith("/api/shopkeeper/") &&
+      !String(url || "").startsWith("/api/shopkeeper/auth/")
+    ) {
+      try {
+        const refreshRes = await fetch("/api/shopkeeper/auth/refresh", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: csrf ? { "X-CSRF-Token": csrf } : {},
+        });
+        if (refreshRes.ok) {
+          return adminFetch(url, Object.assign({}, options || {}, { _retriedRefresh: true }));
+        }
+      } catch (_) {}
+    }
     let data = {};
     try { data = await res.json(); } catch (_) { data = {}; }
     if (!res.ok) {
@@ -35,7 +52,7 @@
     try {
       await adminFetch("/api/shopkeeper/auth/logout", { method: "POST" });
     } catch (_) {}
-    window.location.replace("/shopkeeper/login");
+    window.location.replace("/");
   }
 
   function initPortalBackGuard() {

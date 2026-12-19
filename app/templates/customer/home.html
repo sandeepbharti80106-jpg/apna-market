@@ -45,29 +45,58 @@
   {% endif %}
 </section>
 
-<section class="category-showcase shop-showcase" id="shop-by-store" aria-label="{{ t('shops.shop_by_store') }}" data-i18n-aria-label="shops.shop_by_store">
-  <div class="category-showcase-header">
-    <h2 data-i18n="shops.shop_by_store">{{ t('shops.shop_by_store') }}</h2>
-    <p data-i18n="shops.pick_store">{{ t('shops.pick_store') }}</p>
-    {% if not current_customer %}
-    <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
-      <a href="/shopkeeper/register" class="btn btn-outline btn-sm" data-i18n="shops.sell_cta">{{ t('shops.sell_cta') }}</a>
-      <a href="/shopkeeper/login" class="btn btn-outline btn-sm" data-i18n="shops.seller_login">{{ t('shops.seller_login') }}</a>
+<section class="category-showcase shop-showcase shop-showcase-compact" id="shop-by-store" aria-label="{{ t('shops.shop_by_store') }}" data-i18n-aria-label="shops.shop_by_store">
+  <div class="shop-showcase-header">
+    <div>
+      <h2 data-i18n="shops.shop_by_store">{{ t('shops.shop_by_store') }}</h2>
+      <p data-i18n="shops.pick_store">{{ t('shops.pick_store') }}</p>
     </div>
-    {% endif %}
+    <a href="/shops" id="more-shops-link" class="btn btn-outline btn-sm shop-more-btn" data-i18n="shops.more_shops">{{ t('shops.more_shops') }}</a>
   </div>
 
   {% if shops %}
-  <div class="shops-showcase-grid">
-    {% for shop in shops %}
+  <div class="shops-compact-row">
+    {% for shop in shops[:2] %}
     {% set loop_idx = loop.index0 %}
-    {% include "customer/_shop_tile.html" %}
+    {% set visual = get_category_visual(shop.category.name if shop.category else '', shop.slug, loop_idx) %}
+    {% set cat_label = shop.category.name if shop.category else '' %}
+    {% set sp_count = shop_counts.get(shop.id, 0) %}
+    <article class="shop-compact-card" id="shop-card-{{ shop.slug }}">
+      <a
+        href="/shops/{{ shop.id }}"
+        class="shop-compact-logo"
+        style="background: {{ visual.bg }}; box-shadow: 0 8px 18px -6px {{ visual.shadow }};"
+        aria-label="{{ shop.name }}"
+      >
+        <img
+          src="{{ shop.display_logo_url }}"
+          alt="{{ shop.name }}"
+          loading="lazy"
+          onerror="this.onerror=null;this.src='/static/customer/images/shop-placeholder.svg';"
+        >
+      </a>
+
+      <div class="shop-compact-info">
+        <a href="/shops/{{ shop.id }}" class="shop-compact-name">{{ shop.name }}</a>
+        <div class="shop-compact-meta">
+          {% if cat_label %}
+          <span class="shop-cat-badge" data-i18n-category="{{ cat_label }}">{{ tc(cat_label) }}</span>
+          {% endif %}
+          <span
+            class="shop-compact-count"
+            data-i18n="{{ 'home.item_singular' if sp_count == 1 else 'home.item_plural' }}"
+            data-i18n-prefix="{{ sp_count }} "
+          >{{ sp_count }} {{ t('home.item_singular') if sp_count == 1 else t('home.item_plural') }}</span>
+        </div>
+        <a href="/shops/{{ shop.id }}" class="btn btn-primary btn-sm shop-compact-visit" data-i18n="shops.visit_shop">{{ t('shops.visit_shop') }}</a>
+      </div>
+    </article>
     {% endfor %}
   </div>
   {% else %}
-  <div class="empty-state" style="padding:20px 14px;">
-    <h3 style="margin:0 0 6px;" data-i18n="shops.no_shops">{{ t('shops.no_shops') }}</h3>
-    <p style="margin:0;color:var(--text-muted);" data-i18n="shops.no_shops_desc">{{ t('shops.no_shops_desc') }}</p>
+  <div class="empty-state shop-compact-empty">
+    <strong style="display:block;margin-bottom:2px;font-size:0.95rem;" data-i18n="shops.no_shops">{{ t('shops.no_shops') }}</strong>
+    <p style="margin:0;color:var(--text-muted);font-size:0.84rem;" data-i18n="shops.no_shops_desc">{{ t('shops.no_shops_desc') }}</p>
   </div>
   {% endif %}
 </section>

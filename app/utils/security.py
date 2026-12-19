@@ -21,7 +21,9 @@ _password_hasher = PasswordHasher(
 )
 
 CUSTOMER_COOKIE_NAME = "am_customer_token"
+CUSTOMER_REFRESH_COOKIE_NAME = "am_customer_refresh"
 SHOPKEEPER_COOKIE_NAME = "am_shopkeeper_token"
+SHOPKEEPER_REFRESH_COOKIE_NAME = "am_shopkeeper_refresh"
 ADMIN_COOKIE_NAME = "am_admin_token"
 CSRF_COOKIE_NAME = "am_csrf_token"
 
@@ -99,6 +101,59 @@ def decode_access_token(token: str) -> dict[str, Any] | None:
         return None
 
 
+def decode_access_token_ignore_exp(token: str) -> dict[str, Any] | None:
+    """Verify JWT signature while allowing expired tokens solely for session revocation."""
+    try:
+        payload = jwt.decode(
+            token,
+            settings.SECRET_KEY,
+            algorithms=[settings.JWT_ALGORITHM],
+            options={"verify_exp": False},
+        )
+        return payload
+    except jwt.PyJWTError:
+        return None
+
+
+def generate_session_id() -> str:
+    """Generate a high-entropy database session identifier."""
+    return secrets.token_hex(16)
+
+
+def generate_refresh_token(session_id: str) -> str:
+    """Generate a high-entropy opaque refresh token scoped to session_id."""
+    return f"{session_id}.{secrets.token_urlsafe(36)}"
+
+
+def parse_refresh_token(raw_token: str | None) -> tuple[str, str] | None:
+    """Split `<session_id>.<secret>` refresh token safely."""
+    if not raw_token or "." not in raw_token:
+        return None
+    sid, secret_part = raw_token.split(".", 1)
+    sid = sid.strip()
+    secret_part = secret_part.strip()
+    if not sid or not secret_part:
+        return None
+    return sid, secret_part
+
+
+def hash_refresh_token(raw_token: str) -> str:
+    """Compute keyed HMAC-SHA256 digest of a refresh token so plaintext secrets never hit the DB."""
+    return hmac.new(
+        settings.SECRET_KEY.encode("utf-8"),
+        f"refresh:{raw_token}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def verify_refresh_token(raw_token: str, stored_hash: str | None) -> bool:
+    """Constant-time verification of a refresh token against its stored hash."""
+    if not raw_token or not stored_hash:
+        return False
+    expected = hash_refresh_token(raw_token)
+    return hmac.compare_digest(expected, stored_hash)
+
+
 def generate_csrf_token() -> str:
     """Generate a signed CSRF token suitable for double-submit cookie validation."""
     serializer = URLSafeTimedSerializer(settings.CSRF_SECRET_KEY, salt="am-csrf")
@@ -114,7 +169,8 @@ def verify_csrf_token(cookie_token: str | None, submitted_token: str | None) -> 
         return False
     serializer = URLSafeTimedSerializer(settings.CSRF_SECRET_KEY, salt="am-csrf")
     try:
-        serializer.loads(cookie_token, max_age=86400)
+        max_csrf_age = max(86400, settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400)
+        serializer.loads(cookie_token, max_age=max_csrf_age)
         return True
     except BadSignature:
         return False
@@ -174,15 +230,21 @@ def apply_no_store_headers(response: Any) -> Any:
 
 
 def _clear_role_auth_cookies(
-    response: Any, *, token_cookie_name: str, include_csrf: bool = False
+    response: Any,
+    *,
+    token_cookie_name: str,
+    refresh_cookie_name: str | None = None,
+    include_csrf: bool = False,
 ) -> None:
-    response.delete_cookie(
-        key=token_cookie_name,
-        path="/",
-        httponly=True,
-        secure=settings.COOKIE_SECURE,
-        samesite=settings.COOKIE_SAMESITE,
-    )
+    for cookie_key in (token_cookie_name, refresh_cookie_name):
+        if cookie_key:
+            response.delete_cookie(
+                key=cookie_key,
+                path="/",
+                httponly=True,
+                secure=settings.COOKIE_SECURE,
+                samesite=settings.COOKIE_SAMESITE,
+            )
     if include_csrf:
         response.delete_cookie(
             key=CSRF_COOKIE_NAME,
@@ -194,14 +256,20 @@ def _clear_role_auth_cookies(
 
 
 def clear_customer_auth_cookies(response: Any, *, include_csrf: bool = False) -> None:
-    """Clear customer authentication cookie (and optionally shared CSRF cookie) with matching flags."""
+    """Clear customer access/refresh cookies (and optionally CSRF cookie) with matching flags."""
     _clear_role_auth_cookies(
-        response, token_cookie_name=CUSTOMER_COOKIE_NAME, include_csrf=include_csrf
+        response,
+        token_cookie_name=CUSTOMER_COOKIE_NAME,
+        refresh_cookie_name=CUSTOMER_REFRESH_COOKIE_NAME,
+        include_csrf=include_csrf,
     )
 
 
 def clear_shopkeeper_auth_cookies(response: Any, *, include_csrf: bool = False) -> None:
-    """Clear shopkeeper authentication cookie (and optionally shared CSRF cookie) with matching flags."""
+    """Clear shopkeeper access/refresh cookies (and optionally CSRF cookie) with matching flags."""
     _clear_role_auth_cookies(
-        response, token_cookie_name=SHOPKEEPER_COOKIE_NAME, include_csrf=include_csrf
+        response,
+        token_cookie_name=SHOPKEEPER_COOKIE_NAME,
+        refresh_cookie_name=SHOPKEEPER_REFRESH_COOKIE_NAME,
+        include_csrf=include_csrf,
     )

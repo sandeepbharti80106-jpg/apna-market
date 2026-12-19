@@ -6,10 +6,17 @@ from sqlalchemy.orm import Session, joinedload
 from app.database import get_db
 from app.models.shopkeeper import Shopkeeper
 from app.models.user import AdminUser, User
+from app.services.session_service import (
+    queue_cookie_operation,
+    refresh_persistent_session,
+    validate_active_session_sid,
+)
 from app.utils.security import (
     ADMIN_COOKIE_NAME,
     CUSTOMER_COOKIE_NAME,
+    CUSTOMER_REFRESH_COOKIE_NAME,
     SHOPKEEPER_COOKIE_NAME,
+    SHOPKEEPER_REFRESH_COOKIE_NAME,
     decode_access_token,
 )
 
@@ -47,27 +54,90 @@ def get_current_customer_optional(
     request: Request,
     db: Session = Depends(get_db),
 ) -> User | None:
-    """Return active customer from Bearer token or customer cookie, else None."""
-    token = _get_customer_token(request)
-    if not token:
-        return None
-    payload = decode_access_token(token)
-    if not payload or payload.get("role") != "customer":
-        return None
-    sub = payload.get("sub")
-    if not sub or not str(sub).isdigit():
-        return None
-    user = (
-        db.query(User)
-        .filter(
-            User.id == int(sub),
-            User.role == "customer",
-            User.is_active.is_(True),
-            User.is_deleted.is_(False),
+    """Return active customer from Bearer token, cookie, or persistent refresh cookie."""
+    bearer = _extract_bearer_token(request)
+    if bearer:
+        payload = decode_access_token(bearer)
+        if not payload or payload.get("role") != "customer":
+            return None
+        sub = payload.get("sub")
+        if not sub or not str(sub).isdigit():
+            return None
+        sid = payload.get("sid")
+        if sid and not validate_active_session_sid(
+            db, sid=str(sid), user_id=int(sub), role="customer"
+        ):
+            return None
+        return (
+            db.query(User)
+            .filter(
+                User.id == int(sub),
+                User.role == "customer",
+                User.is_active.is_(True),
+                User.is_deleted.is_(False),
+            )
+            .first()
         )
-        .first()
-    )
-    return user
+
+    if getattr(request.state, "_customer_resolved", False):
+        return getattr(request.state, "_resolved_customer", None)
+
+    cookie_token = request.cookies.get(CUSTOMER_COOKIE_NAME)
+    if cookie_token:
+        payload = decode_access_token(cookie_token)
+        if payload and payload.get("role") == "customer":
+            sub = payload.get("sub")
+            if sub and str(sub).isdigit():
+                sid = payload.get("sid")
+                sid_ok = (not sid) or validate_active_session_sid(
+                    db, sid=str(sid), user_id=int(sub), role="customer"
+                )
+                if sid_ok:
+                    user = (
+                        db.query(User)
+                        .filter(
+                            User.id == int(sub),
+                            User.role == "customer",
+                            User.is_active.is_(True),
+                            User.is_deleted.is_(False),
+                        )
+                        .first()
+                    )
+                    if user is not None:
+                        request.state._customer_resolved = True
+                        request.state._resolved_customer = user
+                        return user
+
+    raw_refresh = request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
+    if raw_refresh:
+        refreshed = refresh_persistent_session(
+            db,
+            raw_refresh_token=raw_refresh,
+            expected_role="customer",
+            user_agent=request.headers.get("user-agent"),
+            ip_address=request.client.host if request.client else None,
+        )
+        if refreshed is not None:
+            _, user, _, new_access, new_refresh = refreshed
+            queue_cookie_operation(
+                request,
+                {
+                    "kind": "set_role",
+                    "role": "customer",
+                    "access_token": new_access,
+                    "refresh_token": new_refresh,
+                },
+            )
+            request.state._customer_resolved = True
+            request.state._resolved_customer = user
+            return user
+        queue_cookie_operation(request, {"kind": "clear_customer"})
+    elif cookie_token:
+        queue_cookie_operation(request, {"kind": "clear_customer"})
+
+    request.state._customer_resolved = True
+    request.state._resolved_customer = None
+    return None
 
 
 def get_current_customer(
@@ -85,8 +155,13 @@ def get_current_customer(
                     detail="Customer account required for this action.",
                 )
         elif (
-            request.cookies.get(SHOPKEEPER_COOKIE_NAME) or request.cookies.get(ADMIN_COOKIE_NAME)
-        ) and not request.cookies.get(CUSTOMER_COOKIE_NAME):
+            request.cookies.get(SHOPKEEPER_COOKIE_NAME)
+            or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
+            or request.cookies.get(ADMIN_COOKIE_NAME)
+        ) and not (
+            request.cookies.get(CUSTOMER_COOKIE_NAME)
+            or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Customer account required for this action.",
@@ -102,31 +177,99 @@ def get_current_shopkeeper_optional(
     request: Request,
     db: Session = Depends(get_db),
 ) -> Shopkeeper | None:
-    """Return active & admin-approved Shopkeeper from Bearer token or cookie, else None."""
-    token = _get_shopkeeper_token(request)
-    if not token:
-        return None
-    payload = decode_access_token(token)
-    if not payload or payload.get("role") != "shopkeeper":
-        return None
-    sub = payload.get("sub")
-    if not sub or not str(sub).isdigit():
-        return None
-    shopkeeper = (
-        db.query(Shopkeeper)
-        .join(User, Shopkeeper.user_id == User.id)
-        .options(joinedload(Shopkeeper.user), joinedload(Shopkeeper.shops))
-        .filter(
-            User.id == int(sub),
-            User.role == "shopkeeper",
-            User.is_active.is_(True),
-            User.is_deleted.is_(False),
-            Shopkeeper.is_deleted.is_(False),
-            Shopkeeper.approval_status == "approved",
+    """Return active & approved Shopkeeper from Bearer token, cookie, or persistent refresh cookie."""
+    bearer = _extract_bearer_token(request)
+    if bearer:
+        payload = decode_access_token(bearer)
+        if not payload or payload.get("role") != "shopkeeper":
+            return None
+        sub = payload.get("sub")
+        if not sub or not str(sub).isdigit():
+            return None
+        sid = payload.get("sid")
+        if sid and not validate_active_session_sid(
+            db, sid=str(sid), user_id=int(sub), role="shopkeeper"
+        ):
+            return None
+        return (
+            db.query(Shopkeeper)
+            .join(User, Shopkeeper.user_id == User.id)
+            .options(joinedload(Shopkeeper.user), joinedload(Shopkeeper.shops))
+            .filter(
+                User.id == int(sub),
+                User.role == "shopkeeper",
+                User.is_active.is_(True),
+                User.is_deleted.is_(False),
+                Shopkeeper.is_deleted.is_(False),
+                Shopkeeper.approval_status == "approved",
+            )
+            .first()
         )
-        .first()
-    )
-    return shopkeeper
+
+    if getattr(request.state, "_shopkeeper_resolved", False):
+        return getattr(request.state, "_resolved_shopkeeper", None)
+
+    cookie_token = request.cookies.get(SHOPKEEPER_COOKIE_NAME)
+    if cookie_token:
+        payload = decode_access_token(cookie_token)
+        if payload and payload.get("role") == "shopkeeper":
+            sub = payload.get("sub")
+            if sub and str(sub).isdigit():
+                sid = payload.get("sid")
+                sid_ok = (not sid) or validate_active_session_sid(
+                    db, sid=str(sid), user_id=int(sub), role="shopkeeper"
+                )
+                if sid_ok:
+                    shopkeeper = (
+                        db.query(Shopkeeper)
+                        .join(User, Shopkeeper.user_id == User.id)
+                        .options(joinedload(Shopkeeper.user), joinedload(Shopkeeper.shops))
+                        .filter(
+                            User.id == int(sub),
+                            User.role == "shopkeeper",
+                            User.is_active.is_(True),
+                            User.is_deleted.is_(False),
+                            Shopkeeper.is_deleted.is_(False),
+                            Shopkeeper.approval_status == "approved",
+                        )
+                        .first()
+                    )
+                    if shopkeeper is not None:
+                        request.state._shopkeeper_resolved = True
+                        request.state._resolved_shopkeeper = shopkeeper
+                        return shopkeeper
+
+    raw_refresh = request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
+    if raw_refresh:
+        refreshed = refresh_persistent_session(
+            db,
+            raw_refresh_token=raw_refresh,
+            expected_role="shopkeeper",
+            user_agent=request.headers.get("user-agent"),
+            ip_address=request.client.host if request.client else None,
+        )
+        if refreshed is not None:
+            _, _, shopkeeper, new_access, new_refresh = refreshed
+            if shopkeeper is not None:
+                queue_cookie_operation(
+                    request,
+                    {
+                        "kind": "set_role",
+                        "role": "shopkeeper",
+                        "access_token": new_access,
+                        "refresh_token": new_refresh,
+                    },
+                )
+                request.state._shopkeeper_resolved = True
+                request.state._resolved_shopkeeper = shopkeeper
+                return shopkeeper
+        queue_cookie_operation(request, {"kind": "clear_shopkeeper"})
+    elif cookie_token:
+        queue_cookie_operation(request, {"kind": "clear_shopkeeper"})
+
+    request.state._shopkeeper_resolved = True
+    request.state._resolved_shopkeeper = None
+    return None
 
 
 def get_current_shopkeeper(
@@ -159,8 +302,13 @@ def get_current_shopkeeper(
                     detail="Shopkeeper account is not approved or has been suspended.",
                 )
     elif (
-        request.cookies.get(CUSTOMER_COOKIE_NAME) or request.cookies.get(ADMIN_COOKIE_NAME)
-    ) and not request.cookies.get(SHOPKEEPER_COOKIE_NAME):
+        request.cookies.get(CUSTOMER_COOKIE_NAME)
+        or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
+        or request.cookies.get(ADMIN_COOKIE_NAME)
+    ) and not (
+        request.cookies.get(SHOPKEEPER_COOKIE_NAME)
+        or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Shopkeeper access denied for non-vendor accounts.",

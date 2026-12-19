@@ -9,9 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.dependencies.auth import get_current_shopkeeper_optional
+from app.dependencies.auth import get_current_customer_optional, get_current_shopkeeper_optional
 from app.models.category import Category
 from app.models.shopkeeper import Shopkeeper
+from app.models.user import User
 from app.services.shopkeeper_service import (
     get_owned_product_or_error,
     get_shopkeeper_dashboard_metrics,
@@ -24,7 +25,9 @@ from app.utils.helpers import format_inr
 from app.utils.security import (
     ADMIN_COOKIE_NAME,
     CUSTOMER_COOKIE_NAME,
+    CUSTOMER_REFRESH_COOKIE_NAME,
     SHOPKEEPER_COOKIE_NAME,
+    SHOPKEEPER_REFRESH_COOKIE_NAME,
     apply_no_store_headers,
     clear_shopkeeper_auth_cookies,
 )
@@ -44,9 +47,14 @@ def _render_shopkeeper_page(
 ) -> Response:
     response = templates.TemplateResponse(request, template_name, ctx)
     apply_no_store_headers(response)
-    if shopkeeper is None and request.cookies.get(SHOPKEEPER_COOKIE_NAME):
+    if shopkeeper is None and (
+        request.cookies.get(SHOPKEEPER_COOKIE_NAME)
+        or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
+    ):
         has_other = bool(
-            request.cookies.get(CUSTOMER_COOKIE_NAME) or request.cookies.get(ADMIN_COOKIE_NAME)
+            request.cookies.get(CUSTOMER_COOKIE_NAME)
+            or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
+            or request.cookies.get(ADMIN_COOKIE_NAME)
         )
         clear_shopkeeper_auth_cookies(response, include_csrf=not has_other)
     return response
@@ -55,9 +63,14 @@ def _render_shopkeeper_page(
 def _redirect_shopkeeper(url: str, *, request: Request | None = None) -> RedirectResponse:
     response = RedirectResponse(url=url, status_code=status.HTTP_302_FOUND)
     apply_no_store_headers(response)
-    if request is not None and request.cookies.get(SHOPKEEPER_COOKIE_NAME):
+    if request is not None and (
+        request.cookies.get(SHOPKEEPER_COOKIE_NAME)
+        or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
+    ):
         has_other = bool(
-            request.cookies.get(CUSTOMER_COOKIE_NAME) or request.cookies.get(ADMIN_COOKIE_NAME)
+            request.cookies.get(CUSTOMER_COOKIE_NAME)
+            or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
+            or request.cookies.get(ADMIN_COOKIE_NAME)
         )
         clear_shopkeeper_auth_cookies(response, include_csrf=not has_other)
     return response
@@ -69,8 +82,13 @@ def _require_shopkeeper_page(
     if shopkeeper is not None:
         return shopkeeper
     if (
-        request.cookies.get(CUSTOMER_COOKIE_NAME) or request.cookies.get(ADMIN_COOKIE_NAME)
-    ) and not request.cookies.get(SHOPKEEPER_COOKIE_NAME):
+        request.cookies.get(CUSTOMER_COOKIE_NAME)
+        or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
+        or request.cookies.get(ADMIN_COOKIE_NAME)
+    ) and not (
+        request.cookies.get(SHOPKEEPER_COOKIE_NAME)
+        or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only approved shopkeepers can access the Shopkeeper Portal.",
@@ -94,9 +112,12 @@ def shopkeeper_root(
 def shopkeeper_login_page(
     request: Request,
     shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
+    customer: User | None = Depends(get_current_customer_optional),
 ):
     if shopkeeper:
         return _redirect_shopkeeper("/shopkeeper/dashboard")
+    if customer:
+        return _redirect_shopkeeper("/")
     return _render_shopkeeper_page(
         request,
         "shopkeeper/login.html",
@@ -110,9 +131,12 @@ def shopkeeper_register_page(
     request: Request,
     db: Session = Depends(get_db),
     shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
+    customer: User | None = Depends(get_current_customer_optional),
 ):
     if shopkeeper:
         return _redirect_shopkeeper("/shopkeeper/dashboard")
+    if customer:
+        return _redirect_shopkeeper("/")
     categories = (
         db.query(Category)
         .filter(Category.is_active.is_(True), Category.is_deleted.is_(False))
@@ -132,9 +156,12 @@ def shopkeeper_verify_email_page(
     request: Request,
     email: str | None = Query(default=None),
     shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
+    customer: User | None = Depends(get_current_customer_optional),
 ):
     if shopkeeper:
         return _redirect_shopkeeper("/shopkeeper/dashboard")
+    if customer:
+        return _redirect_shopkeeper("/")
     return _render_shopkeeper_page(
         request,
         "shopkeeper/verify_email.html",
@@ -147,9 +174,12 @@ def shopkeeper_verify_email_page(
 def shopkeeper_forgot_password_page(
     request: Request,
     shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
+    customer: User | None = Depends(get_current_customer_optional),
 ):
     if shopkeeper:
         return _redirect_shopkeeper("/shopkeeper/dashboard")
+    if customer:
+        return _redirect_shopkeeper("/")
     return _render_shopkeeper_page(
         request,
         "shopkeeper/forgot_password.html",

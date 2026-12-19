@@ -21,6 +21,10 @@ from app.services.email_service import (
     send_password_reset_otp_email,
     send_verification_otp_email,
 )
+from app.services.session_service import (
+    create_persistent_session,
+    revoke_all_user_sessions,
+)
 from app.utils.security import (
     create_access_token,
     generate_numeric_otp,
@@ -239,8 +243,14 @@ def resend_customer_otp(db: Session, email: str, purpose: str) -> None:
     _resend_role_otp(db, email, purpose, required_role="customer")
 
 
-def authenticate_customer(db: Session, payload: CustomerLoginRequest) -> tuple[User, str]:
-    """Authenticate a customer by email and password and issue a customer JWT."""
+def authenticate_customer_session(
+    db: Session,
+    payload: CustomerLoginRequest,
+    *,
+    user_agent: str | None = None,
+    ip_address: str | None = None,
+) -> tuple[User, str, str]:
+    """Authenticate a customer, create a persistent DB session, and return (user, jwt, refresh)."""
     email = payload.email.strip().lower()
     user = (
         db.query(User)
@@ -264,15 +274,22 @@ def authenticate_customer(db: Session, payload: CustomerLoginRequest) -> tuple[U
         )
 
     user.last_login_at = datetime.now(timezone.utc)
-    db.commit()
-    db.refresh(user)
-
-    token = create_access_token(
-        subject=user.id,
+    db.flush()
+    _, access_token, refresh_token = create_persistent_session(
+        db,
+        user=user,
         role="customer",
-        extra_claims={"email": user.email},
+        user_agent=user_agent,
+        ip_address=ip_address,
     )
-    return user, token
+    db.refresh(user)
+    return user, access_token, refresh_token
+
+
+def authenticate_customer(db: Session, payload: CustomerLoginRequest) -> tuple[User, str]:
+    """Authenticate a customer by email and password and issue a customer JWT."""
+    user, access_token, _ = authenticate_customer_session(db, payload)
+    return user, access_token
 
 
 def request_password_reset(db: Session, email: str) -> None:
@@ -306,6 +323,7 @@ def _reset_role_password(
         otp=otp,
     )
     user.password_hash = hash_password(new_password)
+    revoke_all_user_sessions(db, user_id=user.id, reason="password_reset")
     db.commit()
 
 
@@ -412,10 +430,14 @@ def reset_shopkeeper_password(
     _reset_role_password(db, email, otp, new_password, required_role="shopkeeper")
 
 
-def authenticate_shopkeeper(
-    db: Session, payload: ShopkeeperLoginRequest
-) -> tuple[Shopkeeper, str]:
-    """Authenticate an admin-approved shopkeeper and issue a shopkeeper-role JWT."""
+def authenticate_shopkeeper_session(
+    db: Session,
+    payload: ShopkeeperLoginRequest,
+    *,
+    user_agent: str | None = None,
+    ip_address: str | None = None,
+) -> tuple[Shopkeeper, str, str]:
+    """Authenticate an approved shopkeeper, persist DB session, and return (shopkeeper, jwt, refresh)."""
     email = payload.email.strip().lower()
     user = (
         db.query(User)
@@ -472,15 +494,25 @@ def authenticate_shopkeeper(
         )
 
     user.last_login_at = datetime.now(timezone.utc)
-    db.commit()
-    db.refresh(shopkeeper)
-
-    token = create_access_token(
-        subject=user.id,
+    db.flush()
+    _, access_token, refresh_token = create_persistent_session(
+        db,
+        user=user,
         role="shopkeeper",
-        extra_claims={"email": user.email, "shopkeeper_id": shopkeeper.id},
+        user_agent=user_agent,
+        ip_address=ip_address,
+        extra_claims={"shopkeeper_id": shopkeeper.id},
     )
-    return shopkeeper, token
+    db.refresh(shopkeeper)
+    return shopkeeper, access_token, refresh_token
+
+
+def authenticate_shopkeeper(
+    db: Session, payload: ShopkeeperLoginRequest
+) -> tuple[Shopkeeper, str]:
+    """Authenticate an admin-approved shopkeeper and issue a shopkeeper-role JWT."""
+    shopkeeper, access_token, _ = authenticate_shopkeeper_session(db, payload)
+    return shopkeeper, access_token
 
 
 def authenticate_admin(db: Session, payload: AdminLoginRequest) -> tuple[AdminUser, str]:

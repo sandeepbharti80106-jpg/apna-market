@@ -20,6 +20,31 @@ def test_seed_script_populates_wireframe_3x12_storefront(
     # Running twice remains idempotent
     seed_module.seed_storefront()
 
+    # Unauthenticated visitor on "/" sees Customer Registration with Shopkeeper tab
+    guest_root = client.get("/")
+    assert guest_root.status_code == 200
+    assert "Create Customer Account" in guest_root.text
+    assert "Shopkeeper" in guest_root.text
+
+    # Authenticated customer sees storefront homepage (3x12 categories + compact Shop by Store)
+    client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Seed Buyer",
+            "email": "seedbuyer@example.com",
+            "mobile_number": "9800099988",
+            "password": "SeedBuyer123",
+            "confirm_password": "SeedBuyer123",
+        },
+    )
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"email": "seedbuyer@example.com", "password": "SeedBuyer123"},
+        ).status_code
+        == 200
+    )
+
     home = client.get("/")
     assert home.status_code == 200
     assert "Shop by Category" in home.text

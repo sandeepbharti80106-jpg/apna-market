@@ -45,6 +45,7 @@ from app.routers.customer.products import categories_router, products_router
 from app.routers.customer.profile import router as customer_profile_router
 from app.routers.customer.shops import router as customer_shops_router
 from app.routers.customer.wishlist import router as customer_wishlist_router
+from app.services.session_service import flush_pending_cookie_operations
 from app.utils.i18n import (
     get_request_language,
     localize_api_message,
@@ -96,6 +97,7 @@ def create_app() -> FastAPI:
     @application.middleware("http")
     async def add_security_headers(request: Request, call_next) -> Response:
         response = await call_next(request)
+        flush_pending_cookie_operations(request, response)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")

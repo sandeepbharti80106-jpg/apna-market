@@ -21,6 +21,7 @@ from app.services.email_service import (
     send_shopkeeper_status_email,
 )
 from app.services.inventory_service import adjust_product_stock
+from app.services.session_service import revoke_all_user_sessions
 from app.services.order_service import issue_delivery_otp, sync_parent_order_status_from_items, verify_delivery_otp_for_order
 from app.services.report_service import _revenue_order_filters
 from app.services.shop_service import _all_product_counts_by_shop, _unique_shop_slug
@@ -1113,12 +1114,14 @@ def admin_review_shopkeeper(
             if not shop.is_deleted:
                 shop.approval_status = "suspended"
                 shop.is_active = False
+        revoke_all_user_sessions(db, user_id=sk.user_id, reason="vendor_rejected")
     elif action == "suspend":
         sk.approval_status = "suspended"
         for shop in sk.shops:
             if not shop.is_deleted:
                 shop.approval_status = "suspended"
                 shop.is_active = False
+        revoke_all_user_sessions(db, user_id=sk.user_id, reason="vendor_suspended")
 
     sk.approval_note = clean_note
     sk.reviewed_by_admin_id = admin.id

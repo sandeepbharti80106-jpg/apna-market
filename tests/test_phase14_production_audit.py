@@ -697,14 +697,18 @@ def test_security_csrf_argon2_expired_otp_cross_vendor_and_production_settings(
     assert client.patch(f"/api/shopkeeper/products/{prod1['id']}/quick", json={"discounted_price": "1.00"}, headers=k2_h).status_code == 403
     assert client.post(f"/api/shopkeeper/products/{prod1['id']}/stock", json={"quantity_delta": 50}, headers=k2_h).status_code == 403
 
-    # Suspending K1 blocks K1's active token & hides K1's shop from storefront; reactivation restores both
+    # Suspending K1 blocks & permanently revokes K1's old session token & hides K1's shop; reactivation allows fresh sign-in
     assert client.patch(f"/api/admin/shopkeepers/{k1_id}/suspend", json={"reason": "Policy review"}, headers=admin_h).status_code == 200
-    assert client.get("/api/shopkeeper/shops", headers=k1_h).status_code == 403
+    assert client.get("/api/shopkeeper/shops", headers=k1_h).status_code in (401, 403)
     public_shops_while_suspended = client.get("/api/shops").json()["items"]
     assert all(s["id"] != shop1["id"] for s in public_shops_while_suspended)
 
     assert client.patch(f"/api/admin/shopkeepers/{k1_id}/reactivate", json={"reason": "Cleared"}, headers=admin_h).status_code == 200
-    assert client.get("/api/shopkeeper/shops", headers=k1_h).status_code == 200
+    # Old revoked token issued before suspension remains revoked even after reactivation
+    assert client.get("/api/shopkeeper/shops", headers=k1_h).status_code in (401, 403)
+    # Re-authenticating creates a fresh active session
+    k1_fresh = client.post("/api/shopkeeper/auth/login", json={"email": "k1-audit@example.com", "password": "KeeperPass1"}).json()["access_token"]
+    assert client.get("/api/shopkeeper/shops", headers={"Authorization": f"Bearer {k1_fresh}"}).status_code == 200
     public_shops_after = client.get("/api/shops").json()["items"]
     assert any(s["id"] == shop1["id"] for s in public_shops_after)
 

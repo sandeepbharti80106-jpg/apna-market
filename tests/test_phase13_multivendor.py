@@ -336,11 +336,25 @@ def test_shopkeeper_shop_product_crud_ownership_security_and_storefront_visibili
     assert client.post(f"/api/shopkeeper/products/{p_a1_id}/stock", json={"quantity_delta": 50}, headers=sk_b["headers"]).status_code == 403
     assert client.delete(f"/api/shopkeeper/products/{p_a1_id}", headers=sk_b["headers"]).status_code == 403
 
-    # Storefront visibility & shop-wise filtering
+    # Storefront visibility & shop-wise filtering (logged-in customer sees homepage & /shops)
     client.cookies.clear()
+    client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Cart Tester",
+            "email": "cartt@example.com",
+            "mobile_number": "9666611111",
+            "password": "CartPassword1",
+            "confirm_password": "CartPassword1",
+        },
+    )
+    client.post("/api/auth/login", json={"email": "cartt@example.com", "password": "CartPassword1"})
     home_html = client.get("/").text
     assert "A-One Sabzi Mandi" in home_html
     assert "Bharat Kirana Store" in home_html
+    shops_dir_html = client.get("/shops").text
+    assert "A-One Sabzi Mandi" in shops_dir_html
+    assert "Bharat Kirana Store" in shops_dir_html
 
     shop_page_html = client.get(f"/shops/{shop_a_id}/products").text
     assert "Fresh Spinach" in shop_page_html
@@ -356,17 +370,6 @@ def test_shopkeeper_shop_product_crud_ownership_security_and_storefront_visibili
     assert "A-One Sabzi Mandi" in cat_filtered
 
     # Out-of-stock product cannot be added to customer cart
-    client.post(
-        "/api/auth/register",
-        json={
-            "full_name": "Cart Tester",
-            "email": "cartt@example.com",
-            "mobile_number": "9666611111",
-            "password": "CartPassword1",
-            "confirm_password": "CartPassword1",
-        },
-    )
-    client.post("/api/auth/login", json={"email": "cartt@example.com", "password": "CartPassword1"})
     csrf = client.cookies.get("am_csrf_token")
     oos_cart = client.post(
         "/api/cart/items",
@@ -386,8 +389,8 @@ def test_shopkeeper_shop_product_crud_ownership_security_and_storefront_visibili
 
     # Admin suspends Shop B -> immediately hidden from storefront & APIs!
     client.patch(f"/api/admin/shops/{shop_b_id}/suspend", headers=admin_hdrs)
-    client.cookies.clear()
     assert "Bharat Kirana Store" not in client.get("/").text
+    assert "Bharat Kirana Store" not in client.get("/shops").text
     assert client.get(f"/shops/{shop_b_id}").status_code == 404
     assert client.get(f"/products/{p_b1_id}").status_code == 404
 

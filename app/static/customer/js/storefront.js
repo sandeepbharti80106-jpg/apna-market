@@ -96,7 +96,7 @@
   }
 
   async function apiFetch(url, options) {
-    const opts = Object.assign({ headers: {} }, options || {});
+    const opts = Object.assign({ headers: {}, credentials: "same-origin" }, options || {});
     const method = (opts.method || "GET").toUpperCase();
     const csrf = getCookie("am_csrf_token");
     if (["POST", "PUT", "PATCH", "DELETE"].includes(method) && csrf) {
@@ -107,6 +107,22 @@
       opts.headers["Content-Type"] = "application/json";
     }
     const res = await fetch(url, opts);
+    if (
+      res.status === 401 &&
+      !opts._retriedRefresh &&
+      !String(url || "").startsWith("/api/auth/")
+    ) {
+      try {
+        const refreshRes = await fetch("/api/auth/refresh", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: csrf ? { "X-CSRF-Token": csrf } : {},
+        });
+        if (refreshRes.ok) {
+          return apiFetch(url, Object.assign({}, options || {}, { _retriedRefresh: true }));
+        }
+      } catch (_) {}
+    }
     let data = {};
     try {
       data = await res.json();
@@ -252,7 +268,7 @@
         return;
       }
 
-      if (role === "guest" || role === "protected") {
+      if (role === "guest" || role === "protected" || Boolean(window.APNA_IS_AUTHENTICATED)) {
         document.documentElement.style.visibility = "hidden";
       }
 
@@ -272,7 +288,11 @@
         const isVerified = Boolean(data && data.email_verified);
 
         if (role === "guest" && isAuthed) {
-          replaceHistoryAndNavigate("/");
+          if (window.location.pathname === "/") {
+            window.location.reload();
+          } else {
+            replaceHistoryAndNavigate("/");
+          }
           return;
         }
         if (role === "verify_email" && isAuthed && isVerified) {
