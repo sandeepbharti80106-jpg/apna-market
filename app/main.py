@@ -30,6 +30,7 @@ from app.routers.admin.reports import router as admin_reports_router
 from app.routers.admin.settings import router as admin_settings_router
 from app.routers.admin.shopkeepers import router as admin_shopkeepers_router
 from app.routers.admin.shops import router as admin_shops_router
+from app.routers.admin.support import router as admin_support_router
 from app.routers.shopkeeper.auth import router as shopkeeper_auth_router
 from app.routers.shopkeeper.dashboard import router as shopkeeper_dashboard_router
 from app.routers.shopkeeper.orders import router as shopkeeper_orders_router
@@ -44,6 +45,7 @@ from app.routers.customer.pages import router as customer_pages_router
 from app.routers.customer.products import categories_router, products_router
 from app.routers.customer.profile import router as customer_profile_router
 from app.routers.customer.shops import router as customer_shops_router
+from app.routers.customer.support import router as customer_support_router
 from app.routers.customer.wishlist import router as customer_wishlist_router
 from app.services.session_service import flush_pending_cookie_operations
 from app.utils.i18n import (
@@ -159,6 +161,7 @@ def create_app() -> FastAPI:
     application.include_router(orders_router)
     application.include_router(payments_router)
     application.include_router(customer_profile_router)
+    application.include_router(customer_support_router)
     application.include_router(admin_auth_router)
     application.include_router(admin_dashboard_router)
     application.include_router(admin_products_router)
@@ -170,6 +173,7 @@ def create_app() -> FastAPI:
     application.include_router(admin_reports_router)
     application.include_router(admin_settings_router)
     application.include_router(admin_shopkeepers_router)
+    application.include_router(admin_support_router)
     application.include_router(admin_pages_router)
     application.include_router(shopkeeper_auth_router)
     application.include_router(shopkeeper_dashboard_router)

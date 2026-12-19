@@ -36,6 +36,7 @@ from app.services.shop_service import (
     get_active_shops,
     get_shop_products,
 )
+from app.services.support_service import list_customer_tickets
 from app.utils.helpers import format_inr, get_category_visual
 from app.utils.i18n import (
     LANG_COOKIE_NAME,
@@ -682,3 +683,24 @@ def customer_orders_page(
     ctx = _base_context(request, db, customer, active_nav="orders", auth_page_role="protected")
     ctx.update({"orders": orders, "delivery_otps": delivery_otps})
     return _render_customer_page(request, "customer/orders.html", ctx, customer=customer)
+
+
+@router.get("/support", response_class=HTMLResponse)
+def customer_support_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    if not customer:
+        return _login_redirect("/support", request=request)
+    tickets = list_customer_tickets(db, customer)
+    orders = (
+        db.query(Order)
+        .filter(Order.user_id == customer.id)
+        .order_by(Order.created_at.desc(), Order.id.desc())
+        .limit(25)
+        .all()
+    )
+    ctx = _base_context(request, db, customer, active_nav="support", auth_page_role="protected")
+    ctx.update({"tickets": tickets, "orders": orders})
+    return _render_customer_page(request, "customer/support.html", ctx, customer=customer)

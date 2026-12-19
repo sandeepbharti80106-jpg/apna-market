@@ -21,6 +21,7 @@ from app.services.report_service import get_dashboard_metrics, get_sales_reports
 from app.services.settings_service import build_admin_settings_payload, get_store_settings
 from app.services.shop_service import admin_list_shops
 from app.services.shopkeeper_service import admin_list_shopkeepers
+from app.services.support_service import admin_list_support_tickets
 from app.utils.helpers import format_inr
 from app.utils.security import ADMIN_COOKIE_NAME, CUSTOMER_COOKIE_NAME, SHOPKEEPER_COOKIE_NAME
 
@@ -472,5 +473,29 @@ def admin_settings_page(
             "active_page": "settings",
             "store_settings": store_settings,
             "format_inr": format_inr,
+        },
+    )
+
+
+@router.get("/support", response_class=HTMLResponse)
+def admin_support_page(
+    request: Request,
+    ticket_status: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    admin: AdminUser | None = Depends(get_current_admin_optional),
+):
+    guard = _require_admin_page(request, admin)
+    if isinstance(guard, RedirectResponse):
+        return guard
+    tickets = admin_list_support_tickets(db, status_filter=ticket_status)
+    return templates.TemplateResponse(
+        request,
+        "admin/support.html",
+        {
+            "request": request,
+            "current_admin": guard,
+            "active_page": "support",
+            "tickets": tickets,
+            "selected_status": ticket_status or "",
         },
     )

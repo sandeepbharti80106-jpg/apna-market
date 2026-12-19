@@ -85,6 +85,18 @@ _BACKEND_EXACT_MESSAGES: dict[str, dict[str, str]] = {
         "hi": "ऑर्डर नहीं मिला।",
         "mr": "ऑर्डर सापडली नाही.",
     },
+    "Support ticket not found.": {
+        "hi": "सहायता टिकट नहीं मिला।",
+        "mr": "मदत तिकीट सापडले नाही.",
+    },
+    "Selected order was not found in your account.": {
+        "hi": "चयनित ऑर्डर आपके खाते में नहीं मिला।",
+        "mr": "निवडलेली ऑर्डर तुमच्या खात्यात सापडली नाही.",
+    },
+    "Closed support tickets cannot receive new replies. Please create a new ticket.": {
+        "hi": "बंद किए गए सहायता टिकट पर नया उत्तर नहीं जोड़ा जा सकता। कृपया नया टिकट बनाएं।",
+        "mr": "बंद केलेल्या मदत तिकिटावर नवीन उत्तर पाठवता येत नाही. कृपया नवीन तिकीट तयार करा.",
+    },
     "Address not found.": {
         "hi": "पता नहीं मिला।",
         "mr": "पत्ता सापडला नाही.",

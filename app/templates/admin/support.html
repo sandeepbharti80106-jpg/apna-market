@@ -1,0 +1,101 @@
+{% extends "admin/base.html" %}
+{% block title %}Customer Support — Apna Market Admin{% endblock %}
+{% block page_heading %}Customer Support Tickets{% endblock %}
+
+{% block content %}
+<div class="admin-card" style="margin-bottom:18px;">
+  <form method="get" action="/admin/support" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+    <div>
+      <strong>Customer Support Inbox ({{ tickets|length }})</strong>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <select name="ticket_status" class="form-control" style="width:auto;min-width:170px;">
+        <option value="">All Ticket Statuses</option>
+        <option value="open" {% if selected_status == 'open' %}selected{% endif %}>Open</option>
+        <option value="in_progress" {% if selected_status == 'in_progress' %}selected{% endif %}>In Progress</option>
+        <option value="resolved" {% if selected_status == 'resolved' %}selected{% endif %}>Resolved</option>
+        <option value="closed" {% if selected_status == 'closed' %}selected{% endif %}>Closed</option>
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+      {% if selected_status %}
+      <a href="/admin/support" class="btn btn-outline btn-sm">Reset</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+{% if tickets %}
+<div style="display:grid;gap:16px;">
+  {% for t in tickets %}
+  <article class="admin-card">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+      <div>
+        <strong style="font-size:1.05rem;">{{ t.ticket_number }} — {{ t.subject }}</strong>
+        <div style="font-size:0.84rem;color:var(--admin-muted);margin-top:3px;">
+          Customer: <strong>{{ t.user.full_name if t.user else ('User #' ~ t.user_id) }}</strong> ({{ t.user.email if t.user else '' }}) ·
+          Category: <strong>{{ t.category.replace('_', ' ')|title }}</strong>
+          {% if t.order %} · Order: <strong>#{{ t.order.order_number }}</strong>{% endif %}
+        </div>
+      </div>
+      <span class="pill {% if t.status == 'resolved' %}pill-green{% elif t.status == 'closed' %}pill-gray{% elif t.status == 'in_progress' %}pill-blue{% else %}pill-amber{% endif %}">
+        {{ t.status.replace('_', ' ')|upper }}
+      </span>
+    </div>
+
+    <div style="display:grid;gap:8px;margin-bottom:14px;">
+      {% for msg in t.messages %}
+      <div style="padding:10px 12px;border-radius:8px;border:1px solid var(--admin-border);background:{% if msg.sender_role == 'admin' %}#eff6ff{% else %}#f8fafc{% endif %};">
+        <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--admin-muted);margin-bottom:4px;">
+          <strong>{{ msg.sender_name }} ({{ msg.sender_role|title }})</strong>
+          <span>{{ msg.created_at.strftime('%d %b %Y, %I:%M %p') }}</span>
+        </div>
+        <div style="font-size:0.9rem;white-space:pre-line;">{{ msg.message }}</div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <form class="admin-support-form" data-ticket-id="{{ t.id }}" style="display:grid;gap:10px;">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <select class="form-control admin-tkt-status" style="width:auto;min-width:160px;">
+          <option value="open" {% if t.status == 'open' %}selected{% endif %}>Open</option>
+          <option value="in_progress" {% if t.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+          <option value="resolved" {% if t.status == 'resolved' %}selected{% endif %}>Resolved</option>
+          <option value="closed" {% if t.status == 'closed' %}selected{% endif %}>Closed</option>
+        </select>
+        <input type="text" class="form-control admin-tkt-reply" style="flex:1;min-width:220px;" placeholder="Write official support reply (optional)...">
+        <button type="submit" class="btn btn-primary btn-sm">Save / Send Reply</button>
+      </div>
+    </form>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="admin-card">
+  <p style="margin:0;color:var(--admin-muted);">No support tickets found matching this filter.</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.querySelectorAll(".admin-support-form").forEach(function (form) {
+  form.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const tid = form.getAttribute("data-ticket-id");
+    const statusVal = form.querySelector(".admin-tkt-status").value;
+    const replyVal = form.querySelector(".admin-tkt-reply").value.trim();
+    const payload = { status: statusVal };
+    if (replyVal) payload.reply_message = replyVal;
+    try {
+      await window.AdminApp.adminFetch("/api/admin/support/tickets/" + Number(tid), {
+        method: "PATCH",
+        body: JSON.stringify(payload)
+      });
+      window.location.reload();
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+});
+</script>
+{% endblock %}

@@ -349,6 +349,8 @@ button, input, select, textarea {
 .profile-dropdown a,
 .profile-dropdown button {
   display: flex;
+  align-items: center;
+  gap: 8px;
   width: 100%;
   text-align: left;
   padding: 9px 12px;
@@ -2376,5 +2378,142 @@ button, input, select, textarea {
   }
   .shop-compact-name {
     font-size: 0.88rem;
+  }
+}
+
+/* ==================== CUSTOMER SUPPORT PAGE & TICKETS ==================== */
+.support-ticket-list {
+  display: grid;
+  gap: 14px;
+}
+
+.support-ticket-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  background: var(--bg-soft);
+}
+
+.support-ticket-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.support-ticket-number {
+  font-size: 0.95rem;
+  color: var(--primary);
+}
+
+.support-ticket-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  color: var(--text-light);
+}
+
+.support-order-tag {
+  background: #fff7ed;
+  color: var(--accent-hover);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-weight: 700;
+}
+
+.support-ticket-subject {
+  margin: 10px 0 8px;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.support-thread {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.support-msg {
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+}
+
+.support-msg-admin {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.support-msg-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.support-msg-admin .support-msg-head strong {
+  color: var(--primary);
+}
+
+.support-msg-body {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.support-reply-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.support-reply-form .support-reply-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.support-closed-note {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.status-support-open {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.status-support-in_progress {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.status-support-resolved {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.status-support-closed {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+@media (max-width: 640px) {
+  .support-ticket-card {
+    padding: 12px;
+  }
+  .support-reply-form {
+    flex-direction: column;
+    align-items: stretch;
   }
 }

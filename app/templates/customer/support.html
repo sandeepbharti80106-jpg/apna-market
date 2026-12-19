@@ -1,0 +1,216 @@
+{% extends "customer/base.html" %}
+{% block title %}{{ t('support.title') }}{% endblock %}
+{% block i18n_title_key %}support.title{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:18px;">
+  <h1 style="margin:0 0 4px;" data-i18n="support.heading">{{ t('support.heading') }}</h1>
+  <p style="margin:0;color:var(--text-muted);font-size:0.94rem;" data-i18n="support.subtitle">{{ t('support.subtitle') }}</p>
+</div>
+
+<div class="two-col-layout">
+  <section class="card-box" style="align-self:start;">
+    <h2 style="margin:0 0 14px;font-size:1.2rem;" data-i18n="support.new_ticket_heading">{{ t('support.new_ticket_heading') }}</h2>
+    <div id="support-create-alert" class="alert" style="display:none;"></div>
+
+    <form id="support-create-form">
+      <div class="form-field">
+        <label for="sup-category" data-i18n="support.category_label">{{ t('support.category_label') }}</label>
+        <select id="sup-category" class="form-control" required>
+          <option value="order_issue" data-i18n="support.cat_order_issue">{{ t('support.cat_order_issue') }}</option>
+          <option value="payment_refund" data-i18n="support.cat_payment_refund">{{ t('support.cat_payment_refund') }}</option>
+          <option value="delivery_otp" data-i18n="support.cat_delivery_otp">{{ t('support.cat_delivery_otp') }}</option>
+          <option value="product_quality" data-i18n="support.cat_product_quality">{{ t('support.cat_product_quality') }}</option>
+          <option value="account_other" data-i18n="support.cat_account_other">{{ t('support.cat_account_other') }}</option>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label for="sup-order" data-i18n="support.order_label">{{ t('support.order_label') }}</label>
+        <select id="sup-order" class="form-control">
+          <option value="" data-i18n="support.order_none">{{ t('support.order_none') }}</option>
+          {% for ord in orders %}
+          <option value="{{ ord.id }}">#{{ ord.order_number }} — {{ format_inr(ord.total_amount) }} ({{ ord.order_status|title }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label for="sup-subject" data-i18n="support.subject_label">{{ t('support.subject_label') }}</label>
+        <input
+          id="sup-subject"
+          type="text"
+          class="form-control"
+          required
+          minlength="3"
+          maxlength="200"
+          placeholder="{{ t('support.subject_placeholder') }}"
+          data-i18n-placeholder="support.subject_placeholder"
+        >
+      </div>
+
+      <div class="form-field">
+        <label for="sup-description" data-i18n="support.description_label">{{ t('support.description_label') }}</label>
+        <textarea
+          id="sup-description"
+          class="form-control"
+          rows="4"
+          required
+          minlength="10"
+          maxlength="3000"
+          placeholder="{{ t('support.description_placeholder') }}"
+          data-i18n-placeholder="support.description_placeholder"
+        ></textarea>
+      </div>
+
+      <button type="submit" id="support-submit-btn" class="btn btn-primary" style="width:100%;" data-i18n="support.submit_btn">{{ t('support.submit_btn') }}</button>
+    </form>
+  </section>
+
+  <section class="card-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:8px;flex-wrap:wrap;">
+      <h2 style="margin:0;font-size:1.2rem;" data-i18n="support.my_tickets_heading">{{ t('support.my_tickets_heading') }}</h2>
+      <span class="badge-count" id="support-ticket-count">{{ tickets|length }}</span>
+    </div>
+
+    {% if tickets %}
+    <div class="support-ticket-list" id="support-ticket-list">
+      {% for ticket in tickets %}
+      <article class="support-ticket-card" id="ticket-card-{{ ticket.id }}">
+        <div class="support-ticket-header">
+          <div>
+            <strong class="support-ticket-number">{{ ticket.ticket_number }}</strong>
+            <div class="support-ticket-meta">
+              <span class="shop-cat-badge" data-i18n="support.cat_{{ ticket.category }}">{{ t('support.cat_' + ticket.category) }}</span>
+              {% if ticket.order %}
+              <span class="support-order-tag">
+                <span data-i18n="support.linked_order">{{ t('support.linked_order') }}</span> #{{ ticket.order.order_number }}
+              </span>
+              {% endif %}
+              <span>{{ ticket.created_at.strftime('%d %b %Y, %I:%M %p') }}</span>
+            </div>
+          </div>
+          <span class="status-badge status-support-{{ ticket.status }}" data-i18n="support.status_{{ ticket.status }}">
+            {{ t('support.status_' + ticket.status) }}
+          </span>
+        </div>
+
+        <h3 class="support-ticket-subject">{{ ticket.subject }}</h3>
+
+        <div class="support-thread">
+          {% for msg in ticket.messages %}
+          <div class="support-msg support-msg-{{ msg.sender_role }}">
+            <div class="support-msg-head">
+              {% if msg.sender_role == 'admin' %}
+              <strong data-i18n="support.admin_label">{{ t('support.admin_label') }}</strong>
+              {% else %}
+              <strong data-i18n="support.you_label">{{ t('support.you_label') }}</strong>
+              {% endif %}
+              <span>{{ msg.created_at.strftime('%d %b, %I:%M %p') }}</span>
+            </div>
+            <p class="support-msg-body">{{ msg.message }}</p>
+          </div>
+          {% else %}
+          <div class="support-msg support-msg-customer">
+            <div class="support-msg-head">
+              <strong data-i18n="support.you_label">{{ t('support.you_label') }}</strong>
+              <span>{{ ticket.created_at.strftime('%d %b, %I:%M %p') }}</span>
+            </div>
+            <p class="support-msg-body">{{ ticket.description }}</p>
+          </div>
+          {% endfor %}
+        </div>
+
+        {% if ticket.status != 'closed' %}
+        <form class="support-reply-form" data-ticket-id="{{ ticket.id }}">
+          <input
+            type="text"
+            class="form-control support-reply-input"
+            required
+            minlength="2"
+            maxlength="3000"
+            placeholder="{{ t('support.reply_placeholder') }}"
+            data-i18n-placeholder="support.reply_placeholder"
+          >
+          <button type="submit" class="btn btn-primary btn-sm" data-i18n="support.send_reply_btn">{{ t('support.send_reply_btn') }}</button>
+        </form>
+        {% else %}
+        <p class="support-closed-note" data-i18n="support.closed_notice">{{ t('support.closed_notice') }}</p>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state" style="padding:26px 14px;">
+      <strong style="display:block;margin-bottom:4px;" data-i18n="support.no_tickets">{{ t('support.no_tickets') }}</strong>
+      <p style="margin:0;color:var(--text-muted);font-size:0.9rem;" data-i18n="support.no_tickets_desc">{{ t('support.no_tickets_desc') }}</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  const createForm = document.getElementById("support-create-form");
+  const alertBox = document.getElementById("support-create-alert");
+  const submitBtn = document.getElementById("support-submit-btn");
+
+  if (createForm) {
+    createForm.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      alertBox.style.display = "none";
+      const orderVal = document.getElementById("sup-order").value;
+      submitBtn.disabled = true;
+      submitBtn.textContent = window.ApnaMarket.t("support.submitting_btn", "Submitting...");
+      try {
+        await window.ApnaMarket.apiFetch("/api/support/tickets", {
+          method: "POST",
+          body: JSON.stringify({
+            category: document.getElementById("sup-category").value,
+            order_id: orderVal ? Number(orderVal) : null,
+            subject: document.getElementById("sup-subject").value,
+            description: document.getElementById("sup-description").value
+          })
+        });
+        window.ApnaMarket.showToast(
+          window.ApnaMarket.t("support.ticket_created", "Support ticket submitted!"),
+          "success"
+        );
+        window.location.reload();
+      } catch (err) {
+        alertBox.className = "alert alert-error";
+        alertBox.textContent = err.message;
+        alertBox.style.display = "block";
+        submitBtn.disabled = false;
+        submitBtn.textContent = window.ApnaMarket.t("support.submit_btn", "Submit Support Ticket");
+      }
+    });
+  }
+
+  document.querySelectorAll(".support-reply-form").forEach(function (form) {
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const ticketId = form.getAttribute("data-ticket-id");
+      const input = form.querySelector(".support-reply-input");
+      const msg = input ? input.value.trim() : "";
+      if (!msg) return;
+      try {
+        await window.ApnaMarket.apiFetch("/api/support/tickets/" + Number(ticketId) + "/reply", {
+          method: "POST",
+          body: JSON.stringify({ message: msg })
+        });
+        window.ApnaMarket.showToast(
+          window.ApnaMarket.t("support.reply_sent", "Reply sent successfully."),
+          "success"
+        );
+        window.location.reload();
+      } catch (err) {
+        window.ApnaMarket.showToast(err.message, "error");
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}
