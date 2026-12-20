@@ -1,12 +1,13 @@
 """Shopkeeper scoped order fulfillment REST API (/api/shopkeeper/orders/*)."""
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies.permissions import require_shopkeeper
 from app.models.shopkeeper import Shopkeeper
 from app.schemas.shopkeeper import ShopkeeperOrderStatusUpdateRequest
+from app.services.settings_service import is_shopkeeper_orders_enabled
 from app.services.shopkeeper_service import (
     _serialize_vendor_order,
     get_shopkeeper_order_detail,
@@ -16,6 +17,14 @@ from app.services.shopkeeper_service import (
 )
 
 router = APIRouter(prefix="/api/shopkeeper/orders", tags=["Shopkeeper Orders"])
+
+
+def _require_shopkeeper_orders_enabled(db: Session = Depends(get_db)) -> None:
+    if not is_shopkeeper_orders_enabled(db):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Shop Orders functionality is currently disabled by Admin.",
+        )
 
 
 def _json_vendor_order(o: dict) -> dict:
@@ -39,6 +48,7 @@ def list_my_orders(
     order_status: str | None = Query(default=None),
     db: Session = Depends(get_db),
     shopkeeper: Shopkeeper = Depends(require_shopkeeper),
+    _: None = Depends(_require_shopkeeper_orders_enabled),
 ) -> list[dict]:
     orders = list_shopkeeper_orders(db, shopkeeper, order_status=order_status)
     return [_json_vendor_order(o) for o in orders]
@@ -49,6 +59,7 @@ def get_my_order_detail(
     order_id: int,
     db: Session = Depends(get_db),
     shopkeeper: Shopkeeper = Depends(require_shopkeeper),
+    _: None = Depends(_require_shopkeeper_orders_enabled),
 ) -> dict:
     order, vendor_items = get_shopkeeper_order_detail(db, shopkeeper, order_id)
     return _json_vendor_order(_serialize_vendor_order(order, vendor_items))
@@ -59,6 +70,7 @@ def shopkeeper_send_delivery_otp(
     order_id: int,
     db: Session = Depends(get_db),
     shopkeeper: Shopkeeper = Depends(require_shopkeeper),
+    _: None = Depends(_require_shopkeeper_orders_enabled),
 ) -> dict:
     return send_shopkeeper_delivery_otp(db, shopkeeper, order_id)
 
@@ -69,6 +81,7 @@ def shopkeeper_update_order_status(
     payload: ShopkeeperOrderStatusUpdateRequest,
     db: Session = Depends(get_db),
     shopkeeper: Shopkeeper = Depends(require_shopkeeper),
+    _: None = Depends(_require_shopkeeper_orders_enabled),
 ) -> dict:
     updated = update_shopkeeper_order_status(
         db,

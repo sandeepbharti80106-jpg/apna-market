@@ -69,6 +69,44 @@ class AdminUser(Base, TimestampMixin):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    sessions: Mapped[list["AdminSession"]] = relationship(
+        "AdminSession", back_populates="admin", cascade="all, delete-orphan"
+    )
+
+
+class AdminSession(Base, TimestampMixin):
+    """Database-backed persistent login session and rotating refresh token state for admins."""
+
+    __tablename__ = "admin_sessions"
+    __table_args__ = (
+        Index("ix_admin_sessions_admin_active", "admin_id", "revoked_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    admin_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("admin_users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    session_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    refresh_token_hash: Mapped[str] = mapped_column(
+        String(128), unique=True, nullable=False, index=True
+    )
+    previous_refresh_hash: Mapped[str | None] = mapped_column(
+        String(128), nullable=True, index=True
+    )
+    previous_refresh_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+    admin: Mapped["AdminUser"] = relationship("AdminUser", back_populates="sessions")
+
 
 class Address(Base, TimestampMixin, SoftDeleteMixin):
     """Customer delivery address."""

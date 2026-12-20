@@ -229,6 +229,30 @@ _BACKEND_EXACT_MESSAGES: dict[str, dict[str, str]] = {
         "hi": "पता हटा दिया गया।",
         "mr": "पत्ता काढून टाकला आहे.",
     },
+    "This order can no longer be cancelled because it has entered processing or a later stage.": {
+        "hi": "यह ऑर्डर अब रद्द नहीं किया जा सकता क्योंकि यह प्रोसेसिंग या उसके बाद के चरण में पहुंच चुका है।",
+        "mr": "ही ऑर्डर प्रक्रिया किंवा पुढील टप्प्यात गेल्यामुळे आता रद्द करता येणार नाही.",
+    },
+    "Returns can only be requested for delivered orders.": {
+        "hi": "रिटर्न केवल डिलीवर किए गए ऑर्डर के लिए ही मांगा जा सकता है।",
+        "mr": "परतावा फक्त डिलिव्हर झालेल्या ऑर्डरसाठीच मागता येतो.",
+    },
+    "This product was purchased under a Non-Returnable policy and cannot be returned.": {
+        "hi": "यह उत्पाद नॉन-रिटर्नेबल नीति के अंतर्गत खरीदा गया था और इसे वापस नहीं किया जा सकता।",
+        "mr": "हे उत्पादन परत न करण्यायोग्य धोरणाअंतर्गत खरेदी केले होते आणि ते परत करता येणार नाही.",
+    },
+    "An active return request already exists for this order item.": {
+        "hi": "इस ऑर्डर आइटम के लिए पहले से एक सक्रिय रिटर्न अनुरोध मौजूद है।",
+        "mr": "या ऑर्डर वस्तूसाठी आधीपासून एक सक्रिय परतावा विनंती अस्तित्वात आहे.",
+    },
+    "All purchased units of this item have already been returned.": {
+        "hi": "इस आइटम की सभी खरीदी गई इकाइयाँ पहले ही वापस की जा चुकी हैं।",
+        "mr": "या वस्तूची सर्व खरेदी केलेली प्रमाणे आधीच परत केली आहेत.",
+    },
+    "Return request not found.": {
+        "hi": "रिटर्न अनुरोध नहीं मिला।",
+        "mr": "परतावा विनंती सापडली नाही.",
+    },
 }
 
 
@@ -405,6 +429,20 @@ def localize_api_message(message: str, lang: str = DEFAULT_LANGUAGE) -> str:
         if code == "hi":
             return f"ऑर्डर स्थिति '{localized_st}' होने के बाद इसे रद्द नहीं किया जा सकता।"
         return f"ऑर्डरची स्थिती '{localized_st}' झाल्यावर ती रद्द करता येत नाही."
+
+    m_ret_win = re.match(r"^Return window of (\d+) day\(s\) has expired for this order\.$", message)
+    if m_ret_win:
+        days = m_ret_win.group(1)
+        if code == "hi":
+            return f"इस ऑर्डर के लिए {days} दिन की रिटर्न अवधि समाप्त हो चुकी है।"
+        return f"या ऑर्डरसाठी {days} दिवसांचा परतावा कालावधी संपला आहे."
+
+    m_ret_qty = re.match(r"^Invalid return quantity\. Maximum returnable quantity is (\d+)\.$", message)
+    if m_ret_qty:
+        mq = m_ret_qty.group(1)
+        if code == "hi":
+            return f"अमान्य रिटर्न मात्रा। अधिकतम {mq} इकाई वापस की जा सकती है।"
+        return f"अवैध परतावा प्रमाण. कमाल {mq} वस्तू परत करता येतील."
 
     if "Too many requests" in message:
         if code == "hi":

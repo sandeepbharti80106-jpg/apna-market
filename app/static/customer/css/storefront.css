@@ -2245,6 +2245,36 @@ button, input, select, textarea {
   align-items: stretch;
 }
 
+.shops-compact-category {
+  grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+}
+
+.shop-showcase-header-wrap {
+  flex-wrap: wrap;
+}
+
+.category-shops-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shop-search-compact {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.shop-search-compact .form-control {
+  min-width: 170px;
+  max-width: 220px;
+  padding: 6px 10px;
+  min-height: 36px;
+  font-size: 0.84rem;
+}
+
 .shop-compact-card {
   display: flex;
   align-items: center;
@@ -2516,4 +2546,148 @@ button, input, select, textarea {
     flex-direction: column;
     align-items: stretch;
   }
+}
+
+/* ==================== CANCELLATION RULES & RETURNS UI ==================== */
+.order-cancel-notice {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  font-weight: 600;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.order-cancel-notice-processing,
+.order-cancel-notice-shipped {
+  background: #fff7ed;
+  border-color: #fed7aa;
+  color: #9a3412;
+}
+
+.order-cancel-notice-delivered {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+
+.order-cancel-locked-msg {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #b45309;
+}
+
+.return-trigger-btn {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  padding: 4px 10px;
+}
+
+.return-item-hint {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.order-returns-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.order-returns-title {
+  margin: 0 0 10px;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.return-requests-list {
+  display: grid;
+  gap: 10px;
+}
+
+.return-request-card {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.return-request-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.return-request-meta {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin-top: 6px;
+}
+
+.return-request-desc {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.return-evidence-strip {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.return-evidence-thumb {
+  display: inline-block;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.return-evidence-thumb img {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  display: block;
+}
+
+.return-timeline {
+  margin-top: 10px;
+}
+
+.return-status-requested { background: #fef3c7; color: #92400e; }
+.return-status-approved,
+.return-status-pickup_scheduled { background: #dbeafe; color: #1e40af; }
+.return-status-item_received,
+.return-status-refund_processing { background: #e0e7ff; color: #3730a3; }
+.return-status-refunded,
+.return-status-closed { background: #dcfce7; color: #166534; }
+.return-status-rejected { background: #fee2e2; color: #991b1b; }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  z-index: 1200;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-panel {
+  width: 100%;
+  max-width: 520px;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 18px;
 }

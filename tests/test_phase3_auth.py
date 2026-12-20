@@ -348,7 +348,7 @@ def test_authenticated_customer_navigation_guards_and_session_expiry(
     # 5. Logout clears customer session and prevents accessing protected pages afterward
     logout_resp = client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf_token})
     assert logout_resp.status_code == 200
-    assert logout_resp.json()["redirect_url"] == "/"
+    assert logout_resp.json()["redirect_url"] == "/login"
     assert "no-store" in logout_resp.headers.get("cache-control", "")
 
     sess_after_logout = client.get("/api/auth/session")

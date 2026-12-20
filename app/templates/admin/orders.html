@@ -71,7 +71,7 @@
               <button
                 type="button"
                 class="btn btn-primary btn-sm"
-                onclick="updateOrderStatus({{ order.id }}, '{{ order.order_number }}', '{{ order.masked_shipping_mobile }}')"
+                onclick="updateOrderStatus({{ order.id }}, '{{ order.order_number }}', '{{ order.masked_shipping_mobile }}', '{{ order.order_status }}', this)"
               >Save</button>
               <button
                 type="button"
@@ -119,12 +119,70 @@
     </form>
   </div>
 </div>
+
+<div id="order-status-confirm-modal" class="admin-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ord-confirm-title">
+  <div class="panel admin-modal-panel" style="max-width:460px;">
+    <div class="panel-header">
+      <h2 class="panel-title" id="ord-confirm-title">Confirm Order?</h2>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeOrderConfirmModal()">&#10005;</button>
+    </div>
+    <p id="ord-confirm-message" style="font-size:0.92rem;margin:0 0 16px;color:var(--admin-text);"></p>
+    <div class="admin-form-actions" style="justify-content:flex-end;">
+      <button type="button" id="ord-confirm-cancel-btn" class="btn btn-outline" onclick="closeOrderConfirmModal()">Cancel</button>
+      <button type="button" id="ord-confirm-ok-btn" class="btn btn-primary" onclick="proceedConfirmedOrderStatus()">Confirm Order</button>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
+let pendingStatusUpdate = null;
+
 function closeDeliveryOtpModal() {
   document.getElementById("delivery-otp-modal").style.display = "none";
+}
+
+function closeOrderConfirmModal() {
+  document.getElementById("order-status-confirm-modal").style.display = "none";
+  pendingStatusUpdate = null;
+}
+
+async function submitOrderStatusPatch(orderId, newStatus, triggerBtn) {
+  if (triggerBtn && triggerBtn.dataset.submitting === "1") return;
+  if (triggerBtn) {
+    triggerBtn.dataset.submitting = "1";
+    triggerBtn.disabled = true;
+  }
+  try {
+    await window.AdminApp.adminFetch("/api/admin/orders/" + orderId + "/status", {
+      method: "PATCH",
+      body: JSON.stringify({ order_status: newStatus })
+    });
+    window.location.reload();
+  } catch (err) {
+    alert(err.message);
+    if (triggerBtn) {
+      triggerBtn.dataset.submitting = "0";
+      triggerBtn.disabled = false;
+    }
+  }
+}
+
+async function proceedConfirmedOrderStatus() {
+  if (!pendingStatusUpdate) return;
+  const confirmBtn = document.getElementById("ord-confirm-ok-btn");
+  if (confirmBtn.dataset.submitting === "1") return;
+  confirmBtn.dataset.submitting = "1";
+  confirmBtn.disabled = true;
+  const { orderId, newStatus, btn } = pendingStatusUpdate;
+  try {
+    await submitOrderStatusPatch(orderId, newStatus, btn);
+  } finally {
+    confirmBtn.dataset.submitting = "0";
+    confirmBtn.disabled = false;
+    pendingStatusUpdate = null;
+  }
 }
 
 async function sendDeliveryOtp(orderId, silentAlert) {
@@ -153,7 +211,7 @@ async function sendDeliveryOtp(orderId, silentAlert) {
   }
 }
 
-async function updateOrderStatus(orderId, orderNumber, maskedMobile) {
+async function updateOrderStatus(orderId, orderNumber, maskedMobile, currentStatus, triggerBtn) {
   const newStatus = document.getElementById("ord-sel-" + orderId).value;
   if (newStatus === "cancelled" && !confirm("Cancel this order and restore product stock?")) return;
 
@@ -170,13 +228,27 @@ async function updateOrderStatus(orderId, orderNumber, maskedMobile) {
     return;
   }
 
-  try {
-    await window.AdminApp.adminFetch("/api/admin/orders/" + orderId + "/status", {
-      method: "PATCH",
-      body: JSON.stringify({ order_status: newStatus })
-    });
-    window.location.reload();
-  } catch (err) { alert(err.message); }
+  if (currentStatus === "pending" && newStatus === "confirmed") {
+    pendingStatusUpdate = { orderId, newStatus, btn: triggerBtn };
+    document.getElementById("ord-confirm-title").textContent = "Confirm Order?";
+    document.getElementById("ord-confirm-message").textContent =
+      "Are you sure you want to confirm this order? Once the order enters Processing, the customer will no longer be able to cancel it.";
+    document.getElementById("ord-confirm-ok-btn").textContent = "Confirm Order";
+    document.getElementById("order-status-confirm-modal").style.display = "flex";
+    return;
+  }
+
+  if (newStatus === "processing" && currentStatus !== "processing") {
+    pendingStatusUpdate = { orderId, newStatus, btn: triggerBtn };
+    document.getElementById("ord-confirm-title").textContent = "Move Order to Processing?";
+    document.getElementById("ord-confirm-message").textContent =
+      "Moving this order to Processing will prevent the customer from cancelling it.";
+    document.getElementById("ord-confirm-ok-btn").textContent = "Confirm Processing";
+    document.getElementById("order-status-confirm-modal").style.display = "flex";
+    return;
+  }
+
+  await submitOrderStatusPatch(orderId, newStatus, triggerBtn);
 }
 
 document.getElementById("delivery-otp-form").addEventListener("submit", async function (e) {

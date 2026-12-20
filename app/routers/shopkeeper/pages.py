@@ -13,6 +13,8 @@ from app.dependencies.auth import get_current_customer_optional, get_current_sho
 from app.models.category import Category
 from app.models.shopkeeper import Shopkeeper
 from app.models.user import User
+from app.services.return_service import list_shopkeeper_returns
+from app.services.settings_service import is_shopkeeper_orders_enabled
 from app.services.shopkeeper_service import (
     get_owned_product_or_error,
     get_shopkeeper_dashboard_metrics,
@@ -44,8 +46,9 @@ def _render_shopkeeper_page(
     ctx: dict,
     *,
     shopkeeper: Shopkeeper | None = None,
+    status_code: int = 200,
 ) -> Response:
-    response = templates.TemplateResponse(request, template_name, ctx)
+    response = templates.TemplateResponse(request, template_name, ctx, status_code=status_code)
     apply_no_store_headers(response)
     if shopkeeper is None and (
         request.cookies.get(SHOPKEEPER_COOKIE_NAME)
@@ -209,6 +212,7 @@ def shopkeeper_dashboard_page(
             "auth_page_role": "protected",
             "metrics": metrics,
             "shops": shops,
+            "shopkeeper_orders_enabled": is_shopkeeper_orders_enabled(db),
             "format_inr": format_inr,
         },
         shopkeeper=guard,
@@ -242,6 +246,7 @@ def shopkeeper_shop_page(
             "shops": shops,
             "shop_counts": shop_counts,
             "categories": categories,
+            "shopkeeper_orders_enabled": is_shopkeeper_orders_enabled(db),
             "max_upload_mb": settings.MAX_UPLOAD_SIZE_MB,
         },
         shopkeeper=guard,
@@ -298,6 +303,7 @@ def shopkeeper_products_page(
             "selected_category_id": parsed_cat,
             "selected_shop_id": parsed_shop,
             "selected_stock_status": stock_status or "",
+            "shopkeeper_orders_enabled": is_shopkeeper_orders_enabled(db),
             "format_inr": format_inr,
         },
         shopkeeper=guard,
@@ -330,6 +336,7 @@ def shopkeeper_add_product_page(
             "auth_page_role": "protected",
             "shops": shops,
             "categories": categories,
+            "shopkeeper_orders_enabled": is_shopkeeper_orders_enabled(db),
             "max_upload_mb": settings.MAX_UPLOAD_SIZE_MB,
         },
         shopkeeper=guard,
@@ -365,6 +372,7 @@ def shopkeeper_edit_product_page(
             "product": product,
             "shops": shops,
             "categories": categories,
+            "shopkeeper_orders_enabled": is_shopkeeper_orders_enabled(db),
             "max_upload_mb": settings.MAX_UPLOAD_SIZE_MB,
         },
         shopkeeper=guard,
@@ -381,6 +389,21 @@ def shopkeeper_orders_page(
     guard = _require_shopkeeper_page(request, shopkeeper)
     if isinstance(guard, RedirectResponse):
         return guard
+    orders_enabled = is_shopkeeper_orders_enabled(db)
+    if not orders_enabled:
+        return _render_shopkeeper_page(
+            request,
+            "shopkeeper/orders_disabled.html",
+            {
+                "request": request,
+                "current_shopkeeper": guard,
+                "active_page": "orders",
+                "auth_page_role": "protected",
+                "shopkeeper_orders_enabled": False,
+            },
+            shopkeeper=guard,
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
     orders = list_shopkeeper_orders(db, guard, order_status=order_status)
     return _render_shopkeeper_page(
         request,
@@ -392,6 +415,35 @@ def shopkeeper_orders_page(
             "auth_page_role": "protected",
             "orders": orders,
             "selected_status": order_status or "",
+            "shopkeeper_orders_enabled": True,
+            "format_inr": format_inr,
+        },
+        shopkeeper=guard,
+    )
+
+
+@router.get("/returns", response_class=HTMLResponse)
+def shopkeeper_returns_page(
+    request: Request,
+    return_status: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
+):
+    guard = _require_shopkeeper_page(request, shopkeeper)
+    if isinstance(guard, RedirectResponse):
+        return guard
+    returns = list_shopkeeper_returns(db, guard, status_filter=return_status)
+    return _render_shopkeeper_page(
+        request,
+        "shopkeeper/returns.html",
+        {
+            "request": request,
+            "current_shopkeeper": guard,
+            "active_page": "returns",
+            "auth_page_role": "protected",
+            "returns": returns,
+            "selected_status": return_status or "",
+            "shopkeeper_orders_enabled": is_shopkeeper_orders_enabled(db),
             "format_inr": format_inr,
         },
         shopkeeper=guard,
@@ -418,6 +470,7 @@ def shopkeeper_reports_page(
             "active_page": "reports",
             "auth_page_role": "protected",
             "report": report,
+            "shopkeeper_orders_enabled": is_shopkeeper_orders_enabled(db),
             "format_inr": format_inr,
         },
         shopkeeper=guard,

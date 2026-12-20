@@ -14,6 +14,7 @@ from app.utils.images import PRODUCT_PLACEHOLDER_URL, resolve_image_url
 if TYPE_CHECKING:
     from app.models.payment import Payment
     from app.models.product import Product
+    from app.models.returns import ReturnRequest
     from app.models.shop import Shop
     from app.models.user import User
 
@@ -135,10 +136,21 @@ class OrderItem(Base, TimestampMixin):
     item_status: Mapped[str] = mapped_column(
         String(30), default="pending", server_default="pending", nullable=False, index=True
     )
+    return_policy_snapshot: Mapped[str] = mapped_column(
+        String(30),
+        default="non_returnable",
+        server_default="non_returnable",
+        nullable=False,
+    )
 
     order: Mapped["Order"] = relationship("Order", back_populates="items")
     product: Mapped["Product"] = relationship("Product", back_populates="order_items")
     shop: Mapped["Shop | None"] = relationship("Shop", back_populates="order_items")
+    return_requests: Mapped[list["ReturnRequest"]] = relationship(
+        "ReturnRequest",
+        back_populates="order_item",
+        order_by="ReturnRequest.created_at.desc(), ReturnRequest.id.desc()",
+    )
 
     @property
     def display_image_url(self) -> str:

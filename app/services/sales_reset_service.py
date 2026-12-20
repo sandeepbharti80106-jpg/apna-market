@@ -15,6 +15,7 @@ from app.config import settings
 from app.models.order import Order, OrderItem
 from app.models.payment import Payment
 from app.models.product import InventoryTransaction
+from app.models.returns import ReturnHistory, ReturnRequest
 
 RESET_CONFIRMATION_PHRASE = "RESET SALES"
 
@@ -208,6 +209,8 @@ def reset_sales_data(
             {"order_id": None}, synchronize_session=False
         )
         # Remove order-deduction/restore audit rows? Keep non-order rows & delete in FK-safe order
+        db.query(ReturnHistory).delete(synchronize_session=False)
+        db.query(ReturnRequest).delete(synchronize_session=False)
         payments_cleared = int(db.query(Payment).delete(synchronize_session=False) or 0)
         items_cleared = int(db.query(OrderItem).delete(synchronize_session=False) or 0)
         orders_cleared = int(db.query(Order).delete(synchronize_session=False) or 0)

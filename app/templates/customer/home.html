@@ -58,39 +58,7 @@
   <div class="shops-compact-row">
     {% for shop in shops[:2] %}
     {% set loop_idx = loop.index0 %}
-    {% set visual = get_category_visual(shop.category.name if shop.category else '', shop.slug, loop_idx) %}
-    {% set cat_label = shop.category.name if shop.category else '' %}
-    {% set sp_count = shop_counts.get(shop.id, 0) %}
-    <article class="shop-compact-card" id="shop-card-{{ shop.slug }}">
-      <a
-        href="/shops/{{ shop.id }}"
-        class="shop-compact-logo"
-        style="background: {{ visual.bg }}; box-shadow: 0 8px 18px -6px {{ visual.shadow }};"
-        aria-label="{{ shop.name }}"
-      >
-        <img
-          src="{{ shop.display_logo_url }}"
-          alt="{{ shop.name }}"
-          loading="lazy"
-          onerror="this.onerror=null;this.src='/static/customer/images/shop-placeholder.svg';"
-        >
-      </a>
-
-      <div class="shop-compact-info">
-        <a href="/shops/{{ shop.id }}" class="shop-compact-name">{{ shop.name }}</a>
-        <div class="shop-compact-meta">
-          {% if cat_label %}
-          <span class="shop-cat-badge" data-i18n-category="{{ cat_label }}">{{ tc(cat_label) }}</span>
-          {% endif %}
-          <span
-            class="shop-compact-count"
-            data-i18n="{{ 'home.item_singular' if sp_count == 1 else 'home.item_plural' }}"
-            data-i18n-prefix="{{ sp_count }} "
-          >{{ sp_count }} {{ t('home.item_singular') if sp_count == 1 else t('home.item_plural') }}</span>
-        </div>
-        <a href="/shops/{{ shop.id }}" class="btn btn-primary btn-sm shop-compact-visit" data-i18n="shops.visit_shop">{{ t('shops.visit_shop') }}</a>
-      </div>
-    </article>
+    {% include "customer/_shop_compact_card.html" %}
     {% endfor %}
   </div>
   {% else %}

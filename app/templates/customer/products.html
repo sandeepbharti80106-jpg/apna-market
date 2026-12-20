@@ -38,35 +38,41 @@
 </div>
 
 {% if category %}
-<section class="category-showcase shop-showcase" id="category-shops-section" style="margin-bottom:24px;">
-  <div class="catalog-header" style="margin-bottom:14px;">
-    <h2 style="margin:0;font-size:1.3rem;" data-i18n="shops.category_shops_heading">{{ t('shops.category_shops_heading') }}</h2>
-    <form method="get" action="/categories/{{ category.id }}" class="shop-search-bar">
-      {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
-      <input
-        type="search"
-        name="shop_q"
-        value="{{ shop_q or '' }}"
-        class="form-control"
-        placeholder="{{ t('shops.search_shops') }}"
-        data-i18n-placeholder="shops.search_shops"
-      >
-      <button type="submit" class="btn btn-primary btn-sm" data-i18n="shops.search_btn">{{ t('shops.search_btn') }}</button>
-      {% if shop_q %}
-      <a href="/categories/{{ category.id }}{% if search_query %}?q={{ search_query }}{% endif %}" class="btn btn-outline btn-sm" data-i18n="shops.clear_search">{{ t('shops.clear_search') }}</a>
-      {% endif %}
-    </form>
+<section class="category-showcase shop-showcase shop-showcase-compact" id="category-shops-section">
+  <div class="shop-showcase-header shop-showcase-header-wrap">
+    <div>
+      <h2 data-i18n="shops.category_shops_heading">{{ t('shops.category_shops_heading') }}</h2>
+      <p data-i18n="shops.pick_store">{{ t('shops.pick_store') }}</p>
+    </div>
+    <div class="category-shops-toolbar">
+      <form method="get" action="/categories/{{ category.id }}" class="shop-search-bar shop-search-compact">
+        {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
+        <input
+          type="search"
+          name="shop_q"
+          value="{{ shop_q or '' }}"
+          class="form-control"
+          placeholder="{{ t('shops.search_shops') }}"
+          data-i18n-placeholder="shops.search_shops"
+        >
+        <button type="submit" class="btn btn-primary btn-sm" data-i18n="shops.search_btn">{{ t('shops.search_btn') }}</button>
+        {% if shop_q %}
+        <a href="/categories/{{ category.id }}{% if search_query %}?q={{ search_query }}{% endif %}" class="btn btn-outline btn-sm" data-i18n="shops.clear_search">{{ t('shops.clear_search') }}</a>
+        {% endif %}
+      </form>
+      <a href="/shops?category_id={{ category.id }}" class="btn btn-outline btn-sm shop-more-btn" data-i18n="shops.all_approved">{{ t('shops.all_approved') }}</a>
+    </div>
   </div>
 
   {% if category_shops %}
-  <div class="shops-showcase-grid">
+  <div class="shops-compact-row shops-compact-category">
     {% for shop in category_shops %}
     {% set loop_idx = loop.index0 %}
-    {% include "customer/_shop_tile.html" %}
+    {% include "customer/_shop_compact_card.html" %}
     {% endfor %}
   </div>
   {% if shop_total_pages > 1 %}
-  <div class="catalog-pagination" style="margin-top:16px;">
+  <div class="catalog-pagination" style="margin-top:12px;">
     {% for sp in range(1, shop_total_pages + 1) %}
     <a
       href="?shop_page={{ sp }}{% if shop_q %}&shop_q={{ shop_q }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}"

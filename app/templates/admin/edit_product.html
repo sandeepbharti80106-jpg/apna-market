@@ -34,6 +34,13 @@
         <div class="form-field"><label>Stock Quantity</label><input id="ep-stock" type="number" min="0" class="form-control" value="{{ product.stock_quantity }}" required></div>
         <div class="form-field"><label>Low Stock Threshold</label><input id="ep-low" type="number" min="0" class="form-control" value="{{ product.low_stock_threshold }}"></div>
       </div>
+      <div class="form-field">
+        <label for="ep-return-policy">Product Return Policy</label>
+        <select id="ep-return-policy" class="form-control">
+          <option value="non_returnable" {% if product.return_policy != 'returnable' %}selected{% endif %}>Non-Returnable</option>
+          <option value="returnable" {% if product.return_policy == 'returnable' %}selected{% endif %}>Returnable</option>
+        </select>
+      </div>
       <div class="form-field"><label>Short Description</label><input id="ep-short" class="form-control" value="{{ product.short_description or '' }}"></div>
       <div class="form-field"><label>Full Description</label><textarea id="ep-desc" class="form-control" rows="4">{{ product.description or '' }}</textarea></div>
       <div class="form-field admin-checkbox-row">
@@ -122,6 +129,7 @@ document.getElementById("edit-product-form").addEventListener("submit", async fu
         low_stock_threshold: Number(document.getElementById("ep-low").value),
         short_description: document.getElementById("ep-short").value || null,
         description: document.getElementById("ep-desc").value || null,
+        return_policy: document.getElementById("ep-return-policy").value,
         is_active: document.getElementById("ep-active").checked,
         is_featured: document.getElementById("ep-featured").checked
       })

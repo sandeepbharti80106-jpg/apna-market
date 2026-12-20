@@ -32,6 +32,7 @@ from app.services.session_service import (
 from app.utils.rate_limit import rate_limit
 from app.utils.security import (
     ADMIN_COOKIE_NAME,
+    ADMIN_REFRESH_COOKIE_NAME,
     CUSTOMER_COOKIE_NAME,
     CUSTOMER_REFRESH_COOKIE_NAME,
     SHOPKEEPER_COOKIE_NAME,
@@ -162,6 +163,7 @@ def api_shopkeeper_refresh(
             request.cookies.get(CUSTOMER_COOKIE_NAME)
             or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
             or request.cookies.get(ADMIN_COOKIE_NAME)
+            or request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)
         )
         clear_shopkeeper_auth_cookies(response, include_csrf=not has_other)
         apply_no_store_headers(response)
@@ -212,10 +214,11 @@ def api_shopkeeper_logout(
         request.cookies.get(CUSTOMER_COOKIE_NAME)
         or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
         or request.cookies.get(ADMIN_COOKIE_NAME)
+        or request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)
     )
     clear_shopkeeper_auth_cookies(response, include_csrf=not has_other)
     apply_no_store_headers(response)
-    return {"message": "Shopkeeper logged out successfully.", "redirect_url": "/"}
+    return {"message": "Shopkeeper logged out successfully.", "redirect_url": "/login"}
 
 
 @router.get("/session")
@@ -233,6 +236,7 @@ def api_shopkeeper_session(
             request.cookies.get(CUSTOMER_COOKIE_NAME)
             or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
             or request.cookies.get(ADMIN_COOKIE_NAME)
+            or request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)
         )
         clear_shopkeeper_auth_cookies(response, include_csrf=not has_other)
     return {"authenticated": shopkeeper is not None}

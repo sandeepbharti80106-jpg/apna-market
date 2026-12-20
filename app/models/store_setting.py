@@ -30,6 +30,7 @@ class StoreSetting(Base, TimestampMixin):
         CheckConstraint("shipping_tier3_charge >= 0", name="ck_store_settings_t3_chg_nonneg"),
         CheckConstraint("shipping_tier4_min >= 0", name="ck_store_settings_t4_min_nonneg"),
         CheckConstraint("shipping_tier4_charge >= 0", name="ck_store_settings_t4_chg_nonneg"),
+        CheckConstraint("return_window_days >= 0", name="ck_store_settings_return_window_nonneg"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
@@ -77,4 +78,16 @@ class StoreSetting(Base, TimestampMixin):
         nullable=False,
         default=True,
         server_default=true(),
+    )
+    shopkeeper_orders_enabled: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=true(),
+    )
+    return_window_days: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=7,
+        server_default="7",
     )

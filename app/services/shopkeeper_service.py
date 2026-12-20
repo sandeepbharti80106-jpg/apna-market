@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.config import settings
 from app.models.category import Category
 from app.models.order import Order, OrderItem
-from app.models.product import Product
+from app.models.product import PRODUCT_RETURN_POLICIES, Product
 from app.models.shop import Shop
 from app.models.shopkeeper import Shopkeeper
 from app.models.user import AdminUser, User
@@ -310,6 +310,7 @@ def create_shopkeeper_product(
     stock_quantity: int,
     low_stock_threshold: int,
     is_active: bool,
+    return_policy: str = "non_returnable",
 ) -> Product:
     """Create a product inside an owned shop with initial stock audit trail."""
     owned_shops, _ = list_shopkeeper_shops(db, shopkeeper)
@@ -350,6 +351,7 @@ def create_shopkeeper_product(
         low_stock_threshold=low_stock_threshold,
         is_active=bool(is_active),
         is_featured=False,
+        return_policy=return_policy if return_policy in PRODUCT_RETURN_POLICIES else "non_returnable",
     )
     db.add(product)
     db.flush()

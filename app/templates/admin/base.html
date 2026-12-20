@@ -6,7 +6,7 @@
   <title>{% block title %}Admin Console — Apna Market{% endblock %}</title>
   <link rel="stylesheet" href="/static/admin/css/admin.css?v=20261218b">
 </head>
-<body>
+<body data-portal-session="/api/admin/auth/session" data-portal-login="/admin/login" data-portal-home="/admin/dashboard" data-auth-role="protected">
   <div class="admin-shell">
     <div id="admin-sidebar-overlay" class="admin-sidebar-overlay" aria-hidden="true"></div>
 
@@ -36,6 +36,7 @@
         <a href="/admin/shops" class="{% if active_page == 'shops' %}active{% endif %}">Manage Shops</a>
         <a href="/admin/shopkeepers" class="{% if active_page == 'shopkeepers' %}active{% endif %}">Shopkeepers</a>
         <a href="/admin/orders" class="{% if active_page == 'orders' %}active{% endif %}">Orders</a>
+        <a href="/admin/returns" class="{% if active_page == 'returns' %}active{% endif %}">Returns &amp; Refunds</a>
         <a href="/admin/customers" class="{% if active_page == 'customers' %}active{% endif %}">Customers</a>
         <a href="/admin/support" class="{% if active_page == 'support' %}active{% endif %}">Customer Support</a>
         <a href="/admin/banners" class="{% if active_page == 'banners' %}active{% endif %}">Banners</a>
@@ -72,7 +73,7 @@
     </div>
   </div>
 
-  <script src="/static/admin/js/admin.js?v=20261218"></script>
+  <script src="/static/admin/js/admin.js?v=20261220"></script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

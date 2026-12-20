@@ -23,6 +23,8 @@ DEFAULT_SHIPPING_TIER3_CHARGE = Decimal("29.00")
 DEFAULT_SHIPPING_TIER4_MIN = Decimal("350.00")
 DEFAULT_SHIPPING_TIER4_CHARGE = Decimal("39.00")
 DEFAULT_ONLINE_PAYMENT_ENABLED = True
+DEFAULT_SHOPKEEPER_ORDERS_ENABLED = True
+DEFAULT_RETURN_WINDOW_DAYS = 7
 
 RAZORPAY_MISSING_CREDENTIALS_WARNING = (
     "Razorpay Online Payment is enabled, but RAZORPAY_KEY_ID or RAZORPAY_KEY_SECRET "
@@ -55,6 +57,8 @@ def get_store_settings(db: Session) -> StoreSetting:
         shipping_tier4_min=DEFAULT_SHIPPING_TIER4_MIN,
         shipping_tier4_charge=DEFAULT_SHIPPING_TIER4_CHARGE,
         online_payment_enabled=DEFAULT_ONLINE_PAYMENT_ENABLED,
+        shopkeeper_orders_enabled=DEFAULT_SHOPKEEPER_ORDERS_ENABLED,
+        return_window_days=DEFAULT_RETURN_WINDOW_DAYS,
     )
     db.add(row)
     try:
@@ -115,11 +119,18 @@ def calculate_dynamic_shipping_charge(
     return t4_charge
 
 
+def is_shopkeeper_orders_enabled(db: Session) -> bool:
+    """Return whether Shopkeepers are currently permitted to access Shop Orders."""
+    return bool(get_store_settings(db).shopkeeper_orders_enabled)
+
+
 def update_store_settings(
     db: Session,
     *,
     minimum_order_amount: Decimal | None = None,
     online_payment_enabled: bool | None = None,
+    shopkeeper_orders_enabled: bool | None = None,
+    return_window_days: int | None = None,
     shipping_fields: dict[str, Decimal] | None = None,
 ) -> StoreSetting:
     """Validate and persist updated order, shipping, and/or payment settings in PostgreSQL."""
@@ -163,6 +174,17 @@ def update_store_settings(
 
     if online_payment_enabled is not None:
         row.online_payment_enabled = bool(online_payment_enabled)
+
+    if shopkeeper_orders_enabled is not None:
+        row.shopkeeper_orders_enabled = bool(shopkeeper_orders_enabled)
+
+    if return_window_days is not None:
+        if return_window_days < 0 or return_window_days > 365:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Return window must be between 0 and 365 days.",
+            )
+        row.return_window_days = int(return_window_days)
 
     db.commit()
     db.refresh(row)
@@ -212,6 +234,8 @@ def build_admin_settings_payload(row: StoreSetting) -> dict:
         "shipping_tier4_min": _q2(row.shipping_tier4_min),
         "shipping_tier4_charge": _q2(row.shipping_tier4_charge),
         "online_payment_enabled": bool(row.online_payment_enabled),
+        "shopkeeper_orders_enabled": bool(row.shopkeeper_orders_enabled),
+        "return_window_days": int(row.return_window_days),
         "razorpay_configured": rzp_ready,
         "razorpay_warning": warning,
         "updated_at": row.updated_at,

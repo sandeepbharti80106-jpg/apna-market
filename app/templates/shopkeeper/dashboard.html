@@ -41,7 +41,11 @@
   <section class="panel">
     <div class="panel-header">
       <h2 class="panel-title">Recent Shop Orders</h2>
+      {% if shopkeeper_orders_enabled|default(true) %}
       <a href="/shopkeeper/orders" class="btn btn-outline btn-sm">View All Orders →</a>
+      {% else %}
+      <span class="pill pill-red">Disabled by Admin</span>
+      {% endif %}
     </div>
     <div class="admin-table-wrap">
       <table class="admin-table">

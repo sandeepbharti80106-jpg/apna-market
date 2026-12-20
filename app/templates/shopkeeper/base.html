@@ -38,7 +38,10 @@
         <a href="/shopkeeper/shop" class="{% if active_page == 'shop' %}active{% endif %}">My Shop</a>
         <a href="/shopkeeper/products" class="{% if active_page == 'products' %}active{% endif %}">My Products &amp; Stock</a>
         <a href="/shopkeeper/products/add" class="{% if active_page == 'add_product' %}active{% endif %}">+ Add Product</a>
+        {% if shopkeeper_orders_enabled|default(true) %}
         <a href="/shopkeeper/orders" class="{% if active_page == 'orders' %}active{% endif %}">Shop Orders</a>
+        {% endif %}
+        <a href="/shopkeeper/returns" class="{% if active_page == 'returns' %}active{% endif %}">My Returns</a>
         <a href="/shopkeeper/reports" class="{% if active_page == 'reports' %}active{% endif %}">Sales Reports</a>
       </nav>
 
@@ -72,7 +75,7 @@
     </div>
   </div>
 
-  <script src="/static/admin/js/admin.js?v=20261219"></script>
+  <script src="/static/admin/js/admin.js?v=20261220"></script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

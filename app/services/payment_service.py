@@ -53,6 +53,23 @@ def create_razorpay_gateway_order(
         ) from exc
 
 
+def create_razorpay_gateway_refund(
+    *,
+    razorpay_payment_id: str,
+    amount_paise: int,
+    notes: dict[str, str] | None = None,
+) -> dict:
+    """Create a Razorpay refund strictly on the server for a captured payment."""
+    client = get_razorpay_client()
+    payload: dict = {
+        "amount": amount_paise,
+        "speed": "normal",
+    }
+    if notes:
+        payload["notes"] = notes
+    return client.payment.refund(razorpay_payment_id, payload)
+
+
 def verify_razorpay_signature(
     *,
     razorpay_order_id: str,

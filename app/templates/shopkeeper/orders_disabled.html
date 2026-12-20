@@ -1,0 +1,19 @@
+{% extends "shopkeeper/base.html" %}
+{% block title %}Shop Orders Disabled — Shopkeeper Portal{% endblock %}
+{% block page_heading %}Shop Orders{% endblock %}
+
+{% block content %}
+<section class="panel" style="max-width:640px;margin:20px auto;">
+  <div class="panel-header">
+    <h2 class="panel-title">Shop Orders Disabled</h2>
+    <span class="pill pill-red">Disabled by Admin</span>
+  </div>
+  <div class="alert alert-error" role="alert" style="margin-bottom:14px;">
+    Shop Orders functionality is currently disabled by Admin.
+  </div>
+  <p style="margin:0 0 16px;color:var(--admin-muted);font-size:0.9rem;">
+    Existing orders, customer tracking, and sales records remain safely preserved. Please contact the store administrator if you need Shop Orders re-enabled.
+  </p>
+  <a href="/shopkeeper/dashboard" class="btn btn-primary btn-sm">← Back to Dashboard</a>
+</section>
+{% endblock %}

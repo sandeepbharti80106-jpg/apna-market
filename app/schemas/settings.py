@@ -89,6 +89,16 @@ class AdminStoreSettingsUpdateRequest(BaseModel):
         default=None,
         description="Toggle Razorpay online payment visibility and enforcement.",
     )
+    shopkeeper_orders_enabled: bool | None = Field(
+        default=None,
+        description="Toggle whether approved shopkeepers can access and manage Shop Orders.",
+    )
+    return_window_days: int | None = Field(
+        default=None,
+        ge=0,
+        le=365,
+        description="Number of days after delivery during which returnable products can be returned.",
+    )
     shipping_tier1_min: Decimal | None = Field(default=None, ge=Decimal("0.00"), le=Decimal("100000.00"))
     shipping_tier1_max: Decimal | None = Field(default=None, ge=Decimal("0.00"), le=Decimal("100000.00"))
     shipping_tier1_charge: Decimal | None = Field(default=None, ge=Decimal("0.00"), le=Decimal("50000.00"))
@@ -117,7 +127,13 @@ class AdminStoreSettingsUpdateRequest(BaseModel):
             self.shipping_tier4_charge,
         )
         has_any_tier = any(v is not None for v in tier_fields)
-        if self.minimum_order_amount is None and self.online_payment_enabled is None and not has_any_tier:
+        if (
+            self.minimum_order_amount is None
+            and self.online_payment_enabled is None
+            and self.shopkeeper_orders_enabled is None
+            and self.return_window_days is None
+            and not has_any_tier
+        ):
             raise ValueError("Provide at least one setting to update.")
 
         if has_any_tier:
@@ -155,6 +171,8 @@ class AdminStoreSettingsResponse(BaseModel):
     shipping_tier4_min: Decimal
     shipping_tier4_charge: Decimal
     online_payment_enabled: bool
+    shopkeeper_orders_enabled: bool = True
+    return_window_days: int = 7
     razorpay_configured: bool
     razorpay_warning: str | None = None
     updated_at: datetime | None = None

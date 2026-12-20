@@ -73,6 +73,7 @@ class ShopkeeperQuickPriceStockRequest(BaseModel):
     discounted_price: Decimal | None = Field(default=None, ge=Decimal("0.00"), max_digits=12, decimal_places=2)
     stock_quantity: int | None = Field(default=None, ge=0)
     is_active: bool | None = None
+    return_policy: str | None = Field(default=None, pattern=r"^(returnable|non_returnable)$")
 
     @model_validator(mode="after")
     def check_prices(self) -> "ShopkeeperQuickPriceStockRequest":

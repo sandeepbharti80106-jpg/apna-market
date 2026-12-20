@@ -25,6 +25,7 @@ CUSTOMER_REFRESH_COOKIE_NAME = "am_customer_refresh"
 SHOPKEEPER_COOKIE_NAME = "am_shopkeeper_token"
 SHOPKEEPER_REFRESH_COOKIE_NAME = "am_shopkeeper_refresh"
 ADMIN_COOKIE_NAME = "am_admin_token"
+ADMIN_REFRESH_COOKIE_NAME = "am_admin_refresh"
 CSRF_COOKIE_NAME = "am_csrf_token"
 
 
@@ -271,5 +272,15 @@ def clear_shopkeeper_auth_cookies(response: Any, *, include_csrf: bool = False) 
         response,
         token_cookie_name=SHOPKEEPER_COOKIE_NAME,
         refresh_cookie_name=SHOPKEEPER_REFRESH_COOKIE_NAME,
+        include_csrf=include_csrf,
+    )
+
+
+def clear_admin_auth_cookies(response: Any, *, include_csrf: bool = False) -> None:
+    """Clear admin access/refresh cookies (and optionally CSRF cookie) with matching flags."""
+    _clear_role_auth_cookies(
+        response,
+        token_cookie_name=ADMIN_COOKIE_NAME,
+        refresh_cookie_name=ADMIN_REFRESH_COOKIE_NAME,
         include_csrf=include_csrf,
     )

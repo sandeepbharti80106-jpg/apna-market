@@ -33,6 +33,23 @@
         }
       } catch (_) {}
     }
+    if (
+      res.status === 401 &&
+      !opts._retriedRefresh &&
+      String(url || "").startsWith("/api/admin/") &&
+      !String(url || "").startsWith("/api/admin/auth/")
+    ) {
+      try {
+        const refreshRes = await fetch("/api/admin/auth/refresh", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: csrf ? { "X-CSRF-Token": csrf } : {},
+        });
+        if (refreshRes.ok) {
+          return adminFetch(url, Object.assign({}, options || {}, { _retriedRefresh: true }));
+        }
+      } catch (_) {}
+    }
     let data = {};
     try { data = await res.json(); } catch (_) { data = {}; }
     if (!res.ok) {
@@ -44,7 +61,9 @@
   }
 
   async function adminLogout() {
-    await adminFetch("/api/admin/auth/logout", { method: "POST" });
+    try {
+      await adminFetch("/api/admin/auth/logout", { method: "POST" });
+    } catch (_) {}
     window.location.replace("/admin/login");
   }
 
@@ -52,7 +71,7 @@
     try {
       await adminFetch("/api/shopkeeper/auth/logout", { method: "POST" });
     } catch (_) {}
-    window.location.replace("/");
+    window.location.replace("/login");
   }
 
   function initPortalBackGuard() {

@@ -8,11 +8,14 @@ from app.models.shopkeeper import Shopkeeper
 from app.models.user import AdminUser, User
 from app.services.session_service import (
     queue_cookie_operation,
+    refresh_admin_persistent_session,
     refresh_persistent_session,
+    validate_active_admin_session_sid,
     validate_active_session_sid,
 )
 from app.utils.security import (
     ADMIN_COOKIE_NAME,
+    ADMIN_REFRESH_COOKIE_NAME,
     CUSTOMER_COOKIE_NAME,
     CUSTOMER_REFRESH_COOKIE_NAME,
     SHOPKEEPER_COOKIE_NAME,
@@ -158,6 +161,7 @@ def get_current_customer(
             request.cookies.get(SHOPKEEPER_COOKIE_NAME)
             or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
             or request.cookies.get(ADMIN_COOKIE_NAME)
+            or request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)
         ) and not (
             request.cookies.get(CUSTOMER_COOKIE_NAME)
             or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
@@ -305,6 +309,7 @@ def get_current_shopkeeper(
         request.cookies.get(CUSTOMER_COOKIE_NAME)
         or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
         or request.cookies.get(ADMIN_COOKIE_NAME)
+        or request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)
     ) and not (
         request.cookies.get(SHOPKEEPER_COOKIE_NAME)
         or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
@@ -338,25 +343,76 @@ def get_current_admin_optional(
     request: Request,
     db: Session = Depends(get_db),
 ) -> AdminUser | None:
-    """Return active AdminUser from Bearer token or admin cookie, else None."""
-    token = _get_admin_token(request)
-    if not token:
-        return None
-    payload = decode_access_token(token)
-    if not payload or payload.get("role") != "admin":
-        return None
-    sub = payload.get("sub")
-    if not sub or not str(sub).isdigit():
-        return None
-    admin = (
-        db.query(AdminUser)
-        .filter(
-            AdminUser.id == int(sub),
-            AdminUser.is_active.is_(True),
+    """Return active AdminUser from Bearer token, cookie, or persistent admin refresh cookie."""
+    bearer = _extract_bearer_token(request)
+    if bearer:
+        payload = decode_access_token(bearer)
+        if not payload or payload.get("role") != "admin":
+            return None
+        sub = payload.get("sub")
+        if not sub or not str(sub).isdigit():
+            return None
+        sid = payload.get("sid")
+        if sid and not validate_active_admin_session_sid(db, sid=str(sid), admin_id=int(sub)):
+            return None
+        return (
+            db.query(AdminUser)
+            .filter(AdminUser.id == int(sub), AdminUser.is_active.is_(True))
+            .first()
         )
-        .first()
-    )
-    return admin
+
+    if getattr(request.state, "_admin_resolved", False):
+        return getattr(request.state, "_resolved_admin", None)
+
+    cookie_token = request.cookies.get(ADMIN_COOKIE_NAME)
+    if cookie_token:
+        payload = decode_access_token(cookie_token)
+        if payload and payload.get("role") == "admin":
+            sub = payload.get("sub")
+            if sub and str(sub).isdigit():
+                sid = payload.get("sid")
+                sid_ok = (not sid) or validate_active_admin_session_sid(
+                    db, sid=str(sid), admin_id=int(sub)
+                )
+                if sid_ok:
+                    admin = (
+                        db.query(AdminUser)
+                        .filter(AdminUser.id == int(sub), AdminUser.is_active.is_(True))
+                        .first()
+                    )
+                    if admin is not None:
+                        request.state._admin_resolved = True
+                        request.state._resolved_admin = admin
+                        return admin
+
+    raw_refresh = request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)
+    if raw_refresh:
+        refreshed = refresh_admin_persistent_session(
+            db,
+            raw_refresh_token=raw_refresh,
+            user_agent=request.headers.get("user-agent"),
+            ip_address=request.client.host if request.client else None,
+        )
+        if refreshed is not None:
+            _, admin, new_access, new_refresh = refreshed
+            queue_cookie_operation(
+                request,
+                {
+                    "kind": "set_admin",
+                    "access_token": new_access,
+                    "refresh_token": new_refresh,
+                },
+            )
+            request.state._admin_resolved = True
+            request.state._resolved_admin = admin
+            return admin
+        queue_cookie_operation(request, {"kind": "clear_admin"})
+    elif cookie_token:
+        queue_cookie_operation(request, {"kind": "clear_admin"})
+
+    request.state._admin_resolved = True
+    request.state._resolved_admin = None
+    return None
 
 
 def get_current_admin(
@@ -374,8 +430,14 @@ def get_current_admin(
                     detail="Administrator access denied for non-admin accounts.",
                 )
         elif (
-            request.cookies.get(CUSTOMER_COOKIE_NAME) or request.cookies.get(SHOPKEEPER_COOKIE_NAME)
-        ) and not request.cookies.get(ADMIN_COOKIE_NAME):
+            request.cookies.get(CUSTOMER_COOKIE_NAME)
+            or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
+            or request.cookies.get(SHOPKEEPER_COOKIE_NAME)
+            or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
+        ) and not (
+            request.cookies.get(ADMIN_COOKIE_NAME)
+            or request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Administrator access denied for non-admin accounts.",

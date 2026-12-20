@@ -250,7 +250,12 @@
       // Clear navigation history away from protected routes even if already expired
     }
     window.APNA_IS_AUTHENTICATED = false;
-    replaceHistoryAndNavigate("/");
+    try {
+      if (window.history && typeof window.history.replaceState === "function") {
+        window.history.replaceState({ apnaAuthRedirect: true }, "", "/login");
+      }
+    } catch (_) {}
+    window.location.replace("/login");
   }
 
   function initAuthNavigationGuard() {

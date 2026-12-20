@@ -152,6 +152,22 @@
           value="{{ '%.2f'|format(store_settings.minimum_order_amount) }}"
         >
       </div>
+      <div class="form-field">
+        <label for="setting-return-window-days">Return Window (Days After Delivery)</label>
+        <input
+          id="setting-return-window-days"
+          type="number"
+          class="form-control"
+          min="0"
+          max="365"
+          step="1"
+          required
+          value="{{ store_settings.return_window_days }}"
+        >
+        <div style="font-size:0.78rem;color:var(--admin-muted);margin-top:4px;">
+          Default 7 days. Customers can request returns for Returnable products within this window.
+        </div>
+      </div>
       <button type="submit" id="save-order-settings-btn" class="btn btn-primary">
         Save Order Settings
       </button>
@@ -218,6 +234,72 @@
       </button>
     </form>
   </section>
+</div>
+
+<section class="panel" id="shopkeeper-orders-settings-panel" style="margin-bottom:20px;">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title">Shopkeeper Shop Orders</h2>
+      <div style="font-size:0.84rem;color:var(--admin-muted);margin-top:2px;">
+        Control whether Shopkeepers can access and manage customer orders from their dashboard.
+      </div>
+    </div>
+    <span
+      id="shopkeeper-orders-status-badge"
+      class="pill {% if store_settings.shopkeeper_orders_enabled %}pill-green{% else %}pill-red{% endif %}"
+    >
+      {% if store_settings.shopkeeper_orders_enabled %}ENABLED{% else %}DISABLED{% endif %}
+    </span>
+  </div>
+
+  <div id="shopkeeper-orders-settings-alert" class="alert" style="display:none;" role="status"></div>
+
+  <form id="shopkeeper-orders-settings-form">
+    <div class="admin-toggle-row">
+      <div class="admin-toggle-meta">
+        <label for="setting-shopkeeper-orders" style="font-weight:700;cursor:pointer;">
+          Shopkeeper Shop Orders Access
+        </label>
+        <span id="shopkeeper-orders-desc" style="font-size:0.83rem;color:var(--admin-muted);">
+          {% if store_settings.shopkeeper_orders_enabled %}
+            Enabled: Shopkeepers can view Shop Orders in their sidebar and fulfill orders containing their own products.
+          {% else %}
+            Disabled: Shop Orders is hidden from Shopkeeper navigation and blocked on the backend.
+          {% endif %}
+        </span>
+      </div>
+
+      <label class="admin-switch" aria-label="Toggle Shopkeeper Shop Orders">
+        <input
+          id="setting-shopkeeper-orders"
+          type="checkbox"
+          data-persisted="{{ 'true' if store_settings.shopkeeper_orders_enabled else 'false' }}"
+          {% if store_settings.shopkeeper_orders_enabled %}checked{% endif %}
+        >
+        <span class="admin-switch-slider"></span>
+      </label>
+    </div>
+
+    <button type="submit" id="save-shopkeeper-orders-btn" class="btn btn-primary">
+      Save Shop Orders Access
+    </button>
+  </form>
+</section>
+
+<div id="shopkeeper-orders-confirm-modal" class="admin-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sk-orders-modal-title">
+  <div class="panel admin-modal-panel" style="max-width:460px;">
+    <div class="panel-header">
+      <h2 class="panel-title" id="sk-orders-modal-title" style="color:var(--admin-danger);">Disable Shopkeeper Shop Orders?</h2>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeShopkeeperOrdersConfirmModal(false)">&#10005;</button>
+    </div>
+    <p style="font-size:0.9rem;margin:0 0 14px;">
+      Shopkeepers will immediately lose access to Shop Orders in their sidebar, dashboard page, and APIs until re-enabled. Existing orders, Customer My Orders, and Admin Order Management remain unaffected.
+    </p>
+    <div class="admin-form-actions" style="justify-content:flex-end;">
+      <button type="button" class="btn btn-outline" onclick="closeShopkeeperOrdersConfirmModal(false)">Cancel</button>
+      <button type="button" id="confirm-disable-sk-orders-btn" class="btn btn-danger" onclick="closeShopkeeperOrdersConfirmModal(true)">Disable Shop Orders</button>
+    </div>
+  </div>
 </div>
 
 <section class="panel danger-zone-panel" id="sales-reset-panel">
@@ -456,7 +538,9 @@ document.getElementById("order-settings-form").addEventListener("submit", async 
   const alertBox = document.getElementById("order-settings-alert");
   const btn = document.getElementById("save-order-settings-btn");
   const input = document.getElementById("setting-min-order");
+  const returnWinInput = document.getElementById("setting-return-window-days");
   const parsed = Number(input.value);
+  const returnDays = Number(returnWinInput.value);
   alertBox.style.display = "none";
 
   if (!Number.isFinite(parsed) || parsed < 0) {
@@ -465,17 +549,29 @@ document.getElementById("order-settings-form").addEventListener("submit", async 
     alertBox.style.display = "block";
     return;
   }
+  if (!Number.isInteger(returnDays) || returnDays < 0 || returnDays > 365) {
+    alertBox.className = "alert alert-error";
+    alertBox.textContent = "Please enter a valid return window (0 to 365 days).";
+    alertBox.style.display = "block";
+    return;
+  }
 
   btn.disabled = true;
   try {
     const updated = await window.AdminApp.adminFetch("/api/admin/settings", {
       method: "PUT",
-      body: JSON.stringify({ minimum_order_amount: parsed.toFixed(2) })
+      body: JSON.stringify({
+        minimum_order_amount: parsed.toFixed(2),
+        return_window_days: returnDays
+      })
     });
     populateShippingInputs(updated);
+    if (returnWinInput && updated.return_window_days !== undefined) {
+      returnWinInput.value = String(updated.return_window_days);
+    }
     alertBox.className = "alert alert-success";
-    alertBox.textContent = "Order settings saved successfully. Minimum order amount updated to " +
-      formatInrDisplay(updated.minimum_order_amount) + ".";
+    alertBox.textContent = "Order settings saved successfully. Minimum order: " +
+      formatInrDisplay(updated.minimum_order_amount) + ", Return window: " + updated.return_window_days + " days.";
     alertBox.style.display = "block";
   } catch (err) {
     alertBox.className = "alert alert-error";
@@ -484,6 +580,77 @@ document.getElementById("order-settings-form").addEventListener("submit", async 
   } finally {
     btn.disabled = false;
   }
+});
+
+function syncShopkeeperOrdersPreview(enabled) {
+  const badge = document.getElementById("shopkeeper-orders-status-badge");
+  const desc = document.getElementById("shopkeeper-orders-desc");
+  if (badge) {
+    badge.textContent = enabled ? "ENABLED" : "DISABLED";
+    badge.className = "pill " + (enabled ? "pill-green" : "pill-red");
+  }
+  if (desc) {
+    desc.textContent = enabled
+      ? "Enabled: Shopkeepers can view Shop Orders in their sidebar and fulfill orders containing their own products."
+      : "Disabled: Shop Orders is hidden from Shopkeeper navigation and blocked on the backend.";
+  }
+}
+
+document.getElementById("setting-shopkeeper-orders").addEventListener("change", function () {
+  syncShopkeeperOrdersPreview(this.checked);
+});
+
+async function persistShopkeeperOrdersToggle(enabled) {
+  const alertBox = document.getElementById("shopkeeper-orders-settings-alert");
+  const btn = document.getElementById("save-shopkeeper-orders-btn");
+  const toggle = document.getElementById("setting-shopkeeper-orders");
+  alertBox.style.display = "none";
+  btn.disabled = true;
+  try {
+    const updated = await window.AdminApp.adminFetch("/api/admin/settings", {
+      method: "PUT",
+      body: JSON.stringify({ shopkeeper_orders_enabled: Boolean(enabled) })
+    });
+    const isNow = Boolean(updated.shopkeeper_orders_enabled);
+    toggle.checked = isNow;
+    toggle.setAttribute("data-persisted", isNow ? "true" : "false");
+    syncShopkeeperOrdersPreview(isNow);
+    alertBox.className = "alert alert-success";
+    alertBox.textContent = isNow
+      ? "Shopkeeper Shop Orders access is now ENABLED."
+      : "Shopkeeper Shop Orders access is now DISABLED.";
+    alertBox.style.display = "block";
+  } catch (err) {
+    alertBox.className = "alert alert-error";
+    alertBox.textContent = err.message;
+    alertBox.style.display = "block";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function closeShopkeeperOrdersConfirmModal(confirmed) {
+  document.getElementById("shopkeeper-orders-confirm-modal").style.display = "none";
+  const toggle = document.getElementById("setting-shopkeeper-orders");
+  if (confirmed) {
+    persistShopkeeperOrdersToggle(false);
+  } else if (toggle) {
+    const prev = toggle.getAttribute("data-persisted") === "true";
+    toggle.checked = prev;
+    syncShopkeeperOrdersPreview(prev);
+  }
+}
+
+document.getElementById("shopkeeper-orders-settings-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const toggle = document.getElementById("setting-shopkeeper-orders");
+  const nextEnabled = Boolean(toggle.checked);
+  const wasPersisted = toggle.getAttribute("data-persisted") === "true";
+  if (!nextEnabled && wasPersisted) {
+    document.getElementById("shopkeeper-orders-confirm-modal").style.display = "flex";
+    return;
+  }
+  await persistShopkeeperOrdersToggle(nextEnabled);
 });
 
 document.getElementById("payment-settings-form").addEventListener("submit", async function (e) {

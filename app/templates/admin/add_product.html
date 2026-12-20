@@ -44,6 +44,13 @@
         <label>SKU (Optional — auto-generated if blank)</label>
         <input id="p-sku" class="form-control" placeholder="GRC-001">
       </div>
+      <div class="form-field">
+        <label for="p-return-policy">Product Return Policy *</label>
+        <select id="p-return-policy" class="form-control">
+          <option value="non_returnable" selected>Non-Returnable (Default)</option>
+          <option value="returnable">Returnable</option>
+        </select>
+      </div>
     </div>
 
     <div class="form-field">
@@ -129,6 +136,7 @@ document.getElementById("add-product-form").addEventListener("submit", async fun
           sku: document.getElementById("p-sku").value || null,
           short_description: document.getElementById("p-short").value || null,
           description: document.getElementById("p-desc").value || null,
+          return_policy: document.getElementById("p-return-policy").value,
           is_active: document.getElementById("p-active").checked,
           is_featured: document.getElementById("p-featured").checked
         })

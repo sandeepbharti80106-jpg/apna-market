@@ -1,0 +1,412 @@
+{% extends "admin/base.html" %}
+{% block title %}Returns &amp; Refunds — Apna Market Admin{% endblock %}
+{% block page_heading %}Returns &amp; Refunds Management{% endblock %}
+
+{% block content %}
+<div class="panel" style="margin-bottom:20px;">
+  <form method="get" action="/admin/returns" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+    <input
+      type="search"
+      name="q"
+      value="{{ q }}"
+      class="form-control"
+      style="max-width:300px;"
+      placeholder="Search return #, order #, customer, product, shop..."
+    >
+    <select name="return_status" class="form-control" style="max-width:210px;">
+      <option value="">All Statuses</option>
+      {% for st in ['requested', 'approved', 'rejected', 'pickup_scheduled', 'item_received', 'refund_processing', 'refunded', 'closed'] %}
+      <option value="{{ st }}" {% if selected_status == st %}selected{% endif %}>{{ st.replace('_', ' ')|title }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Filter Returns</button>
+    {% if q or selected_status %}
+    <a href="/admin/returns" class="btn btn-outline btn-sm">Reset</a>
+    {% endif %}
+  </form>
+</div>
+
+{% if returns %}
+<div style="display:grid;gap:16px;">
+  {% for rr in returns %}
+  <article class="panel" id="admin-return-card-{{ rr.id }}">
+    <div class="panel-header" style="flex-wrap:wrap;gap:10px;">
+      <div>
+        <strong style="font-size:1.05rem;">{{ rr.return_number }}</strong>
+        <span style="margin-left:8px;color:var(--admin-muted);font-size:0.86rem;">
+          Order: <strong>{{ rr.order.order_number if rr.order else rr.order_id }}</strong>
+          ({{ (rr.order.payment_method|upper) if rr.order else '' }}) ·
+          {{ rr.created_at.strftime('%d %b %Y, %I:%M %p') }}
+        </span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <span class="pill {% if rr.status in ['refunded', 'closed'] %}pill-green{% elif rr.status == 'rejected' %}pill-red{% else %}pill-amber{% endif %}">
+          {{ rr.status.replace('_', ' ')|title }}
+        </span>
+        <span class="pill {% if rr.refund_status == 'completed' %}pill-green{% elif rr.refund_status == 'failed' %}pill-red{% else %}pill-amber{% endif %}">
+          Refund: {{ format_inr(rr.refund_amount) }} ({{ rr.refund_status|title }})
+        </span>
+      </div>
+    </div>
+
+    <div class="form-grid-2" style="gap:14px;margin-bottom:12px;">
+      <div style="font-size:0.88rem;line-height:1.6;">
+        <div><strong>Customer:</strong> {{ rr.user.full_name if rr.user else '' }} ({{ rr.user.email if rr.user else '' }})</div>
+        <div><strong>Product:</strong> {{ rr.order_item.product_name if rr.order_item else '' }} &times; <strong>{{ rr.quantity }}</strong></div>
+        {% if rr.shop or (rr.order_item and rr.order_item.shop_name) %}
+        <div><strong>Shop:</strong> {{ rr.shop.name if rr.shop else rr.order_item.shop_name }}</div>
+        {% endif %}
+        <div><strong>Reason:</strong> {{ rr.reason.replace('_', ' ')|title }}</div>
+        {% if rr.description %}
+        <div><strong>Customer Notes:</strong> {{ rr.description }}</div>
+        {% endif %}
+        {% if rr.rejection_reason %}
+        <div style="color:var(--admin-danger);"><strong>Rejection Reason:</strong> {{ rr.rejection_reason }}</div>
+        {% endif %}
+      </div>
+
+      <div style="font-size:0.88rem;line-height:1.6;">
+        {% if rr.pickup_scheduled_at %}
+        <div><strong>Pickup Scheduled:</strong> {{ rr.pickup_scheduled_at.strftime('%d %b %Y, %I:%M %p') }} {% if rr.pickup_partner_note %}({{ rr.pickup_partner_note }}){% endif %}</div>
+        {% endif %}
+        {% if rr.item_condition %}
+        <div>
+          <strong>Inspection:</strong> {{ rr.item_condition|title }}
+          {% if rr.restocked %}
+          <span class="pill pill-green">Restocked (+{{ rr.quantity }})</span>
+          {% else %}
+          <span class="pill pill-red">Not Restocked</span>
+          {% endif %}
+        </div>
+        {% endif %}
+        {% if rr.refund_method %}
+        <div><strong>Refund Method:</strong> {{ rr.refund_method.replace('_', ' ')|upper }}</div>
+        {% endif %}
+        {% if rr.refund_reference %}
+        <div><strong>Refund Ref:</strong> <code>{{ rr.refund_reference }}</code></div>
+        {% endif %}
+        {% if rr.refund_upi_or_bank_details %}
+        <div><strong>COD Payout Details:</strong> {{ rr.refund_upi_or_bank_details }}</div>
+        {% endif %}
+        {% if rr.refund_failure_reason %}
+        <div style="color:var(--admin-danger);"><strong>Refund Failure:</strong> {{ rr.refund_failure_reason }}</div>
+        {% endif %}
+        {% if rr.shopkeeper_notes %}
+        <div><strong>Shopkeeper Note:</strong> {{ rr.shopkeeper_notes }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if rr.evidence_images %}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+      {% for img_url in rr.evidence_images %}
+      <a href="{{ img_url }}" target="_blank" rel="noopener noreferrer" style="display:inline-block;border:1px solid var(--admin-border);border-radius:6px;overflow:hidden;">
+        <img src="{{ img_url }}" alt="Evidence image" style="width:68px;height:68px;object-fit:cover;display:block;">
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if rr.histories %}
+    <div style="background:#f8fafc;border:1px solid var(--admin-border);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:0.82rem;">
+      <strong>Status History:</strong>
+      <ul style="margin:6px 0 0 18px;padding:0;display:grid;gap:4px;">
+        {% for h in rr.histories %}
+        <li>
+          <strong>{{ h.status.replace('_', ' ')|title }}</strong>
+          <span style="color:var(--admin-muted);">by {{ h.actor_name }} ({{ h.actor_role }}) on {{ h.created_at.strftime('%d %b %Y, %I:%M %p') }}</span>
+          {% if h.note %} — {{ h.note }}{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      {% if rr.status == 'requested' %}
+      <button type="button" class="btn btn-primary btn-sm" onclick="approveReturn({{ rr.id }}, '{{ rr.return_number }}')">Approve Return</button>
+      <button type="button" class="btn btn-danger btn-sm" onclick="openRejectModal({{ rr.id }}, '{{ rr.return_number }}')">Reject Return</button>
+      {% endif %}
+
+      {% if rr.status in ['approved', 'pickup_scheduled'] %}
+      <button type="button" class="btn btn-outline btn-sm" onclick="openPickupModal({{ rr.id }}, '{{ rr.return_number }}')">Schedule Pickup</button>
+      <button type="button" class="btn btn-success btn-sm" onclick="openReceiveModal({{ rr.id }}, '{{ rr.return_number }}')">Mark Item Received</button>
+      {% endif %}
+      {% if rr.status == 'approved' %}
+      <button type="button" class="btn btn-danger btn-sm" onclick="openRejectModal({{ rr.id }}, '{{ rr.return_number }}')">Reject</button>
+      {% endif %}
+
+      {% if rr.status in ['item_received', 'refund_processing'] and rr.refund_status != 'completed' %}
+      <button
+        type="button"
+        class="btn btn-accent btn-sm"
+        onclick="openRefundModal({{ rr.id }}, '{{ rr.return_number }}', '{{ rr.order.payment_method if rr.order else 'cod' }}', '{{ rr.refund_amount }}')"
+      >Initiate / Process Refund</button>
+      {% if rr.status == 'refund_processing' %}
+      <button type="button" class="btn btn-success btn-sm" onclick="completePendingRefund({{ rr.id }}, '{{ rr.return_number }}')">Mark Refund Completed</button>
+      {% endif %}
+      {% endif %}
+
+      {% if rr.status in ['refunded', 'rejected', 'item_received'] %}
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeReturnRequest({{ rr.id }}, '{{ rr.return_number }}')">Close Return</button>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel">
+  <p style="margin:0;color:var(--admin-muted);">No return requests match the current filter.</p>
+</div>
+{% endif %}
+
+<div id="ret-reject-modal" class="admin-modal-backdrop" role="dialog" aria-modal="true">
+  <div class="panel admin-modal-panel" style="max-width:440px;">
+    <div class="panel-header">
+      <h2 class="panel-title">Reject Return Request</h2>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeRetModal('ret-reject-modal')">&#10005;</button>
+    </div>
+    <form id="ret-reject-form">
+      <input type="hidden" id="rej-ret-id">
+      <p id="rej-ret-label" style="font-size:0.88rem;color:var(--admin-muted);"></p>
+      <div class="form-field">
+        <label for="rej-reason-input">Rejection Reason *</label>
+        <textarea id="rej-reason-input" class="form-control" rows="3" required minlength="3" placeholder="Explain why this return cannot be approved..."></textarea>
+      </div>
+      <div class="admin-form-actions" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" onclick="closeRetModal('ret-reject-modal')">Cancel</button>
+        <button type="submit" class="btn btn-danger">Confirm Reject</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="ret-pickup-modal" class="admin-modal-backdrop" role="dialog" aria-modal="true">
+  <div class="panel admin-modal-panel" style="max-width:440px;">
+    <div class="panel-header">
+      <h2 class="panel-title">Schedule Return Pickup</h2>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeRetModal('ret-pickup-modal')">&#10005;</button>
+    </div>
+    <form id="ret-pickup-form">
+      <input type="hidden" id="pk-ret-id">
+      <p id="pk-ret-label" style="font-size:0.88rem;color:var(--admin-muted);"></p>
+      <div class="form-field">
+        <label for="pk-note-input">Pickup Schedule / Partner Note</label>
+        <input id="pk-note-input" class="form-control" placeholder="Pickup scheduled for tomorrow 10 AM - 2 PM">
+      </div>
+      <div class="admin-form-actions" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" onclick="closeRetModal('ret-pickup-modal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Schedule Pickup</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="ret-receive-modal" class="admin-modal-backdrop" role="dialog" aria-modal="true">
+  <div class="panel admin-modal-panel" style="max-width:440px;">
+    <div class="panel-header">
+      <h2 class="panel-title">Mark Returned Item Received</h2>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeRetModal('ret-receive-modal')">&#10005;</button>
+    </div>
+    <form id="ret-receive-form">
+      <input type="hidden" id="rcv-ret-id">
+      <p id="rcv-ret-label" style="font-size:0.88rem;color:var(--admin-muted);"></p>
+      <div class="form-field">
+        <label for="rcv-condition">Inspection Outcome *</label>
+        <select id="rcv-condition" class="form-control">
+          <option value="restockable">Restockable (Restore Quantity to Product Stock Once)</option>
+          <option value="damaged">Damaged (Do NOT Increase Product Stock)</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="rcv-note">Inspection Note (Optional)</label>
+        <input id="rcv-note" class="form-control" placeholder="Condition remarks">
+      </div>
+      <div class="admin-form-actions" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" onclick="closeRetModal('ret-receive-modal')">Cancel</button>
+        <button type="submit" class="btn btn-success">Confirm Item Receipt</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="ret-refund-modal" class="admin-modal-backdrop" role="dialog" aria-modal="true">
+  <div class="panel admin-modal-panel" style="max-width:480px;">
+    <div class="panel-header">
+      <h2 class="panel-title">Initiate Customer Refund</h2>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeRetModal('ret-refund-modal')">&#10005;</button>
+    </div>
+    <form id="ret-refund-form">
+      <input type="hidden" id="rf-ret-id">
+      <p id="rf-ret-label" style="font-size:0.88rem;color:var(--admin-muted);"></p>
+      <div class="form-field">
+        <label for="rf-method">Refund Method *</label>
+        <select id="rf-method" class="form-control" onchange="toggleCodRefundFields()">
+          <option value="razorpay">Razorpay Online Refund</option>
+          <option value="cod_cash">COD - Cash Refund</option>
+          <option value="cod_upi">COD - UPI Refund</option>
+          <option value="cod_bank">COD - Bank Transfer Refund</option>
+        </select>
+      </div>
+      <div class="form-field" id="rf-cod-bank-group" style="display:none;">
+        <label for="rf-upi-bank">Customer UPI ID / Bank Account Details *</label>
+        <input id="rf-upi-bank" class="form-control" placeholder="e.g. customer@upi or A/C & IFSC">
+      </div>
+      <div class="form-field" id="rf-cod-ref-group">
+        <label for="rf-ref-input">Refund Reference / Receipt No.</label>
+        <input id="rf-ref-input" class="form-control" placeholder="UTR / Cash voucher reference">
+      </div>
+      <div class="form-field">
+        <label for="rf-note-input">Admin Refund Note (Optional)</label>
+        <input id="rf-note-input" class="form-control" placeholder="Internal note">
+      </div>
+      <div class="admin-form-actions" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" onclick="closeRetModal('ret-refund-modal')">Cancel</button>
+        <button type="submit" id="rf-submit-btn" class="btn btn-accent">Process Refund</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function closeRetModal(id) {
+  document.getElementById(id).style.display = "none";
+}
+
+async function approveReturn(id, num) {
+  if (!confirm("Approve return request " + num + "?")) return;
+  try {
+    await window.AdminApp.adminFetch("/api/admin/returns/" + id + "/approve", { method: "POST", body: JSON.stringify({}) });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+}
+
+function openRejectModal(id, num) {
+  document.getElementById("rej-ret-id").value = id;
+  document.getElementById("rej-ret-label").textContent = "Return " + num;
+  document.getElementById("rej-reason-input").value = "";
+  document.getElementById("ret-reject-modal").style.display = "flex";
+}
+
+document.getElementById("ret-reject-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const id = document.getElementById("rej-ret-id").value;
+  try {
+    await window.AdminApp.adminFetch("/api/admin/returns/" + id + "/reject", {
+      method: "POST",
+      body: JSON.stringify({ rejection_reason: document.getElementById("rej-reason-input").value })
+    });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+});
+
+function openPickupModal(id, num) {
+  document.getElementById("pk-ret-id").value = id;
+  document.getElementById("pk-ret-label").textContent = "Schedule pickup for " + num;
+  document.getElementById("pk-note-input").value = "";
+  document.getElementById("ret-pickup-modal").style.display = "flex";
+}
+
+document.getElementById("ret-pickup-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const id = document.getElementById("pk-ret-id").value;
+  try {
+    await window.AdminApp.adminFetch("/api/admin/returns/" + id + "/schedule-pickup", {
+      method: "POST",
+      body: JSON.stringify({ pickup_partner_note: document.getElementById("pk-note-input").value || null })
+    });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+});
+
+function openReceiveModal(id, num) {
+  document.getElementById("rcv-ret-id").value = id;
+  document.getElementById("rcv-ret-label").textContent = "Confirm item inspection for " + num;
+  document.getElementById("rcv-note").value = "";
+  document.getElementById("ret-receive-modal").style.display = "flex";
+}
+
+document.getElementById("ret-receive-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const id = document.getElementById("rcv-ret-id").value;
+  try {
+    await window.AdminApp.adminFetch("/api/admin/returns/" + id + "/receive", {
+      method: "POST",
+      body: JSON.stringify({
+        item_condition: document.getElementById("rcv-condition").value,
+        note: document.getElementById("rcv-note").value || null
+      })
+    });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+});
+
+function toggleCodRefundFields() {
+  const m = document.getElementById("rf-method").value;
+  document.getElementById("rf-cod-bank-group").style.display = (m === "cod_upi" || m === "cod_bank") ? "block" : "none";
+  document.getElementById("rf-cod-ref-group").style.display = (m === "razorpay") ? "none" : "block";
+}
+
+function openRefundModal(id, num, payMethod, amt) {
+  document.getElementById("rf-ret-id").value = id;
+  document.getElementById("rf-ret-label").textContent = "Return " + num + " — Refund Amount: ₹" + amt + " (" + payMethod.toUpperCase() + ")";
+  const sel = document.getElementById("rf-method");
+  sel.value = payMethod === "razorpay" ? "razorpay" : "cod_cash";
+  document.getElementById("rf-upi-bank").value = "";
+  document.getElementById("rf-ref-input").value = "";
+  document.getElementById("rf-note-input").value = "";
+  toggleCodRefundFields();
+  document.getElementById("ret-refund-modal").style.display = "flex";
+}
+
+document.getElementById("ret-refund-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const btn = document.getElementById("rf-submit-btn");
+  if (!confirm("Confirm initiating this refund?")) return;
+  btn.disabled = true;
+  const id = document.getElementById("rf-ret-id").value;
+  const method = document.getElementById("rf-method").value;
+  try {
+    await window.AdminApp.adminFetch("/api/admin/returns/" + id + "/refund", {
+      method: "POST",
+      body: JSON.stringify({
+        refund_method: method,
+        refund_reference: document.getElementById("rf-ref-input").value || null,
+        refund_upi_or_bank_details: document.getElementById("rf-upi-bank").value || null,
+        note: document.getElementById("rf-note-input").value || null,
+        mark_completed: true
+      })
+    });
+    window.location.reload();
+  } catch (err) {
+    alert(err.message);
+    btn.disabled = false;
+  }
+});
+
+async function completePendingRefund(id, num) {
+  const ref = prompt("Enter final settlement reference for " + num + " (optional):");
+  if (ref === null) return;
+  try {
+    await window.AdminApp.adminFetch("/api/admin/returns/" + id + "/refund/complete", {
+      method: "POST",
+      body: JSON.stringify({ refund_reference: ref || null })
+    });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+}
+
+async function closeReturnRequest(id, num) {
+  if (!confirm("Close return request " + num + "?")) return;
+  try {
+    await window.AdminApp.adminFetch("/api/admin/returns/" + id + "/close", {
+      method: "POST",
+      body: JSON.stringify({})
+    });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+}
+</script>
+{% endblock %}

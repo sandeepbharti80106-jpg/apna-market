@@ -164,7 +164,7 @@ async def validate_and_save_image(
     max_height: int = 1600,
 ) -> str:
     """Validate uploaded image bytes with Pillow, strip metadata, and store in Cloudinary or disk."""
-    if subfolder not in {"products", "categories", "banners", "shops"}:
+    if subfolder not in {"products", "categories", "banners", "shops", "returns"}:
         raise ValueError("Invalid upload subfolder.")
 
     if upload_file.content_type:

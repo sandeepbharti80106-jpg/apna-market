@@ -41,6 +41,7 @@ class OrderItemResponse(BaseModel):
     original_unit_price: Decimal
     unit_price: Decimal
     line_total: Decimal
+    return_policy_snapshot: str = "non_returnable"
 
 
 class OrderResponse(BaseModel):

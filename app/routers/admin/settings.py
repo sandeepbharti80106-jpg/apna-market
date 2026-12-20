@@ -62,6 +62,8 @@ def admin_update_settings(
         db,
         minimum_order_amount=payload.minimum_order_amount,
         online_payment_enabled=payload.online_payment_enabled,
+        shopkeeper_orders_enabled=payload.shopkeeper_orders_enabled,
+        return_window_days=payload.return_window_days,
         shipping_fields=shipping_fields,
     )
     return build_admin_settings_payload(row)

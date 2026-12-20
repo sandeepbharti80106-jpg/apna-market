@@ -71,11 +71,34 @@
               {% if item.shop_name %}
               <span class="product-shop-pill"><span data-i18n="shops.store_label">{{ t('shops.store_label') }}</span>: {{ item.shop_name }}</span>
               {% endif %}
+              {% if item.return_policy_snapshot == 'returnable' %}
+              <span class="status-badge status-delivered" data-i18n="product.return_policy_returnable">{{ t('product.return_policy_returnable') }}</span>
+              {% else %}
+              <span class="status-badge status-cancelled" data-i18n="product.return_policy_non_returnable">{{ t('product.return_policy_non_returnable') }}</span>
+              {% endif %}
             </div>
           </div>
           <div class="order-product-subtotal">
             <span class="order-product-subtotal-label" data-i18n="orders.item_total">{{ t('orders.item_total') }}</span>
             <strong>{{ format_inr(item.line_total) }}</strong>
+            {% if order.order_status == 'delivered' and return_eligibility %}
+            {% set elig = return_eligibility.get(item.id) %}
+            {% if elig and elig.eligible %}
+            <button
+              type="button"
+              class="btn btn-outline btn-sm return-trigger-btn"
+              onclick="openReturnRequestModal({{ order.id }}, {{ item.id }}, {{ elig.remaining_qty }}, this)"
+              data-product-name="{{ item.product_name }}"
+              data-i18n="returns.request_return_btn"
+            >{{ t('returns.request_return_btn') }}</button>
+            {% elif elig and elig.blocked_reason == 'active_return_exists' %}
+            <span class="return-item-hint" data-i18n="returns.active_return_hint">{{ t('returns.active_return_hint') }}</span>
+            {% elif elig and elig.blocked_reason == 'fully_returned' %}
+            <span class="return-item-hint" data-i18n="returns.fully_returned_hint">{{ t('returns.fully_returned_hint') }}</span>
+            {% elif elig and elig.blocked_reason == 'window_expired' %}
+            <span class="return-item-hint" data-i18n="returns.window_expired_hint">{{ t('returns.window_expired_hint') }}</span>
+            {% endif %}
+            {% endif %}
           </div>
         </div>
         {% else %}
@@ -127,16 +150,130 @@
     </div>
     {% endif %}
 
+    <div class="order-cancel-notice order-cancel-notice-{{ order.order_status }}">
+      <span data-i18n="orders.cancel_note_{{ order.order_status }}">{{ t('orders.cancel_note_' + order.order_status) }}</span>
+    </div>
+
+    {% set order_returns = returns_by_order.get(order.id) if returns_by_order else [] %}
+    {% if order_returns %}
+    <section class="order-returns-section" aria-label="{{ t('returns.section_heading') }}" data-i18n-aria-label="returns.section_heading">
+      <h3 class="order-returns-title" data-i18n="returns.section_heading">{{ t('returns.section_heading') }}</h3>
+      <div class="return-requests-list">
+        {% for rr in order_returns %}
+        <div class="return-request-card" id="return-card-{{ rr.id }}">
+          <div class="return-request-head">
+            <div>
+              <strong>{{ rr.return_number }}</strong> —
+              <span data-i18n-product-name="{{ rr.order_item.product_name if rr.order_item else '' }}">{{ tp(rr.order_item.product_name if rr.order_item else '') }}</span>
+              (&times; {{ rr.quantity }})
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <span class="status-badge return-status-{{ rr.status }}" data-i18n="returns.status_{{ rr.status }}">{{ t('returns.status_' + rr.status) }}</span>
+              <span class="status-badge status-confirmed">
+                <span data-i18n="returns.refund_label">{{ t('returns.refund_label') }}</span>: {{ format_inr(rr.refund_amount) }}
+                (<span data-i18n="returns.refund_status_{{ rr.refund_status }}">{{ t('returns.refund_status_' + rr.refund_status) }}</span>)
+              </span>
+            </div>
+          </div>
+
+          <div class="return-request-meta">
+            <span><strong data-i18n="returns.reason_label">{{ t('returns.reason_label') }}</strong>: <span data-i18n="returns.reason_{{ rr.reason }}">{{ t('returns.reason_' + rr.reason) }}</span></span>
+            {% if rr.refund_reference %}
+            <span> · <strong data-i18n="returns.ref_label">{{ t('returns.ref_label') }}</strong>: <code>{{ rr.refund_reference }}</code></span>
+            {% endif %}
+          </div>
+          {% if rr.description %}
+          <p class="return-request-desc">{{ rr.description }}</p>
+          {% endif %}
+          {% if rr.rejection_reason %}
+          <div class="alert alert-error" style="padding:7px 10px;font-size:0.84rem;margin:6px 0;">
+            <strong data-i18n="returns.rejection_label">{{ t('returns.rejection_label') }}</strong>: {{ rr.rejection_reason }}
+          </div>
+          {% endif %}
+
+          {% if rr.evidence_images %}
+          <div class="return-evidence-strip">
+            {% for img_url in rr.evidence_images %}
+            <a href="{{ img_url }}" target="_blank" rel="noopener noreferrer" class="return-evidence-thumb">
+              <img src="{{ img_url }}" alt="Return evidence">
+            </a>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          {% if rr.status != 'rejected' %}
+          {% set ret_steps = ['requested', 'approved', 'pickup_scheduled', 'item_received', 'refund_processing', 'refunded', 'closed'] %}
+          {% set ret_idx = ret_steps.index(rr.status) if rr.status in ret_steps else 0 %}
+          <div class="order-timeline return-timeline">
+            {% for rst in ret_steps %}
+            <span class="order-timeline-step {% if loop.index0 <= ret_idx %}done{% endif %}">
+              {% if loop.index0 <= ret_idx %}&#10003; {% endif %}<span data-i18n="returns.status_{{ rst }}">{{ t('returns.status_' + rst) }}</span>
+            </span>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
     <div class="order-card-footer">
       <div>
         <span data-i18n="orders.deliver_to">{{ t('orders.deliver_to') }}</span> <strong>{{ order.shipping_full_name }}</strong>, {{ order.shipping_address_line1 }}, {{ order.shipping_city }} - {{ order.shipping_pincode }}
       </div>
-      {% if order.order_status in ['pending', 'confirmed', 'processing'] %}
+      {% if order.order_status in ['pending', 'confirmed'] %}
       <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="cancelOrder({{ order.id }})" data-i18n="orders.cancel_order">{{ t('orders.cancel_order') }}</button>
+      {% elif order.order_status in ['processing', 'shipped'] %}
+      <span class="order-cancel-locked-msg" data-i18n="orders.cancel_locked">{{ t('orders.cancel_locked') }}</span>
       {% endif %}
     </div>
   </article>
   {% endfor %}
+</div>
+
+<div id="return-request-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="return-modal-title" style="display:none;">
+  <div class="card-box modal-panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+      <h2 id="return-modal-title" style="margin:0;font-size:1.18rem;" data-i18n="returns.modal_title">{{ t('returns.modal_title') }}</h2>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeReturnModal()">&#10005;</button>
+    </div>
+    <p id="return-modal-product" style="margin:0 0 12px;font-weight:700;color:var(--primary);"></p>
+    <div id="return-modal-alert" class="alert alert-error" style="display:none;"></div>
+    <form id="customer-return-form" enctype="multipart/form-data">
+      <input type="hidden" id="ret-order-id">
+      <input type="hidden" id="ret-order-item-id">
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label for="ret-qty-input" data-i18n="returns.qty_label">{{ t('returns.qty_label') }}</label>
+          <input id="ret-qty-input" type="number" class="form-control" min="1" max="1" value="1" required>
+        </div>
+        <div class="form-field">
+          <label for="ret-reason-select" data-i18n="returns.reason_label">{{ t('returns.reason_label') }}</label>
+          <select id="ret-reason-select" class="form-control" required>
+            <option value="damaged_product" data-i18n="returns.reason_damaged_product">{{ t('returns.reason_damaged_product') }}</option>
+            <option value="wrong_product" data-i18n="returns.reason_wrong_product">{{ t('returns.reason_wrong_product') }}</option>
+            <option value="defective_product" data-i18n="returns.reason_defective_product">{{ t('returns.reason_defective_product') }}</option>
+            <option value="missing_items" data-i18n="returns.reason_missing_items">{{ t('returns.reason_missing_items') }}</option>
+            <option value="not_as_described" data-i18n="returns.reason_not_as_described">{{ t('returns.reason_not_as_described') }}</option>
+            <option value="other" data-i18n="returns.reason_other">{{ t('returns.reason_other') }}</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-field">
+        <label for="ret-desc-input" data-i18n="returns.desc_label">{{ t('returns.desc_label') }}</label>
+        <textarea id="ret-desc-input" class="form-control" rows="3" maxlength="2000" placeholder="{{ t('returns.desc_placeholder') }}" data-i18n-placeholder="returns.desc_placeholder"></textarea>
+      </div>
+      <div class="form-field">
+        <label for="ret-files-input" data-i18n="returns.images_label">{{ t('returns.images_label') }}</label>
+        <input id="ret-files-input" type="file" class="form-control" accept="image/jpeg,image/png,image/webp" multiple>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px;">
+        <button type="button" class="btn btn-outline" onclick="closeReturnModal()" data-i18n="returns.cancel_btn">{{ t('returns.cancel_btn') }}</button>
+        <button type="submit" id="ret-submit-btn" class="btn btn-primary" data-i18n="returns.submit_btn">{{ t('returns.submit_btn') }}</button>
+      </div>
+    </form>
+  </div>
 </div>
 {% else %}
 <div class="empty-state">
@@ -160,6 +297,68 @@ async function cancelOrder(orderId) {
   } catch (err) {
     window.ApnaMarket.showToast(err.message, "error");
   }
+}
+
+function closeReturnModal() {
+  const modal = document.getElementById("return-request-modal");
+  if (modal) modal.style.display = "none";
+}
+
+function openReturnRequestModal(orderId, orderItemId, maxQty, triggerEl) {
+  const modal = document.getElementById("return-request-modal");
+  if (!modal) return;
+  document.getElementById("ret-order-id").value = String(orderId);
+  document.getElementById("ret-order-item-id").value = String(orderItemId);
+  const qtyInput = document.getElementById("ret-qty-input");
+  qtyInput.max = String(Math.max(1, maxQty || 1));
+  qtyInput.value = "1";
+  const rawName = triggerEl ? (triggerEl.getAttribute("data-product-name") || "") : "";
+  const localizedName = window.ApnaI18n ? window.ApnaI18n.translateProductName(rawName) : rawName;
+  document.getElementById("return-modal-product").textContent = localizedName;
+  document.getElementById("ret-desc-input").value = "";
+  document.getElementById("ret-files-input").value = "";
+  document.getElementById("return-modal-alert").style.display = "none";
+  modal.style.display = "flex";
+}
+
+const returnForm = document.getElementById("customer-return-form");
+if (returnForm) {
+  returnForm.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const alertBox = document.getElementById("return-modal-alert");
+    const submitBtn = document.getElementById("ret-submit-btn");
+    alertBox.style.display = "none";
+    submitBtn.disabled = true;
+
+    try {
+      const fd = new FormData();
+      fd.append("order_id", document.getElementById("ret-order-id").value);
+      fd.append("order_item_id", document.getElementById("ret-order-item-id").value);
+      fd.append("quantity", document.getElementById("ret-qty-input").value);
+      fd.append("reason", document.getElementById("ret-reason-select").value);
+      const desc = document.getElementById("ret-desc-input").value.trim();
+      if (desc) fd.append("description", desc);
+      const files = document.getElementById("ret-files-input").files;
+      for (let i = 0; i < files.length; i++) {
+        fd.append("evidence_images", files[i]);
+      }
+
+      await window.ApnaMarket.apiFetch("/api/returns", {
+        method: "POST",
+        body: fd
+      });
+      closeReturnModal();
+      window.ApnaMarket.showToast(
+        window.ApnaMarket.t("js.return_submitted", "Return request submitted successfully!"),
+        "success"
+      );
+      setTimeout(() => window.location.reload(), 500);
+    } catch (err) {
+      alertBox.textContent = err.message;
+      alertBox.style.display = "block";
+      submitBtn.disabled = false;
+    }
+  });
 }
 </script>
 {% endblock %}

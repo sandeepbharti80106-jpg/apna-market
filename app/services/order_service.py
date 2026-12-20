@@ -176,6 +176,7 @@ def _create_order_from_cart(
                 unit_price=product.discounted_price,
                 line_total=(product.discounted_price * ci.quantity).quantize(Decimal("0.01")),
                 item_status=initial_order_status,
+                return_policy_snapshot=product.return_policy,
             )
         )
     db.flush()
@@ -590,7 +591,12 @@ def cancel_customer_order(
     if not order:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found.")
 
-    if order.order_status not in {"pending", "confirmed", "processing"}:
+    if order.order_status not in {"pending", "confirmed"}:
+        if order.order_status in {"processing", "shipped"}:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="This order can no longer be cancelled because it has entered processing or a later stage.",
+            )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Order cannot be cancelled once status is '{order.order_status}'.",

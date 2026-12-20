@@ -20,11 +20,13 @@ def test_seed_script_populates_wireframe_3x12_storefront(
     # Running twice remains idempotent
     seed_module.seed_storefront()
 
-    # Unauthenticated visitor on "/" sees Customer Registration with Shopkeeper tab
-    guest_root = client.get("/")
-    assert guest_root.status_code == 200
-    assert "Create Customer Account" in guest_root.text
-    assert "Shopkeeper" in guest_root.text
+    # Unauthenticated visitor on "/" redirects to Customer Login (which links to Registration & Shopkeeper Login)
+    guest_root = client.get("/", follow_redirects=False)
+    assert guest_root.status_code == 302
+    assert guest_root.headers["location"] == "/login"
+    login_page = client.get("/login")
+    assert login_page.status_code == 200
+    assert "Shopkeeper" in login_page.text
 
     # Authenticated customer sees storefront homepage (3x12 categories + compact Shop by Store)
     client.post(

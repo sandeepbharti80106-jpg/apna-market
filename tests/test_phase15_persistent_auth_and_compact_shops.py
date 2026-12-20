@@ -96,33 +96,37 @@ def test_default_registration_root_role_redirects_and_tabs(
     client: TestClient, admin_account
 ) -> None:
     """Unauthenticated '/' renders Customer Registration with tabs; logged-in roles redirect appropriately."""
-    # 1. Unauthenticated visitor on '/' sees Customer Registration (NOT shopping homepage)
+    # 1. Unauthenticated visitor on '/' redirects cleanly to /login (NOT shopping homepage)
     guest_root = client.get("/", follow_redirects=False)
-    assert guest_root.status_code == 200
-    html = guest_root.text
-    assert "Create Customer Account" in html
-    assert 'href="/register"' in html
-    assert 'href="/shopkeeper/register"' in html
-    assert 'href="/login"' in html
-    assert 'id="shop-by-category"' not in html
+    assert guest_root.status_code == 302
+    assert guest_root.headers["location"] == "/login"
     assert "no-store" in guest_root.headers.get("cache-control", "")
+    login_page = client.get("/login")
+    assert login_page.status_code == 200
+    html = login_page.text
+    assert "Welcome Back" in html
+    assert 'href="/shopkeeper/login"' in html
+    assert 'href="/register"' in html
+    assert 'id="shop-by-category"' not in html
 
     # 2. Approved shopkeeper logging in sees Dashboard, and '/', '/register', '/login' redirect to /shopkeeper/dashboard
     admin_hdrs = _admin_headers(client)
     _create_approved_shopkeeper(client, admin_hdrs)
     client.cookies.delete("am_admin_token")
+    client.cookies.delete("am_admin_refresh")
 
     for path in ("/", "/register", "/login", "/shopkeeper/register", "/shopkeeper/login"):
         r = client.get(path, follow_redirects=False)
         assert r.status_code == 302, f"Expected redirect on {path}, got {r.status_code}"
         assert r.headers["location"] == "/shopkeeper/dashboard"
 
-    # Shopkeeper logout clears session & points back to default '/' Registration page
+    # Shopkeeper logout clears session & points back to /login
     sk_csrf = client.cookies.get(CSRF_COOKIE_NAME)
     sk_out = client.post("/api/shopkeeper/auth/logout", headers={"X-CSRF-Token": sk_csrf})
     assert sk_out.status_code == 200
-    assert sk_out.json()["redirect_url"] == "/"
-    assert "Create Customer Account" in client.get("/").text
+    assert sk_out.json()["redirect_url"] == "/login"
+    after_sk_out = client.get("/", follow_redirects=False)
+    assert after_sk_out.status_code == 302 and after_sk_out.headers["location"] == "/login"
 
     # 3. Logged-in Customer sees shopping homepage on '/', and guest/auth pages redirect to '/'
     client.cookies.clear()
@@ -191,11 +195,11 @@ def test_persistent_httponly_sessions_auto_refresh_rotation_and_revocation(
     # Navigating '/' after browser reopen still shows homepage, never registration
     assert 'id="shop-by-store"' in client.get("/").text
 
-    # Logout revokes DB session, clears cookies, redirects to '/', and invalidates old Bearer & refresh tokens
+    # Logout revokes DB session, clears cookies, redirects to '/login', and invalidates old Bearer & refresh tokens
     csrf_now = client.cookies.get(CSRF_COOKIE_NAME)
     out = client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf_now})
     assert out.status_code == 200
-    assert out.json()["redirect_url"] == "/"
+    assert out.json()["redirect_url"] == "/login"
     assert not client.cookies.get(CUSTOMER_COOKIE_NAME)
     assert not client.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
 

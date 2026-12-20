@@ -48,13 +48,19 @@
       {% endif %}
     </div>
 
-    <div style="margin-bottom:16px;">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
       {% if product.stock_quantity > 10 %}
       <span class="status-badge status-delivered" data-i18n="product.in_stock_many" data-i18n-params='{{ {"count": product.stock_quantity}|tojson }}'>{{ t('product.in_stock_many', count=product.stock_quantity) }}</span>
       {% elif product.stock_quantity > 0 %}
       <span class="status-badge status-pending" data-i18n="product.hurry_left" data-i18n-params='{{ {"count": product.stock_quantity}|tojson }}'>{{ t('product.hurry_left', count=product.stock_quantity) }}</span>
       {% else %}
       <span class="status-badge status-cancelled" data-i18n="product.out_of_stock">{{ t('product.out_of_stock') }}</span>
+      {% endif %}
+
+      {% if product.return_policy == 'returnable' %}
+      <span class="status-badge status-delivered" data-i18n="product.return_policy_returnable">{{ t('product.return_policy_returnable') }}</span>
+      {% else %}
+      <span class="status-badge status-cancelled" data-i18n="product.return_policy_non_returnable">{{ t('product.return_policy_non_returnable') }}</span>
       {% endif %}
     </div>
 

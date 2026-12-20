@@ -109,6 +109,7 @@ def admin_create_product(
         low_stock_threshold=payload.low_stock_threshold,
         is_active=payload.is_active,
         is_featured=payload.is_featured,
+        return_policy=payload.return_policy,
     )
     db.add(product)
     db.flush()

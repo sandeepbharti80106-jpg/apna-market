@@ -35,6 +35,7 @@ from app.utils.i18n import get_request_language, localize_api_message
 from app.utils.rate_limit import rate_limit
 from app.utils.security import (
     ADMIN_COOKIE_NAME,
+    ADMIN_REFRESH_COOKIE_NAME,
     CSRF_COOKIE_NAME,
     CUSTOMER_COOKIE_NAME,
     CUSTOMER_REFRESH_COOKIE_NAME,
@@ -127,6 +128,7 @@ def api_refresh_session(
     if refreshed is None:
         has_other = bool(
             request.cookies.get(ADMIN_COOKIE_NAME)
+            or request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)
             or request.cookies.get(SHOPKEEPER_COOKIE_NAME)
             or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
         )
@@ -170,6 +172,7 @@ def api_logout(
     )
     has_other = bool(
         request.cookies.get(ADMIN_COOKIE_NAME)
+        or request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)
         or request.cookies.get(SHOPKEEPER_COOKIE_NAME)
         or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
     )
@@ -178,7 +181,7 @@ def api_logout(
     lang = get_request_language(request)
     return {
         "message": localize_api_message("Logged out successfully.", lang),
-        "redirect_url": "/",
+        "redirect_url": "/login",
     }
 
 
@@ -196,6 +199,7 @@ def api_session_status(
     ):
         has_other = bool(
             request.cookies.get(ADMIN_COOKIE_NAME)
+            or request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)
             or request.cookies.get(SHOPKEEPER_COOKIE_NAME)
             or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
         )

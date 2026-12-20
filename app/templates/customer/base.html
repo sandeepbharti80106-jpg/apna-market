@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}{{ t('home.title') }}{% endblock %}</title>
-  <link rel="stylesheet" href="/static/customer/css/storefront.css?v=20261219">
+  <link rel="stylesheet" href="/static/customer/css/storefront.css?v=20261220">
   {% block extra_head %}{% endblock %}
 </head>
 <body data-i18n-page-title="{% block i18n_title_key %}home.title{% endblock %}" {% block body_attrs %}{% endblock %}>
@@ -145,8 +145,8 @@
     window.APNA_IS_AUTHENTICATED = {{ is_customer_authenticated|tojson }};
     window.APNA_AUTH_PAGE_ROLE = {{ (auth_page_role or 'public')|tojson }};
   </script>
-  <script src="/static/customer/js/translations.js?v=20261219"></script>
-  <script src="/static/customer/js/storefront.js?v=20261219"></script>
+  <script src="/static/customer/js/translations.js?v=20261220"></script>
+  <script src="/static/customer/js/storefront.js?v=20261220"></script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

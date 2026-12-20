@@ -6,7 +6,7 @@
   <title>Admin Login — Apna Market</title>
   <link rel="stylesheet" href="/static/admin/css/admin.css?v=20261217">
 </head>
-<body>
+<body data-portal-session="/api/admin/auth/session" data-portal-login="/admin/login" data-portal-home="/admin/dashboard" data-auth-role="guest">
   <div class="admin-login-box">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
       <span class="admin-brand-badge">AM</span>
@@ -35,7 +35,7 @@
     </p>
   </div>
 
-  <script src="/static/admin/js/admin.js?v=20261217"></script>
+  <script src="/static/admin/js/admin.js?v=20261220"></script>
   <script>
     document.getElementById("admin-login-form").addEventListener("submit", async function (e) {
       e.preventDefault();
@@ -49,7 +49,7 @@
             password: document.getElementById("admin-password").value
           })
         });
-        window.location.href = "/admin/dashboard";
+        window.location.replace("/admin/dashboard");
       } catch (err) {
         errBox.textContent = err.message;
         errBox.style.display = "block";

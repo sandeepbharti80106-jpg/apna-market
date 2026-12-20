@@ -33,6 +33,13 @@
         <div class="form-field"><label>Stock Quantity</label><input id="skep-stock" type="number" min="0" class="form-control" value="{{ product.stock_quantity }}" required></div>
         <div class="form-field"><label>Low Stock Threshold</label><input id="skep-low" type="number" min="0" class="form-control" value="{{ product.low_stock_threshold }}"></div>
       </div>
+      <div class="form-field">
+        <label for="skep-return-policy">Product Return Policy</label>
+        <select id="skep-return-policy" class="form-control">
+          <option value="non_returnable" {% if product.return_policy != 'returnable' %}selected{% endif %}>Non-Returnable</option>
+          <option value="returnable" {% if product.return_policy == 'returnable' %}selected{% endif %}>Returnable</option>
+        </select>
+      </div>
       <div class="form-field"><label>Short Description</label><input id="skep-short" class="form-control" value="{{ product.short_description or '' }}"></div>
       <div class="form-field"><label>Full Description</label><textarea id="skep-desc" class="form-control" rows="4">{{ product.description or '' }}</textarea></div>
       <div class="form-field">
@@ -111,6 +118,7 @@ document.getElementById("sk-edit-product-form").addEventListener("submit", async
         low_stock_threshold: Number(document.getElementById("skep-low").value),
         short_description: document.getElementById("skep-short").value || null,
         description: document.getElementById("skep-desc").value || null,
+        return_policy: document.getElementById("skep-return-policy").value,
         is_active: document.getElementById("skep-active").checked
       })
     });

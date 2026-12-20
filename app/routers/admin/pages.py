@@ -18,12 +18,21 @@ from app.models.product import Product
 from app.models.shop import Shop
 from app.models.user import AdminUser, User
 from app.services.report_service import get_dashboard_metrics, get_sales_reports
+from app.services.return_service import list_admin_returns
 from app.services.settings_service import build_admin_settings_payload, get_store_settings
 from app.services.shop_service import admin_list_shops
 from app.services.shopkeeper_service import admin_list_shopkeepers
 from app.services.support_service import admin_list_support_tickets
 from app.utils.helpers import format_inr
-from app.utils.security import ADMIN_COOKIE_NAME, CUSTOMER_COOKIE_NAME, SHOPKEEPER_COOKIE_NAME
+from app.utils.security import (
+    ADMIN_COOKIE_NAME,
+    ADMIN_REFRESH_COOKIE_NAME,
+    CUSTOMER_COOKIE_NAME,
+    CUSTOMER_REFRESH_COOKIE_NAME,
+    SHOPKEEPER_COOKIE_NAME,
+    SHOPKEEPER_REFRESH_COOKIE_NAME,
+    apply_no_store_headers,
+)
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -35,13 +44,21 @@ def _require_admin_page(request: Request, admin: AdminUser | None) -> AdminUser 
     if admin is not None:
         return admin
     if (
-        request.cookies.get(CUSTOMER_COOKIE_NAME) or request.cookies.get(SHOPKEEPER_COOKIE_NAME)
-    ) and not request.cookies.get(ADMIN_COOKIE_NAME):
+        request.cookies.get(CUSTOMER_COOKIE_NAME)
+        or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
+        or request.cookies.get(SHOPKEEPER_COOKIE_NAME)
+        or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
+    ) and not (
+        request.cookies.get(ADMIN_COOKIE_NAME)
+        or request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only administrators are permitted to access the Admin Dashboard.",
         )
-    return RedirectResponse(url="/admin/login", status_code=status.HTTP_302_FOUND)
+    return apply_no_store_headers(
+        RedirectResponse(url="/admin/login", status_code=status.HTTP_302_FOUND)
+    )
 
 
 @router.get("", include_in_schema=False)
@@ -53,7 +70,9 @@ def admin_root(
     guard = _require_admin_page(request, admin)
     if isinstance(guard, RedirectResponse):
         return guard
-    return RedirectResponse(url="/admin/dashboard", status_code=status.HTTP_302_FOUND)
+    return apply_no_store_headers(
+        RedirectResponse(url="/admin/dashboard", status_code=status.HTTP_302_FOUND)
+    )
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -62,8 +81,12 @@ def admin_login_page(
     admin: AdminUser | None = Depends(get_current_admin_optional),
 ):
     if admin:
-        return RedirectResponse(url="/admin/dashboard", status_code=status.HTTP_302_FOUND)
-    return templates.TemplateResponse(request, "admin/login.html", {"request": request})
+        return apply_no_store_headers(
+            RedirectResponse(url="/admin/dashboard", status_code=status.HTTP_302_FOUND)
+        )
+    return apply_no_store_headers(
+        templates.TemplateResponse(request, "admin/login.html", {"request": request})
+    )
 
 
 @router.get("/dashboard", response_class=HTMLResponse)
@@ -497,5 +520,32 @@ def admin_support_page(
             "active_page": "support",
             "tickets": tickets,
             "selected_status": ticket_status or "",
+        },
+    )
+
+
+@router.get("/returns", response_class=HTMLResponse)
+def admin_returns_page(
+    request: Request,
+    q: str | None = Query(default=None),
+    return_status: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    admin: AdminUser | None = Depends(get_current_admin_optional),
+):
+    guard = _require_admin_page(request, admin)
+    if isinstance(guard, RedirectResponse):
+        return guard
+    returns = list_admin_returns(db, q=q, status_filter=return_status)
+    return templates.TemplateResponse(
+        request,
+        "admin/returns.html",
+        {
+            "request": request,
+            "current_admin": guard,
+            "active_page": "returns",
+            "returns": returns,
+            "q": q or "",
+            "selected_status": return_status or "",
+            "format_inr": format_inr,
         },
     )

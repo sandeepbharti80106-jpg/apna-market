@@ -25,6 +25,9 @@ if TYPE_CHECKING:
     from app.models.shop import Shop
 
 
+PRODUCT_RETURN_POLICIES = ("non_returnable", "returnable")
+
+
 class Product(Base, TimestampMixin, SoftDeleteMixin):
     """Single-seller product catalog item."""
 
@@ -59,6 +62,12 @@ class Product(Base, TimestampMixin, SoftDeleteMixin):
     low_stock_threshold: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
     is_featured: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
+    return_policy: Mapped[str] = mapped_column(
+        String(30),
+        default="non_returnable",
+        server_default="non_returnable",
+        nullable=False,
+    )
 
     category: Mapped["Category"] = relationship("Category", back_populates="products")
     shop: Mapped["Shop | None"] = relationship("Shop", back_populates="products")
@@ -95,6 +104,10 @@ class Product(Base, TimestampMixin, SoftDeleteMixin):
     @property
     def is_in_stock(self) -> bool:
         return self.stock_quantity > 0
+
+    @property
+    def is_returnable(self) -> bool:
+        return self.return_policy == "returnable"
 
     @property
     def is_low_stock(self) -> bool:

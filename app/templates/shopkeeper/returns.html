@@ -1,0 +1,208 @@
+{% extends "shopkeeper/base.html" %}
+{% block title %}My Returns — Shopkeeper Portal{% endblock %}
+{% block page_heading %}My Returns{% endblock %}
+
+{% block content %}
+<div class="alert alert-info" style="background:#eff6ff;border-color:#bfdbfe;color:#1e40af;margin-bottom:16px;">
+  You can inspect return requests for your shop's products, add notes, prepare approved returns for pickup, and confirm receipt. Refund approvals and customer payouts are handled exclusively by Admin.
+</div>
+
+<div class="panel" style="margin-bottom:20px;">
+  <form method="get" action="/shopkeeper/returns" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+    <select name="return_status" class="form-control" style="max-width:220px;">
+      <option value="">All Statuses</option>
+      {% for st in ['requested', 'approved', 'rejected', 'pickup_scheduled', 'item_received', 'refund_processing', 'refunded', 'closed'] %}
+      <option value="{{ st }}" {% if selected_status == st %}selected{% endif %}>{{ st.replace('_', ' ')|title }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    {% if selected_status %}
+    <a href="/shopkeeper/returns" class="btn btn-outline btn-sm">Reset</a>
+    {% endif %}
+  </form>
+</div>
+
+{% if returns %}
+<div style="display:grid;gap:16px;">
+  {% for rr in returns %}
+  <article class="panel" id="sk-return-card-{{ rr.id }}">
+    <div class="panel-header" style="flex-wrap:wrap;gap:10px;">
+      <div>
+        <strong style="font-size:1.05rem;">{{ rr.return_number }}</strong>
+        <span style="margin-left:8px;color:var(--admin-muted);font-size:0.86rem;">
+          Order: <strong>{{ rr.order.order_number if rr.order else rr.order_id }}</strong> ·
+          {{ rr.created_at.strftime('%d %b %Y, %I:%M %p') }}
+        </span>
+      </div>
+      <span class="pill {% if rr.status in ['refunded', 'closed'] %}pill-green{% elif rr.status == 'rejected' %}pill-red{% else %}pill-amber{% endif %}">
+        {{ rr.status.replace('_', ' ')|title }}
+      </span>
+    </div>
+
+    <div style="font-size:0.88rem;line-height:1.6;margin-bottom:10px;">
+      <div><strong>Product:</strong> {{ rr.order_item.product_name if rr.order_item else '' }} &times; <strong>{{ rr.quantity }}</strong></div>
+      <div><strong>Shop:</strong> {{ rr.shop.name if rr.shop else '' }}</div>
+      <div><strong>Reason:</strong> {{ rr.reason.replace('_', ' ')|title }}</div>
+      {% if rr.description %}
+      <div><strong>Customer Notes:</strong> {{ rr.description }}</div>
+      {% endif %}
+      {% if rr.shopkeeper_notes %}
+      <div><strong>Your Note:</strong> {{ rr.shopkeeper_notes }}</div>
+      {% endif %}
+      {% if rr.item_condition %}
+      <div>
+        <strong>Receipt Outcome:</strong> {{ rr.item_condition|title }}
+        {% if rr.restocked %}<span class="pill pill-green">Restocked (+{{ rr.quantity }})</span>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    {% if rr.evidence_images %}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+      {% for img_url in rr.evidence_images %}
+      <a href="{{ img_url }}" target="_blank" rel="noopener noreferrer" style="display:inline-block;border:1px solid var(--admin-border);border-radius:6px;overflow:hidden;">
+        <img src="{{ img_url }}" alt="Evidence image" style="width:68px;height:68px;object-fit:cover;display:block;">
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if rr.histories %}
+    <div style="background:#f8fafc;border:1px solid var(--admin-border);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:0.82rem;">
+      <strong>Timeline:</strong>
+      <ul style="margin:6px 0 0 18px;padding:0;display:grid;gap:4px;">
+        {% for h in rr.histories %}
+        <li>
+          <strong>{{ h.status.replace('_', ' ')|title }}</strong>
+          <span style="color:var(--admin-muted);">({{ h.actor_role }} — {{ h.created_at.strftime('%d %b %Y, %I:%M %p') }})</span>
+          {% if h.note %} — {{ h.note }}{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="btn btn-outline btn-sm" onclick="openSkNoteModal({{ rr.id }}, '{{ rr.return_number }}')">Add Comment / Note</button>
+      {% if rr.status == 'approved' %}
+      <button type="button" class="btn btn-primary btn-sm" onclick="prepareSkPickup({{ rr.id }}, '{{ rr.return_number }}')">Prepare Pickup</button>
+      {% endif %}
+      {% if rr.status in ['approved', 'pickup_scheduled'] %}
+      <button type="button" class="btn btn-success btn-sm" onclick="openSkReceiveModal({{ rr.id }}, '{{ rr.return_number }}')">Confirm Item Received</button>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel">
+  <p style="margin:0;color:var(--admin-muted);">No return requests found for your shops.</p>
+</div>
+{% endif %}
+
+<div id="sk-ret-note-modal" class="admin-modal-backdrop" role="dialog" aria-modal="true">
+  <div class="panel admin-modal-panel" style="max-width:420px;">
+    <div class="panel-header">
+      <h2 class="panel-title">Add Return Comment</h2>
+      <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('sk-ret-note-modal').style.display='none'">&#10005;</button>
+    </div>
+    <form id="sk-ret-note-form">
+      <input type="hidden" id="skn-ret-id">
+      <p id="skn-ret-label" style="font-size:0.86rem;color:var(--admin-muted);"></p>
+      <div class="form-field">
+        <label for="skn-input">Note *</label>
+        <textarea id="skn-input" class="form-control" rows="3" required minlength="2" placeholder="Add pickup readiness or inspection comment..."></textarea>
+      </div>
+      <div class="admin-form-actions" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('sk-ret-note-modal').style.display='none'">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Note</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="sk-ret-receive-modal" class="admin-modal-backdrop" role="dialog" aria-modal="true">
+  <div class="panel admin-modal-panel" style="max-width:440px;">
+    <div class="panel-header">
+      <h2 class="panel-title">Confirm Return Receipt</h2>
+      <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('sk-ret-receive-modal').style.display='none'">&#10005;</button>
+    </div>
+    <form id="sk-ret-receive-form">
+      <input type="hidden" id="skrcv-ret-id">
+      <p id="skrcv-ret-label" style="font-size:0.86rem;color:var(--admin-muted);"></p>
+      <div class="form-field">
+        <label for="skrcv-cond">Item Condition *</label>
+        <select id="skrcv-cond" class="form-control">
+          <option value="restockable">Restockable (Restore Product Stock)</option>
+          <option value="damaged">Damaged (Do Not Restore Stock)</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="skrcv-note">Receipt Note (Optional)</label>
+        <input id="skrcv-note" class="form-control" placeholder="Condition details">
+      </div>
+      <div class="admin-form-actions" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('sk-ret-receive-modal').style.display='none'">Cancel</button>
+        <button type="submit" class="btn btn-success">Confirm Receipt</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function openSkNoteModal(id, num) {
+  document.getElementById("skn-ret-id").value = id;
+  document.getElementById("skn-ret-label").textContent = "Return " + num;
+  document.getElementById("skn-input").value = "";
+  document.getElementById("sk-ret-note-modal").style.display = "flex";
+}
+
+document.getElementById("sk-ret-note-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const id = document.getElementById("skn-ret-id").value;
+  try {
+    await window.AdminApp.adminFetch("/api/shopkeeper/returns/" + id + "/note", {
+      method: "POST",
+      body: JSON.stringify({ note: document.getElementById("skn-input").value })
+    });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+});
+
+async function prepareSkPickup(id, num) {
+  const note = prompt("Pickup preparation note for " + num + " (optional):", "Ready for return pickup");
+  if (note === null) return;
+  try {
+    await window.AdminApp.adminFetch("/api/shopkeeper/returns/" + id + "/prepare-pickup", {
+      method: "POST",
+      body: JSON.stringify({ pickup_partner_note: note || null })
+    });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+}
+
+function openSkReceiveModal(id, num) {
+  document.getElementById("skrcv-ret-id").value = id;
+  document.getElementById("skrcv-ret-label").textContent = "Confirm receipt of " + num;
+  document.getElementById("skrcv-note").value = "";
+  document.getElementById("sk-ret-receive-modal").style.display = "flex";
+}
+
+document.getElementById("sk-ret-receive-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const id = document.getElementById("skrcv-ret-id").value;
+  try {
+    await window.AdminApp.adminFetch("/api/shopkeeper/returns/" + id + "/receive", {
+      method: "POST",
+      body: JSON.stringify({
+        item_condition: document.getElementById("skrcv-cond").value,
+        note: document.getElementById("skrcv-note").value || null
+      })
+    });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+});
+</script>
+{% endblock %}

@@ -253,11 +253,11 @@ def test_dynamic_shops_crud_storefront_isolation_safe_delete_and_i18n(
     assert "repeat(3, minmax(0, 1fr))" in css_text
     assert "repeat(2, minmax(0, 1fr))" in css_text
 
-    # Category page shows only its associated active shops (supports search)
+    # Category page shows only its associated active shops in compact layout (supports search)
     veg_cat_html = client.get(f"/categories/{cat_veg.id}").text
     assert "Shops in this Category" in veg_cat_html
     assert "Fresh Vegetable Shop" in veg_cat_html
-    assert 'class="shop-tile"' in veg_cat_html
+    assert 'class="shop-compact-card"' in veg_cat_html
     assert "Electrical Hardware Shop" not in veg_cat_html
     assert "Hidden Draft Store" not in veg_cat_html
     assert "Secret Farm Onion" not in veg_cat_html

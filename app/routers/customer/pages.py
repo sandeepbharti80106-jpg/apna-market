@@ -13,13 +13,17 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
 from app.database import get_db
-from app.dependencies.auth import get_current_customer_optional, get_current_shopkeeper_optional
+from app.dependencies.auth import (
+    get_current_admin_optional,
+    get_current_customer_optional,
+    get_current_shopkeeper_optional,
+)
 from app.models.cart import Cart, CartItem
 from app.models.category import Category
 from app.models.order import Order, OrderItem
 from app.models.product import Product
 from app.models.shopkeeper import Shopkeeper
-from app.models.user import Address, User
+from app.models.user import Address, AdminUser, User
 from app.models.wishlist import Wishlist
 from app.services.product_service import (
     get_active_banners,
@@ -29,6 +33,7 @@ from app.services.product_service import (
     get_related_products,
     search_products,
 )
+from app.services.return_service import build_customer_item_return_eligibility
 from app.services.settings_service import get_store_settings
 from app.services.shop_service import (
     _active_product_counts_by_shop,
@@ -52,6 +57,7 @@ from app.utils.i18n import (
 )
 from app.utils.security import (
     ADMIN_COOKIE_NAME,
+    ADMIN_REFRESH_COOKIE_NAME,
     CUSTOMER_COOKIE_NAME,
     CUSTOMER_REFRESH_COOKIE_NAME,
     SHOPKEEPER_COOKIE_NAME,
@@ -167,6 +173,7 @@ def _clear_invalid_customer_cookie_if_needed(
     ):
         has_other_cookie = bool(
             request.cookies.get(ADMIN_COOKIE_NAME)
+            or request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)
             or request.cookies.get(SHOPKEEPER_COOKIE_NAME)
             or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
         )
@@ -209,12 +216,14 @@ def customer_home_page(
     db: Session = Depends(get_db),
     customer: User | None = Depends(get_current_customer_optional),
     shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
+    admin: AdminUser | None = Depends(get_current_admin_optional),
 ):
     if not customer:
         if shopkeeper:
             return _redirect_customer("/shopkeeper/dashboard", request=request, customer=None)
-        ctx = _base_context(request, db, None, auth_page_role="guest")
-        return _render_customer_page(request, "customer/register.html", ctx, customer=None)
+        if admin:
+            return _redirect_customer("/admin/dashboard", request=request, customer=None)
+        return _redirect_customer("/login", request=request, customer=None)
 
     banners = get_active_banners(db)
     shops, shop_counts, shop_total = get_active_shops(db, page=1, page_size=2)
@@ -680,8 +689,18 @@ def customer_orders_page(
         for o in orders
         if o.order_status not in ("delivered", "cancelled") and o.delivery_otp_encrypted
     }
+    return_eligibility, returns_by_order = build_customer_item_return_eligibility(db, orders=orders)
+    store_settings = get_store_settings(db)
     ctx = _base_context(request, db, customer, active_nav="orders", auth_page_role="protected")
-    ctx.update({"orders": orders, "delivery_otps": delivery_otps})
+    ctx.update(
+        {
+            "orders": orders,
+            "delivery_otps": delivery_otps,
+            "return_eligibility": return_eligibility,
+            "returns_by_order": returns_by_order,
+            "return_window_days": store_settings.return_window_days,
+        }
+    )
     return _render_customer_page(request, "customer/orders.html", ctx, customer=customer)
 
 

@@ -31,6 +31,10 @@ class ProductCreate(BaseModel):
     low_stock_threshold: int = Field(default=10, ge=0)
     is_active: bool = True
     is_featured: bool = False
+    return_policy: str = Field(
+        default="non_returnable",
+        pattern=r"^(returnable|non_returnable)$",
+    )
 
     @model_validator(mode="after")
     def check_prices(self) -> "ProductCreate":
@@ -53,6 +57,10 @@ class ProductUpdate(BaseModel):
     low_stock_threshold: int | None = Field(default=None, ge=0)
     is_active: bool | None = None
     is_featured: bool | None = None
+    return_policy: str | None = Field(
+        default=None,
+        pattern=r"^(returnable|non_returnable)$",
+    )
 
     @model_validator(mode="after")
     def check_prices(self) -> "ProductUpdate":
@@ -96,6 +104,7 @@ class ProductResponse(BaseModel):
     low_stock_threshold: int
     is_active: bool
     is_featured: bool
+    return_policy: str = "non_returnable"
     is_in_stock: bool
     is_low_stock: bool
     primary_image_url: str

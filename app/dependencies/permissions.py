@@ -7,9 +7,12 @@ from app.models.shopkeeper import Shopkeeper
 from app.models.user import AdminUser, User
 from app.utils.security import (
     ADMIN_COOKIE_NAME,
+    ADMIN_REFRESH_COOKIE_NAME,
     CSRF_COOKIE_NAME,
     CUSTOMER_COOKIE_NAME,
+    CUSTOMER_REFRESH_COOKIE_NAME,
     SHOPKEEPER_COOKIE_NAME,
+    SHOPKEEPER_REFRESH_COOKIE_NAME,
     verify_csrf_token,
 )
 
@@ -27,8 +30,11 @@ def require_csrf(request: Request) -> None:
 
     has_session_cookie = bool(
         request.cookies.get(CUSTOMER_COOKIE_NAME)
+        or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
         or request.cookies.get(SHOPKEEPER_COOKIE_NAME)
+        or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
         or request.cookies.get(ADMIN_COOKIE_NAME)
+        or request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)
     )
     if not has_session_cookie:
         return

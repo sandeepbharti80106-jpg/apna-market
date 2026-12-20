@@ -22,6 +22,7 @@ from app.services.email_service import (
     send_verification_otp_email,
 )
 from app.services.session_service import (
+    create_admin_persistent_session,
     create_persistent_session,
     revoke_all_user_sessions,
 )
@@ -515,8 +516,14 @@ def authenticate_shopkeeper(
     return shopkeeper, access_token
 
 
-def authenticate_admin(db: Session, payload: AdminLoginRequest) -> tuple[AdminUser, str]:
-    """Authenticate an administrator from the isolated admin_users table."""
+def authenticate_admin_session(
+    db: Session,
+    payload: AdminLoginRequest,
+    *,
+    user_agent: str | None = None,
+    ip_address: str | None = None,
+) -> tuple[AdminUser, str, str]:
+    """Authenticate an administrator, create a persistent AdminSession, and return (admin, jwt, refresh)."""
     email = payload.email.strip().lower()
     admin = db.query(AdminUser).filter(AdminUser.email == email).first()
     if not admin or not verify_password(payload.password, admin.password_hash):
@@ -531,14 +538,20 @@ def authenticate_admin(db: Session, payload: AdminLoginRequest) -> tuple[AdminUs
         )
 
     admin.last_login_at = datetime.now(timezone.utc)
-    db.commit()
-    db.refresh(admin)
-
-    token = create_access_token(
-        subject=admin.id,
-        role="admin",
-        extra_claims={"email": admin.email, "admin_role": admin.role},
+    db.flush()
+    _, access_token, refresh_token = create_admin_persistent_session(
+        db,
+        admin=admin,
+        user_agent=user_agent,
+        ip_address=ip_address,
     )
+    db.refresh(admin)
+    return admin, access_token, refresh_token
+
+
+def authenticate_admin(db: Session, payload: AdminLoginRequest) -> tuple[AdminUser, str]:
+    """Authenticate an administrator from the isolated admin_users table."""
+    admin, token, _ = authenticate_admin_session(db, payload)
     return admin, token
 
 

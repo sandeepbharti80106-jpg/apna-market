@@ -46,6 +46,13 @@
         <label>SKU (Optional — auto-generated)</label>
         <input id="skp-sku" class="form-control" placeholder="VND-001">
       </div>
+      <div class="form-field">
+        <label for="skp-return-policy">Product Return Policy *</label>
+        <select id="skp-return-policy" class="form-control">
+          <option value="non_returnable" selected>Non-Returnable (Default)</option>
+          <option value="returnable">Returnable</option>
+        </select>
+      </div>
     </div>
 
     <div class="form-field">
@@ -129,6 +136,7 @@ if (skAddForm) {
             sku: document.getElementById("skp-sku").value || null,
             short_description: document.getElementById("skp-short").value || null,
             description: document.getElementById("skp-desc").value || null,
+            return_policy: document.getElementById("skp-return-policy").value,
             is_active: document.getElementById("skp-active").checked
           })
         });

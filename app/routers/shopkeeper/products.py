@@ -70,6 +70,7 @@ def create_my_product(
         stock_quantity=payload.stock_quantity,
         low_stock_threshold=payload.low_stock_threshold,
         is_active=payload.is_active,
+        return_policy=payload.return_policy,
     )
 
 

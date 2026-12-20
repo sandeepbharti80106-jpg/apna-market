@@ -9,7 +9,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt gunicorn
 
 COPY . .
-RUN mkdir -p uploads/products uploads/categories uploads/banners uploads/shops backups
+RUN mkdir -p uploads/products uploads/categories uploads/banners uploads/shops uploads/returns backups
 
 EXPOSE 8000
 

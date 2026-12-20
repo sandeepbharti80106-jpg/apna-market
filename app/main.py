@@ -27,6 +27,7 @@ from app.routers.admin.orders import router as admin_orders_router
 from app.routers.admin.pages import router as admin_pages_router
 from app.routers.admin.products import router as admin_products_router
 from app.routers.admin.reports import router as admin_reports_router
+from app.routers.admin.returns import router as admin_returns_router
 from app.routers.admin.settings import router as admin_settings_router
 from app.routers.admin.shopkeepers import router as admin_shopkeepers_router
 from app.routers.admin.shops import router as admin_shops_router
@@ -37,6 +38,7 @@ from app.routers.shopkeeper.orders import router as shopkeeper_orders_router
 from app.routers.shopkeeper.pages import router as shopkeeper_pages_router
 from app.routers.shopkeeper.products import router as shopkeeper_products_router
 from app.routers.shopkeeper.reports import router as shopkeeper_reports_router
+from app.routers.shopkeeper.returns import router as shopkeeper_returns_router
 from app.routers.shopkeeper.shops import router as shopkeeper_shops_router
 from app.routers.customer.auth import router as customer_auth_router
 from app.routers.customer.cart import router as customer_cart_router
@@ -44,6 +46,7 @@ from app.routers.customer.orders import orders_router, payments_router
 from app.routers.customer.pages import router as customer_pages_router
 from app.routers.customer.products import categories_router, products_router
 from app.routers.customer.profile import router as customer_profile_router
+from app.routers.customer.returns import router as customer_returns_router
 from app.routers.customer.shops import router as customer_shops_router
 from app.routers.customer.support import router as customer_support_router
 from app.routers.customer.wishlist import router as customer_wishlist_router
@@ -53,6 +56,7 @@ from app.utils.i18n import (
     localize_api_message,
     localize_validation_error_msg,
 )
+from app.utils.security import apply_no_store_headers
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -60,7 +64,7 @@ STATIC_DIR = APP_DIR / "static"
 
 def ensure_runtime_directories() -> None:
     """Create required static, upload, and backup directories if they do not exist."""
-    for sub in ("products", "categories", "banners", "shops"):
+    for sub in ("products", "categories", "banners", "shops", "returns"):
         (settings.upload_path / sub).mkdir(parents=True, exist_ok=True)
     settings.backup_path.mkdir(parents=True, exist_ok=True)
     for role in ("customer", "admin"):
@@ -111,6 +115,8 @@ def create_app() -> FastAPI:
         response.headers.setdefault(
             "Permissions-Policy", f"geolocation=(), microphone=(), {cam_policy}"
         )
+        if request.url.path == "/admin" or request.url.path.startswith("/admin/"):
+            apply_no_store_headers(response)
         return response
 
     @application.exception_handler(StarletteHTTPException)
@@ -162,12 +168,14 @@ def create_app() -> FastAPI:
     application.include_router(payments_router)
     application.include_router(customer_profile_router)
     application.include_router(customer_support_router)
+    application.include_router(customer_returns_router)
     application.include_router(admin_auth_router)
     application.include_router(admin_dashboard_router)
     application.include_router(admin_products_router)
     application.include_router(admin_categories_router)
     application.include_router(admin_shops_router)
     application.include_router(admin_orders_router)
+    application.include_router(admin_returns_router)
     application.include_router(admin_customers_router)
     application.include_router(admin_banners_router)
     application.include_router(admin_reports_router)
@@ -180,6 +188,7 @@ def create_app() -> FastAPI:
     application.include_router(shopkeeper_shops_router)
     application.include_router(shopkeeper_products_router)
     application.include_router(shopkeeper_orders_router)
+    application.include_router(shopkeeper_returns_router)
     application.include_router(shopkeeper_reports_router)
     application.include_router(shopkeeper_pages_router)
     application.include_router(customer_pages_router)

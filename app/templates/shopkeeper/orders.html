@@ -41,7 +41,7 @@
             <div style="font-size:0.8rem;color:var(--admin-muted);max-width:240px;">{{ ord.shipping_address }}</div>
           </td>
           <td>
-            {% for it in ord.items %}
+            {% for it in ord['items'] %}
             <div style="font-size:0.84rem;">
               <strong>{{ it.product_name }}</strong> × {{ it.quantity }}
               <span style="color:var(--admin-muted);">({{ format_inr(it.unit_price) }} = {{ format_inr(it.line_total) }})</span>
