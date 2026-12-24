@@ -1,106 +1,31 @@
 {% extends "customer/base.html" %}
-{% block title %}{{ seo_title or t('home.title') }}{% endblock %}
-{% block i18n_title_key %}home.title{% endblock %}
+{% block title %}NEXORA — AI Products &amp; Smart Gadgets Store{% endblock %}
 
 {% block content %}
-<section class="ai-hero-stage" aria-label="{{ t('ai.hero_title') }}">
-  <div class="ai-hero-content">
-    <span class="ai-hero-pill" data-i18n="ai.hero_badge">{{ t('ai.hero_badge') }}</span>
-    <h1 data-i18n="ai.hero_title">{{ t('ai.hero_title') }}</h1>
-    <p class="ai-hero-subtitle" data-i18n="ai.hero_subtitle">{{ t('ai.hero_subtitle') }}</p>
-    <div class="ai-hero-cta-row">
-      <a href="/catalog" class="btn ai-btn-glow" data-i18n="ai.shop_now">{{ t('ai.shop_now') }}</a>
-      <a href="/innovation-lab" class="btn ai-btn-glass" data-i18n="ai.explore_innovation">{{ t('ai.explore_innovation') }}</a>
-      {% if ai_assistant_enabled %}
-      <a href="/ai-assistant" class="btn ai-btn-glass" data-i18n="ai.ask_ai">{{ t('ai.ask_ai') }}</a>
-      {% endif %}
-      <a href="/our-brand" class="btn ai-btn-glass" data-i18n="ai.nav_our_brand">{{ t('ai.nav_our_brand') }}</a>
-    </div>
-  </div>
-  <div class="ai-hero-visual">
-    <div class="ai-hero-metrics">
-      <div class="ai-hero-metric-card">
-        <strong data-i18n="ai.own_brand_badge">{{ t('ai.own_brand_badge') }}</strong>
-        <span>First-Party Engineered AI Devices &amp; Voice Hubs</span>
-      </div>
-      <div class="ai-hero-metric-card">
-        <strong data-i18n="ai.third_party_badge">{{ t('ai.third_party_badge') }}</strong>
-        <span>Verified Multi-Vendor Smart Hardware Stores</span>
-      </div>
-      <div class="ai-hero-metric-card">
-        <strong data-i18n="ai.nav_warranty">{{ t('ai.nav_warranty') }}</strong>
-        <span>Serial Registration &amp; Claim Tracking</span>
-      </div>
-      <div class="ai-hero-metric-card">
-        <strong data-i18n="ai.nav_compare">{{ t('ai.nav_compare') }}</strong>
-        <span>Side-by-Side Real Specs &amp; AI Capabilities</span>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="banner-carousel" id="banner-carousel" aria-label="{{ t('home.promotional_offers') }}" data-i18n-aria-label="home.promotional_offers">
-  <div class="banner-slides">
-    {% if banners %}
-      {% for banner in banners %}
-      {% set banner_href = banner.link_url if banner.link_url and banner.link_url != '/products' else '#shop-by-category' %}
-      <a href="{{ banner_href }}" class="banner-slide">
-        <img src="{{ banner.display_image_url }}" alt="{{ tb(banner.title) }}" data-i18n-banner-alt="{{ banner.title }}" onerror="this.onerror=null;this.src='/static/customer/images/banner-placeholder.svg';">
-        <div class="banner-overlay">
-          {% if banner.badge_text %}
-          <span class="banner-badge" data-i18n-banner="{{ banner.badge_text }}">{{ tb(banner.badge_text) }}</span>
-          {% endif %}
-          <h2 style="margin:0;color:#fff;" data-i18n-banner="{{ banner.title }}">{{ tb(banner.title) }}</h2>
-          {% if banner.subtitle %}
-          <p data-i18n-banner="{{ banner.subtitle }}">{{ tb(banner.subtitle) }}</p>
-          {% endif %}
-          <span class="btn btn-accent btn-sm" style="align-self:flex-start;" data-i18n="home.shop_deals">{{ t('home.shop_deals') }}</span>
-        </div>
-      </a>
-      {% endfor %}
-    {% else %}
-      <a href="/catalog" class="banner-slide">
-        <img src="/static/customer/images/banner-placeholder.svg" alt="{{ t('home.banner_alt') }}" data-i18n-alt="home.banner_alt">
-        <div class="banner-overlay">
-          <span class="banner-badge" data-i18n="home.banner_badge">{{ t('home.banner_badge') }}</span>
-          <h2 style="margin:0;color:#fff;" data-i18n="home.banner_title">{{ t('home.banner_title') }}</h2>
-          <p data-i18n="home.banner_subtitle">{{ t('home.banner_subtitle') }}</p>
-          <span class="btn btn-accent btn-sm" style="align-self:flex-start;" data-i18n="home.shop_by_category_cta">{{ t('home.shop_by_category_cta') }}</span>
-        </div>
-      </a>
-    {% endif %}
-  </div>
-  {% if banners|length > 1 %}
-  <button type="button" class="banner-nav-btn banner-prev" aria-label="{{ t('home.prev_banner') }}" data-i18n-aria-label="home.prev_banner">‹</button>
-  <button type="button" class="banner-nav-btn banner-next" aria-label="{{ t('home.next_banner') }}" data-i18n-aria-label="home.next_banner">›</button>
-  <div class="banner-dots">
-    {% for banner in banners %}
-    <button type="button" class="banner-dot {% if loop.first %}active{% endif %}" aria-label="Slide {{ loop.index }}"></button>
-    {% endfor %}
-  </div>
-  {% endif %}
-</section>
-
-<section class="category-showcase shop-showcase shop-showcase-compact" id="shop-by-store" aria-label="{{ t('shops.shop_by_store') }}" data-i18n-aria-label="shops.shop_by_store">
-  <div class="shop-showcase-header">
+<section class="ai-section" id="featured-catalog-showcase">
+  <div class="ai-section-head">
     <div>
-      <h2 data-i18n="shops.shop_by_store">{{ t('shops.shop_by_store') }}</h2>
-      <p data-i18n="shops.pick_store">{{ t('shops.pick_store') }}</p>
+      <h1 style="margin:0 0 4px;font-size:1.55rem;">NEXORA AI Products &amp; Smart Gadgets</h1>
+      <p class="section-subtext">Direct NEXORA smart hardware engineered with verified specifications and direct warranty support.</p>
     </div>
-    <a href="/shops" id="more-shops-link" class="btn btn-outline btn-sm shop-more-btn" data-i18n="shops.more_shops">{{ t('shops.more_shops') }}</a>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="/catalog" class="btn btn-primary btn-sm" data-i18n="ai.shop_now">{{ t('ai.shop_now') }}</a>
+      <a href="/compare" class="btn btn-outline btn-sm" data-i18n="ai.nav_compare">{{ t('ai.nav_compare') }}</a>
+      {% if ai_assistant_enabled %}
+      <a href="/ai-assistant" class="btn btn-outline btn-sm" data-i18n="ai.explore_btn">{{ t('ai.explore_btn') }}</a>
+      {% endif %}
+    </div>
   </div>
-
-  {% if shops %}
-  <div class="shops-compact-row">
-    {% for shop in shops[:2] %}
-    {% set loop_idx = loop.index0 %}
-    {% include "customer/_shop_compact_card.html" %}
+  {% if featured_products %}
+  <div class="ai-gadget-grid">
+    {% for item in featured_products[:8] %}
+    {% include "customer/_product_card_ai.html" %}
     {% endfor %}
   </div>
   {% else %}
-  <div class="empty-state shop-compact-empty">
-    <strong style="display:block;margin-bottom:2px;font-size:0.95rem;" data-i18n="shops.no_shops">{{ t('shops.no_shops') }}</strong>
-    <p style="margin:0;color:var(--text-muted);font-size:0.84rem;" data-i18n="shops.no_shops_desc">{{ t('shops.no_shops_desc') }}</p>
+  <div class="empty-state" style="padding:20px;">
+    <strong style="display:block;margin-bottom:4px;">NEXORA Catalog Preparing for Launch</strong>
+    <p style="margin:0;color:var(--text-muted);font-size:0.9rem;">Active smart gadgets and AI hardware added in Admin Console will appear here.</p>
   </div>
   {% endif %}
 </section>
@@ -143,66 +68,12 @@
 </div>
 {% endif %}
 
-{% if own_brand_products %}
-<section class="ai-section" id="own-brand-showcase">
-  <div class="ai-section-head">
-    <div>
-      <h2 data-i18n="ai.own_brand_heading">{{ t('ai.own_brand_heading') }}</h2>
-      <p class="section-subtext">First-party Apna Market engineered AI devices backed by serial warranty protection.</p>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <a href="/our-brand" class="btn btn-outline btn-sm" data-i18n="ai.nav_our_brand">{{ t('ai.nav_our_brand') }}</a>
-      <a href="/catalog?product_origin=own_brand" class="btn btn-primary btn-sm">View Own-Brand →</a>
-    </div>
-  </div>
-  <div class="ai-gadget-grid">
-    {% for item in own_brand_products[:4] %}
-    {% include "customer/_product_card_ai.html" %}
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
-
-{% if featured_products %}
-<section class="ai-section" id="featured-ai-products">
-  <div class="ai-section-head">
-    <div>
-      <h2 data-i18n="ai.featured_heading">{{ t('ai.featured_heading') }}</h2>
-      <p class="section-subtext">Handpicked intelligent devices ready to upgrade study, home, and productivity.</p>
-    </div>
-    <a href="/catalog" class="btn btn-outline btn-sm" data-i18n="ai.shop_now">{{ t('ai.shop_now') }}</a>
-  </div>
-  <div class="ai-gadget-grid">
-    {% for item in featured_products[:4] %}
-    {% include "customer/_product_card_ai.html" %}
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
-
-{% if third_party_products %}
-<section class="ai-section" id="third-party-showcase">
-  <div class="ai-section-head">
-    <div>
-      <h2 data-i18n="ai.third_party_heading">{{ t('ai.third_party_heading') }}</h2>
-      <p class="section-subtext">Certified third-party AI gadgets offered by approved marketplace vendors.</p>
-    </div>
-    <a href="/catalog?product_origin=third_party" class="btn btn-outline btn-sm">Explore Partner Brands →</a>
-  </div>
-  <div class="ai-gadget-grid">
-    {% for item in third_party_products[:4] %}
-    {% include "customer/_product_card_ai.html" %}
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
-
 {% if best_sellers %}
 <section class="ai-section" id="best-sellers-showcase">
   <div class="ai-section-head">
     <div>
       <h2 data-i18n="ai.best_sellers_heading">{{ t('ai.best_sellers_heading') }}</h2>
-      <p class="section-subtext">Top-performing smart hardware chosen by Apna Market buyers.</p>
+      <p class="section-subtext">Top-performing smart hardware chosen by NEXORA customers.</p>
     </div>
     <a href="/catalog?best_sellers=true" class="btn btn-outline btn-sm">See Best Sellers →</a>
   </div>
@@ -214,34 +85,34 @@
 </section>
 {% endif %}
 
-{% if new_arrivals %}
-<section class="ai-section" id="new-arrivals-showcase">
+{% if deals_products %}
+<section class="ai-section" id="deals-showcase">
   <div class="ai-section-head">
     <div>
-      <h2 data-i18n="ai.new_arrivals_heading">{{ t('ai.new_arrivals_heading') }}</h2>
-      <p class="section-subtext">Freshly launched AI gadgets and hardware drops.</p>
+      <h2 data-i18n="ai.deals_heading">{{ t('ai.deals_heading') }}</h2>
+      <p class="section-subtext">Active price drops on smart home, audio &amp; AI gear.</p>
     </div>
-    <a href="/catalog?new_arrivals=true" class="btn btn-outline btn-sm">Browse New Drops →</a>
+    <a href="/catalog?deals=true" class="btn btn-accent btn-sm">Shop Active Deals →</a>
   </div>
   <div class="ai-gadget-grid">
-    {% for item in new_arrivals[:4] %}
+    {% for item in deals_products[:4] %}
     {% include "customer/_product_card_ai.html" %}
     {% endfor %}
   </div>
 </section>
 {% endif %}
 
-{% if deals_products %}
-<section class="ai-section" id="deals-showcase">
+{% if new_arrivals %}
+<section class="ai-section" id="new-arrivals-showcase">
   <div class="ai-section-head">
     <div>
-      <h2 data-i18n="ai.deals_heading">{{ t('ai.deals_heading') }}</h2>
-      <p class="section-subtext">Limited-time savings on genuine smart electronics.</p>
+      <h2 data-i18n="ai.new_arrivals_heading">{{ t('ai.new_arrivals_heading') }}</h2>
+      <p class="section-subtext">Latest NEXORA AI devices and firmware releases.</p>
     </div>
-    <a href="/catalog?deals=true" class="btn btn-accent btn-sm">All Active Deals →</a>
+    <a href="/catalog?new_arrivals=true" class="btn btn-outline btn-sm">All New Arrivals →</a>
   </div>
   <div class="ai-gadget-grid">
-    {% for item in deals_products[:4] %}
+    {% for item in new_arrivals[:4] %}
     {% include "customer/_product_card_ai.html" %}
     {% endfor %}
   </div>
@@ -252,10 +123,11 @@
 <section class="ai-section ai-section-dark" id="innovation-lab-preview">
   <div class="ai-section-head">
     <div>
-      <h2 style="color:#fff;" data-i18n="ai.upcoming_lab_heading">{{ t('ai.upcoming_lab_heading') }}</h2>
-      <p class="section-subtext">Prototype pipeline and upcoming AI releases. Register for launch alerts (non-purchasable concepts).</p>
+      <span class="ai-hero-pill" style="margin-bottom:8px;">INNOVATION LAB • PROTOTYPES</span>
+      <h2 style="color:#fff;" data-i18n="ai.upcoming_heading">{{ t('ai.upcoming_heading') }}</h2>
+      <p class="section-subtext">Upcoming NEXORA concepts &amp; prototypes in active development. Register to get notified before commercial launch.</p>
     </div>
-    <a href="/innovation-lab" class="btn ai-btn-glow btn-sm" data-i18n="ai.explore_innovation">{{ t('ai.explore_innovation') }}</a>
+    <a href="/innovation-lab" class="btn ai-btn-glow btn-sm">Visit Innovation Lab →</a>
   </div>
   <div class="launch-grid">
     {% for launch in upcoming_launches[:3] %}
@@ -267,12 +139,11 @@
       <div class="launch-card-body">
         <h3>{{ launch.name }}</h3>
         {% if launch.tagline %}<p>{{ launch.tagline }}</p>{% endif %}
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:8px;">
-          <span style="font-size:0.82rem;color:#7dd3fc;">
-            {% if launch.estimated_price %}Est. {{ format_inr(launch.estimated_price) }}{% else %}Upcoming R&amp;D{% endif %}
-          </span>
-          <a href="/innovation-lab#launch-{{ launch.id }}" class="btn ai-btn-glass btn-sm" data-i18n="ai.notify_me">{{ t('ai.notify_me') }}</a>
+        <div style="font-size:0.78rem;color:#94a3b8;">
+          {% if launch.expected_launch_date %}Target: {{ launch.expected_launch_date }}{% else %}Concept Stage{% endif %}
+          {% if launch.estimated_price %} · Est. {{ format_inr(launch.estimated_price) }}{% endif %}
         </div>
+        <a href="/innovation-lab#launch-{{ launch.id }}" class="btn ai-btn-glass btn-sm" style="margin-top:auto;" data-i18n="ai.notify_me">{{ t('ai.notify_me') }} →</a>
       </div>
     </article>
     {% endfor %}
@@ -280,90 +151,29 @@
 </section>
 {% endif %}
 
-<section class="ai-section" id="tools-and-trust">
+{% if personalized_products %}
+<section class="ai-section" id="recommended-for-you">
   <div class="ai-section-head">
     <div>
-      <h2 data-i18n="ai.why_choose_heading">{{ t('ai.why_choose_heading') }}</h2>
-      <p class="section-subtext" data-i18n="ai.warranty_support_heading">{{ t('ai.warranty_support_heading') }}</p>
+      <h2 data-i18n="ai.personalized_heading">{{ t('ai.personalized_heading') }}</h2>
+      <p class="section-subtext">Curated from real in-stock NEXORA gadgets matched to your browsing and wishlist interests.</p>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <a href="/compare" class="btn btn-outline btn-sm" data-i18n="ai.nav_compare">{{ t('ai.nav_compare') }}</a>
-      <a href="/ai-assistant" class="btn btn-primary btn-sm" data-i18n="ai.ask_ai">{{ t('ai.ask_ai') }}</a>
-      <a href="/warranty" class="btn btn-outline btn-sm" data-i18n="ai.register_warranty">{{ t('ai.register_warranty') }}</a>
-    </div>
+    <a href="/catalog" class="btn btn-outline btn-sm">Browse Catalog →</a>
   </div>
-  <div class="why-grid">
-    <div class="why-card">
-      <h3>Own-Brand &amp; Certified Partners</h3>
-      <p class="section-subtext">Clear distinction between first-party Apna Market engineering and approved partner brands.</p>
-    </div>
-    <div class="why-card">
-      <h3>Serial Registration &amp; Claims</h3>
-      <p class="section-subtext">Verify hardware authenticity, track warranty coverage expiry, and manage device claims online.</p>
-    </div>
-    <div class="why-card">
-      <h3>Knowledge Base &amp; Smart Search</h3>
-      <p class="section-subtext">Browse troubleshooting manuals, compare up to 4 gadgets, or query the grounded AI advisor.</p>
-    </div>
-  </div>
-</section>
-
-{% if brands %}
-<section class="ai-section" id="brands-showcase">
-  <div class="ai-section-head">
-    <div>
-      <h2 data-i18n="ai.nav_brands">{{ t('ai.nav_brands') }}</h2>
-      <p class="section-subtext">Browse products directly by own brand and trusted hardware makers.</p>
-    </div>
-    <a href="/brands" class="btn btn-outline btn-sm">All Brands →</a>
-  </div>
-  <div class="brand-showcase-grid">
-    {% for brand in brands[:6] %}
-    <a href="/brands/{{ brand.slug }}" class="brand-card">
-      <img src="{{ brand.display_logo_url }}" alt="{{ brand.name }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
-      <div>
-        <strong style="display:block;">{{ brand.name }}</strong>
-        <span style="font-size:0.78rem;color:var(--text-muted);">
-          {{ 'Own Brand' if brand.is_own_brand else 'Partner Brand' }} · {{ brand_counts.get(brand.id, 0) }} items
-        </span>
-      </div>
-    </a>
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
-
-{% if recent_reviews %}
-<section class="ai-section" id="customer-reviews">
-  <div class="ai-section-head">
-    <div>
-      <h2 data-i18n="ai.reviews_heading">{{ t('ai.reviews_heading') }}</h2>
-      <p class="section-subtext">Authentic product feedback submitted by customers on Apna Market.</p>
-    </div>
-  </div>
-  <div class="reviews-grid">
-    {% for rev in recent_reviews[:3] %}
-    <article class="review-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <strong>{{ rev.user.full_name if rev.user else 'Customer' }}</strong>
-        <span class="ai-rating-chip">★ {{ rev.rating }}/5</span>
-      </div>
-      {% if rev.title %}<strong style="display:block;font-size:0.9rem;margin-bottom:4px;">{{ rev.title }}</strong>{% endif %}
-      <p style="margin:0 0 6px;font-size:0.86rem;color:var(--text-muted);">{{ rev.comment }}</p>
-      {% if rev.product %}
-      <a href="/products/{{ rev.product_id }}" style="font-size:0.8rem;font-weight:700;">{{ rev.product.name }} →</a>
-      {% endif %}
-    </article>
+  <div class="ai-gadget-grid">
+    {% for item in personalized_products[:4] %}
+    {% include "customer/_product_card_ai.html" %}
     {% endfor %}
   </div>
 </section>
 {% endif %}
 
 {% if recently_viewed %}
-<section class="ai-section" id="recently-viewed-showcase">
+<section class="ai-section" id="recently-viewed-rail">
   <div class="ai-section-head">
     <div>
-      <h2 data-i18n="ai.recently_viewed_heading">{{ t('ai.recently_viewed_heading') }}</h2>
+      <h2>Recently Viewed Gadgets</h2>
+      <p class="section-subtext">Continue evaluating smart devices from your recent sessions.</p>
     </div>
   </div>
   <div class="ai-gadget-grid">
@@ -374,55 +184,96 @@
 </section>
 {% endif %}
 
-{% if personalized_products %}
-<section class="ai-section" id="personalized-showcase">
+<section class="ai-section" id="why-choose-nexora">
   <div class="ai-section-head">
     <div>
-      <h2 data-i18n="ai.personalized_heading">{{ t('ai.personalized_heading') }}</h2>
-      <p class="section-subtext">Based on your browsing history and high-interest catalog items.</p>
+      <h2 data-i18n="ai.why_heading">{{ t('ai.why_heading') }}</h2>
+      <p class="section-subtext">Verified specifications, transparent policies, and direct NEXORA customer care.</p>
     </div>
   </div>
-  <div class="ai-gadget-grid">
-    {% for item in personalized_products[:4] %}
-    {% include "customer/_product_card_ai.html" %}
+  <div class="why-grid">
+    <div class="why-card">
+      <h3>Direct NEXORA Engineering</h3>
+      <p class="section-subtext">Single-vendor quality assurance across every AI device, firmware release, and accessory.</p>
+    </div>
+    <div class="why-card">
+      <h3>Serial-Verified Warranty</h3>
+      <p class="section-subtext">Register products directly with order &amp; serial numbers to submit transparent warranty claims.</p>
+    </div>
+    <div class="why-card">
+      <h3>Real Specs &amp; Smart Compare</h3>
+      <p class="section-subtext">Side-by-side comparison across connectivity, battery endurance, compatibility &amp; verified customer ratings.</p>
+    </div>
+  </div>
+</section>
+
+{% if recent_reviews %}
+<section class="ai-section" id="customer-testimonials">
+  <div class="ai-section-head">
+    <div>
+      <h2>Customer Reviews &amp; Verified Feedback</h2>
+      <p class="section-subtext">Authentic product feedback submitted by verified NEXORA buyers.</p>
+    </div>
+  </div>
+  <div class="reviews-grid">
+    {% for rev in recent_reviews[:3] %}
+    <article class="review-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <strong>{{ rev.user.full_name if rev.user else 'Customer' }}</strong>
+        <span class="ai-rating-chip">★ {{ rev.rating }}/5</span>
+      </div>
+      {% if rev.title %}<div style="font-weight:700;font-size:0.9rem;margin-bottom:4px;">{{ rev.title }}</div>{% endif %}
+      <p style="margin:0 0 8px;color:var(--text-muted);font-size:0.86rem;">{{ rev.comment|truncate(130, True) }}</p>
+      {% if rev.product %}
+      <a href="/products/{{ rev.product.id }}" style="font-size:0.8rem;font-weight:700;color:var(--primary);">{{ rev.product.name }} →</a>
+      {% endif %}
+    </article>
     {% endfor %}
   </div>
 </section>
 {% endif %}
 
-<section class="ai-section ai-section-dark" id="newsletter-section">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+<section class="ai-section" id="newsletter-section">
+  <div style="display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;">
     <div>
-      <h2 style="margin:0 0 4px;color:#fff;" data-i18n="ai.newsletter_heading">{{ t('ai.newsletter_heading') }}</h2>
-      <p class="section-subtext">Subscribe for new own-brand AI hardware releases and firmware notes.</p>
+      <h2 style="margin:0 0 4px;">Stay Updated on NEXORA AI Launches</h2>
+      <p class="section-subtext">Subscribe for new NEXORA AI hardware releases, manuals, and firmware notes.</p>
     </div>
-    <form id="newsletter-form" style="display:flex;gap:8px;flex-wrap:wrap;min-width:min(100%, 400px);">
-      <input type="email" id="newsletter-email" class="form-control" required placeholder="Enter your email address" style="flex:1;min-width:200px;">
-      <button type="submit" class="btn btn-accent">Subscribe</button>
+    <form id="newsletter-form" style="display:flex;gap:8px;flex-wrap:wrap;flex:1 1 320px;max-width:480px;">
+      <input id="nl-email" type="email" class="form-control" required placeholder="Enter your email address" aria-label="Newsletter Email" style="flex:1 1 200px;">
+      <button type="submit" class="btn btn-primary btn-sm">Subscribe →</button>
     </form>
   </div>
+  <p id="nl-status" style="margin:8px 0 0;font-size:0.84rem;display:none;"></p>
 </section>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
 (function () {
-  const form = document.getElementById("newsletter-form");
-  if (!form) return;
-  form.addEventListener("submit", async function (e) {
-    e.preventDefault();
-    const emailEl = document.getElementById("newsletter-email");
-    try {
-      const res = await window.ApnaMarket.apiFetch("/api/newsletter/subscribe", {
-        method: "POST",
-        body: JSON.stringify({ email: emailEl.value.trim() }),
-      });
-      window.ApnaMarket.showToast(res.message || "Subscribed!", "success");
-      emailEl.value = "";
-    } catch (err) {
-      window.ApnaMarket.showToast(err.message, "error");
-    }
-  });
+  const nlForm = document.getElementById("newsletter-form");
+  const nlEmail = document.getElementById("nl-email");
+  const nlStatus = document.getElementById("nl-status");
+  if (nlForm && nlEmail && nlStatus) {
+    nlForm.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      nlStatus.style.display = "none";
+      try {
+        const res = await window.ApnaMarket.apiFetch("/api/newsletter/subscribe", {
+          method: "POST",
+          body: JSON.stringify({ email: nlEmail.value.trim() }),
+        });
+        nlStatus.style.color = "var(--success)";
+        nlStatus.textContent = res.message || "Subscribed to NEXORA updates!";
+        nlStatus.style.display = "block";
+        nlEmail.value = "";
+      } catch (err) {
+        nlStatus.style.color = "var(--danger)";
+        nlStatus.textContent = err.message || "Subscription failed.";
+        nlStatus.style.display = "block";
+      }
+    });
+  }
 })();
 </script>
 {% endblock %}

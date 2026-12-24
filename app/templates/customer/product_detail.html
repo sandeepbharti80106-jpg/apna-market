@@ -1,5 +1,5 @@
 {% extends "customer/base.html" %}
-{% block title %}{{ seo_title or (tp(product.name) ~ ' — Apna Market') }}{% endblock %}
+{% block title %}{{ seo_title or (tp(product.name) ~ ' — NEXORA') }}{% endblock %}
 {% block body_attrs %}data-i18n-page-title-prod="{{ product.name }}"{% endblock %}
 
 {% block extra_head %}
@@ -10,11 +10,12 @@
   "name": product.name,
   "sku": product.sku,
   "description": (product.short_description or product.description or ""),
-  "brand": {"@type": "Brand", "name": product.display_brand_name},
+  "brand": {"@type": "Brand", "name": "NEXORA"},
   "offers": {
     "@type": "Offer",
     "priceCurrency": "INR",
     "price": product.discounted_price|string,
+    "seller": {"@type": "Organization", "name": "NEXORA"},
     "availability": "https://schema.org/InStock" if product.stock_quantity > 0 else "https://schema.org/OutOfStock"
   }
 }|tojson }}
@@ -22,213 +23,410 @@
 {% endblock %}
 
 {% block content %}
-<div style="font-size:0.88rem;color:var(--text-muted);margin-bottom:16px;">
-  <a href="/" data-i18n="nav.home">{{ t('nav.home') }}</a> /
-  <a href="/categories/{{ product.category.id }}" data-i18n-category="{{ product.category.name }}">{{ tc(product.category.name) }}</a> /
+<nav class="pdp-breadcrumb" aria-label="Breadcrumb">
+  <a href="/" data-i18n="nav.home">{{ t('nav.home') }}</a>
+  <span aria-hidden="true">/</span>
+  <a href="/catalog">NEXORA Store</a>
+  <span aria-hidden="true">/</span>
+  <a href="/categories/{{ product.category.id }}" data-i18n-category="{{ product.category.name }}">{{ tc(product.category.name) }}</a>
+  <span aria-hidden="true">/</span>
   <strong data-i18n-product-name="{{ product.name }}">{{ tp(product.name) }}</strong>
-</div>
+</nav>
 
-<div class="detail-grid">
-  <div>
-    <div class="gallery-main" id="detail-gallery-main" title="Click to toggle zoom">
-      <img id="main-product-img" src="{{ product.primary_image_url }}" alt="{{ tp(product.name) }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
-    </div>
-    {% if product.images|length > 1 %}
-    <div class="gallery-thumbs">
-      {% for img in product.images %}
-      <button type="button" class="gallery-thumb {% if loop.first %}active{% endif %}" onclick="switchDetailImg('{{ img.image_url }}', this)">
-        <img src="{{ img.image_url }}" alt="{{ img.alt_text or tp(product.name) }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
-      </button>
-      {% endfor %}
-    </div>
-    {% endif %}
-
-    {% if product.video_url %}
-    <div class="ai-detail-info-box" style="margin-top:12px;">
-      <strong>Product Demo Video</strong>
-      {% if product.video_url.endswith('.mp4') or product.video_url.endswith('.webm') %}
-      <video controls style="width:100%;border-radius:8px;margin-top:6px;" src="{{ product.video_url }}"></video>
-      {% else %}
-      <a href="{{ product.video_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="margin-top:6px;">Watch Product Demo ↗</a>
-      {% endif %}
-    </div>
-    {% endif %}
-  </div>
-
-  <div class="card-box">
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-      <span class="category-count-pill" data-i18n-category="{{ product.category.name }}">{{ tc(product.category.name) }}</span>
-      {% if product.is_own_brand %}
-      <span class="status-badge status-confirmed" data-i18n="ai.own_brand_badge">{{ t('ai.own_brand_badge') }}</span>
-      {% else %}
-      <span class="status-badge status-pending" data-i18n="ai.third_party_badge">{{ t('ai.third_party_badge') }}</span>
-      {% endif %}
-      {% if product.brand and not product.brand.is_deleted %}
-      <a href="/brands/{{ product.brand.slug }}" class="ai-brand-chip">{{ product.brand.name }}</a>
-      {% endif %}
-      {% if product.shop and product.shop.is_storefront_visible %}
-      <a href="/shops/{{ product.shop.id }}" class="product-shop-pill">
-        <span data-i18n="shops.store_label">{{ t('shops.store_label') }}</span>: {{ product.shop.name }}
-      </a>
-      {% endif %}
-    </div>
-
-    <h1 style="margin:10px 0 6px;font-size:1.8rem;" data-i18n-product-name="{{ product.name }}">{{ tp(product.name) }}</h1>
-    <p style="margin:0 0 12px;color:var(--text-light);font-size:0.86rem;display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
-      <span><span data-i18n="product.sku">{{ t('product.sku') }}</span>: {{ product.sku }}</span>
-      {% if product.product_type %}<span>• Type: {{ product.product_type }}</span>{% endif %}
-      {% if product.review_count > 0 %}<span class="ai-rating-chip">★ {{ product.average_rating }} ({{ product.review_count }})</span>{% endif %}
-    </p>
-
-    <div class="product-card-prices" style="margin-bottom:14px;">
-      <span style="font-size:0.9rem;color:var(--text-muted);font-weight:600;" data-i18n="product.price_label">{{ t('product.price_label') }}</span>
-      <span class="now" style="font-size:1.8rem;">{{ format_inr(product.discounted_price) }}</span>
-      {% if product.discounted_price < product.original_price %}
-      <span class="old" style="font-size:1.05rem;">{{ format_inr(product.original_price) }}</span>
-      <span class="pct" style="font-size:0.95rem;" data-i18n="product.save_pct" data-i18n-params='{{ {"pct": product.discount_percentage}|tojson }}'>{{ t('product.save_pct', pct=product.discount_percentage) }}</span>
-      {% endif %}
-    </div>
-
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
-      {% if product.stock_quantity > 10 %}
-      <span class="status-badge status-delivered" data-i18n="product.in_stock_many" data-i18n-params='{{ {"count": product.stock_quantity}|tojson }}'>{{ t('product.in_stock_many', count=product.stock_quantity) }}</span>
-      {% elif product.stock_quantity > 0 %}
-      <span class="status-badge status-pending" data-i18n="product.hurry_left" data-i18n-params='{{ {"count": product.stock_quantity}|tojson }}'>{{ t('product.hurry_left', count=product.stock_quantity) }}</span>
-      {% else %}
-      <span class="status-badge status-cancelled" data-i18n="product.out_of_stock">{{ t('product.out_of_stock') }}</span>
-      {% endif %}
-
-      {% if product.return_policy == 'returnable' %}
-      <span class="status-badge status-delivered" data-i18n="product.return_policy_returnable">{{ t('product.return_policy_returnable') }}</span>
-      {% else %}
-      <span class="status-badge status-cancelled" data-i18n="product.return_policy_non_returnable">{{ t('product.return_policy_non_returnable') }}</span>
-      {% endif %}
-
-      {% if product.warranty_months and product.warranty_months > 0 %}
-      <span class="status-badge status-confirmed">{{ product.warranty_months }} Months Warranty</span>
-      {% endif %}
-    </div>
-
-    <h2 style="margin:0 0 8px;font-size:1.05rem;" data-i18n="product.details_heading">{{ t('product.details_heading') }}</h2>
-
-    {% if product.short_description %}
-    <p style="font-weight:600;color:var(--text);" data-i18n-product-short="{{ product.short_description }}" data-i18n-prod-ref="{{ product.name }}">{{ tps(product.short_description, product.name) }}</p>
-    {% endif %}
-
-    {% if product.description %}
-    <p style="color:var(--text-muted);white-space:pre-line;" data-i18n-product-desc="{{ product.description }}" data-i18n-prod-ref="{{ product.name }}" data-i18n-cat-ref="{{ product.category.name }}">{{ tpd(product.description, product.name, product.category.name) }}</p>
-    {% else %}
-    <p style="color:var(--text-muted);white-space:pre-line;" data-i18n="product.default_desc">{{ t('product.default_desc') }}</p>
-    {% endif %}
-
-    <div class="ai-detail-grid-cards">
-      {% if product.ai_capabilities %}
-      <div class="ai-detail-info-box">
-        <strong>AI Capabilities</strong>
-        <p>{{ product.ai_capabilities }}</p>
-      </div>
-      {% endif %}
-      {% if product.use_cases %}
-      <div class="ai-detail-info-box">
-        <strong>Practical Use Cases</strong>
-        <p>{{ product.use_cases }}</p>
-      </div>
-      {% endif %}
-      {% if product.connectivity %}
-      <div class="ai-detail-info-box">
-        <strong>Connectivity</strong>
-        <span>{{ product.connectivity }}</span>
-      </div>
-      {% endif %}
-      {% if product.compatibility %}
-      <div class="ai-detail-info-box">
-        <strong>Compatibility</strong>
-        <span>{{ product.compatibility }}</span>
-      </div>
-      {% endif %}
-      {% if product.battery_details %}
-      <div class="ai-detail-info-box">
-        <strong>Battery &amp; Power</strong>
-        <span>{{ product.battery_details }}</span>
-      </div>
-      {% endif %}
-      {% if product.shipping_details %}
-      <div class="ai-detail-info-box">
-        <strong>Shipping Information</strong>
-        <span>{{ product.shipping_details }}</span>
-      </div>
-      {% endif %}
-    </div>
-
-    <div style="display:flex;align-items:center;gap:10px;margin-top:22px;flex-wrap:wrap;">
-      <div style="display:flex;align-items:center;gap:6px;">
-        <label for="detail-qty-input" style="font-weight:600;font-size:0.9rem;" data-i18n="product.qty">{{ t('product.qty') }}</label>
-        <input id="detail-qty-input" type="number" class="form-control" value="1" min="1" max="{{ [product.stock_quantity, 1]|max }}" style="width:82px;">
+<section class="pdp-shell" aria-label="Product Showcase">
+  <!-- LEFT COLUMN: Product Gallery & Primary Purchase Actions -->
+  <div class="pdp-left-col">
+    <div class="pdp-gallery-card">
+      <div class="gallery-main pdp-gallery-main" id="detail-gallery-main" title="Click to toggle zoom">
+        <img id="main-product-img" src="{{ product.primary_image_url }}" alt="{{ tp(product.name) }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
+        {% if product.discount_percentage > 0 %}
+        <span class="pdp-discount-chip">{{ product.discount_percentage }}% OFF</span>
+        {% endif %}
+        <span class="pdp-zoom-hint">Click to zoom</span>
       </div>
 
-      {% if product.stock_quantity > 0 %}
-      <button type="button" class="btn btn-primary" data-add-cart="{{ product.id }}" data-use-detail-qty="1" data-i18n="product.add_to_cart">{{ t('product.add_to_cart') }}</button>
-      <button type="button" class="btn btn-accent" data-place-order="{{ product.id }}" data-use-detail-qty="1" data-i18n="product.place_order">{{ t('product.place_order') }}</button>
-      {% else %}
-      <button type="button" class="btn btn-outline" disabled data-i18n="product.unavailable">{{ t('product.unavailable') }}</button>
-      {% endif %}
-
-      <button type="button" class="btn btn-outline {% if product.id in wishlist_product_ids %}active{% endif %}" data-toggle-wishlist="{{ product.id }}" data-i18n="product.save_wishlist">
-        {{ t('product.save_wishlist') }}
-      </button>
-
-      <button type="button" class="btn btn-outline compare-toggle-btn" data-compare-id="{{ product.id }}" data-compare-name="{{ product.name }}" data-compare-img="{{ product.primary_image_url }}" data-i18n="ai.compare_add">{{ t('ai.compare_add') }}</button>
-    </div>
-
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
-      {% if product.manual_url %}
-      <a href="{{ product.manual_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Download Product Manual ↗</a>
-      {% endif %}
-      <a href="/support/knowledge-base?product_id={{ product.id }}" class="btn btn-outline btn-sm">Knowledge Base &amp; Setup FAQs</a>
-      <a href="/support?product_id={{ product.id }}" class="btn btn-outline btn-sm">Product Support Ticket</a>
-    </div>
-  </div>
-</div>
-
-{% if product.specifications %}
-<section class="ai-section" style="margin-top:28px;">
-  <h2 style="margin:0 0 12px;">Technical Specifications</h2>
-  <div class="specs-table-wrap">
-    <table class="specs-table">
-      <tbody>
-        {% for sp in product.specifications|sort(attribute='display_order') %}
-        <tr>
-          <th>{% if sp.spec_group %}<small style="color:var(--text-light);display:block;">{{ sp.spec_group }}</small>{% endif %}{{ sp.spec_key }}</th>
-          <td>{{ sp.spec_value }}</td>
-        </tr>
+      {% if product.images|length > 1 %}
+      <div class="gallery-thumbs pdp-thumbs" role="list" aria-label="Product images">
+        {% for img in product.images %}
+        <button type="button" class="gallery-thumb pdp-thumb {% if loop.first %}active{% endif %}" onclick="switchDetailImg('{{ img.image_url }}', this)" aria-label="View image {{ loop.index }}">
+          <img src="{{ img.image_url }}" alt="{{ img.alt_text or tp(product.name) }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
+        </button>
         {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
-{% endif %}
+      </div>
+      {% endif %}
 
-{% if product.setup_guide or product_faqs %}
-<section class="ai-section">
-  <h2 style="margin:0 0 12px;">Setup Guide &amp; Troubleshooting FAQs</h2>
-  {% if product.setup_guide %}
-  <div class="ai-detail-info-box" style="margin-bottom:14px;">
-    <strong>Setup Instructions</strong>
-    <p style="white-space:pre-line;margin-top:6px;">{{ product.setup_guide }}</p>
+      {% if product.video_url %}
+      <div class="pdp-video-box">
+        <strong>Product Demo Video</strong>
+        {% if product.video_url.endswith('.mp4') or product.video_url.endswith('.webm') %}
+        <video controls style="width:100%;border-radius:10px;margin-top:8px;" src="{{ product.video_url }}"></video>
+        {% else %}
+        <a href="{{ product.video_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="margin-top:8px;">Watch Product Demo ↗</a>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <div class="pdp-cta-row pdp-cta-desktop">
+        {% if product.stock_quantity > 0 %}
+        <button type="button" class="btn btn-accent pdp-cta-btn" data-add-cart="{{ product.id }}" data-use-detail-qty="1" data-i18n="product.add_to_cart">
+          {{ t('product.add_to_cart') }}
+        </button>
+        <button type="button" class="btn btn-primary pdp-cta-btn" data-place-order="{{ product.id }}" data-use-detail-qty="1" data-i18n="product.place_order">
+          {{ t('product.place_order') }}
+        </button>
+        {% else %}
+        <button type="button" class="btn btn-outline pdp-cta-btn" disabled data-i18n="product.unavailable">{{ t('product.unavailable') }}</button>
+        {% endif %}
+      </div>
+
+      <div class="pdp-secondary-actions pdp-cta-desktop">
+        <button type="button" class="btn btn-outline btn-sm {% if product.id in wishlist_product_ids %}active{% endif %}" data-toggle-wishlist="{{ product.id }}" data-i18n="product.save_wishlist">
+          {{ t('product.save_wishlist') }}
+        </button>
+        <button type="button" class="btn btn-outline btn-sm compare-toggle-btn" data-compare-id="{{ product.id }}" data-compare-name="{{ product.name }}" data-compare-img="{{ product.primary_image_url }}" data-i18n="ai.compare_add">
+          {{ t('ai.compare_add') }}
+        </button>
+      </div>
+    </div>
   </div>
-  {% endif %}
-  {% if product_faqs %}
-  <div style="display:grid;gap:10px;">
-    {% for faq in product_faqs %}
-    <details class="ai-detail-info-box">
-      <summary style="cursor:pointer;font-weight:700;">{{ faq.question }}</summary>
-      <p style="margin-top:8px;white-space:pre-line;">{{ faq.answer }}</p>
-    </details>
-    {% endfor %}
+
+  <!-- RIGHT COLUMN: Product Information, Delivery Estimator, Warranty & Help -->
+  <div class="pdp-right-col">
+    <div class="card-box pdp-summary-card">
+      <div class="pdp-meta-badges">
+        <span class="pdp-sold-by-pill">Sold by NEXORA</span>
+        <span class="category-count-pill" data-i18n-category="{{ product.category.name }}">{{ tc(product.category.name) }}</span>
+        {% if product.product_type %}
+        <span class="ai-brand-chip">{{ product.product_type }}</span>
+        {% endif %}
+      </div>
+
+      <h1 class="pdp-title" data-i18n-product-name="{{ product.name }}">{{ tp(product.name) }}</h1>
+
+      <div class="pdp-rating-sku-row">
+        {% if product.review_count > 0 %}
+        <a href="#product-reviews-section" class="pdp-rating-pill" aria-label="{{ product.average_rating }} out of 5 stars from {{ product.review_count }} reviews">
+          <span>★ {{ product.average_rating }}</span>
+          <small>({{ product.review_count }} review{{ '' if product.review_count == 1 else 's' }})</small>
+        </a>
+        {% else %}
+        <a href="#product-reviews-section" class="pdp-no-rating-link">Be the first to review</a>
+        {% endif %}
+        <span class="pdp-sku-label"><span data-i18n="product.sku">{{ t('product.sku') }}</span>: {{ product.sku }}</span>
+      </div>
+
+      <div class="pdp-price-block">
+        <span class="pdp-price-now">{{ format_inr(product.discounted_price) }}</span>
+        {% if product.discounted_price < product.original_price %}
+        <span class="pdp-price-old">{{ format_inr(product.original_price) }}</span>
+        <span class="pdp-price-pct" data-i18n="product.save_pct" data-i18n-params='{{ {"pct": product.discount_percentage}|tojson }}'>{{ t('product.save_pct', pct=product.discount_percentage) }}</span>
+        {% endif %}
+      </div>
+
+      <div class="pdp-status-pills">
+        {% if product.stock_quantity > 10 %}
+        <span class="status-badge status-delivered" data-i18n="product.in_stock_many" data-i18n-params='{{ {"count": product.stock_quantity}|tojson }}'>{{ t('product.in_stock_many', count=product.stock_quantity) }}</span>
+        {% elif product.stock_quantity > 0 %}
+        <span class="status-badge status-pending" data-i18n="product.hurry_left" data-i18n-params='{{ {"count": product.stock_quantity}|tojson }}'>{{ t('product.hurry_left', count=product.stock_quantity) }}</span>
+        {% else %}
+        <span class="status-badge status-cancelled" data-i18n="product.out_of_stock">{{ t('product.out_of_stock') }}</span>
+        {% endif %}
+
+        {% if product.return_policy == 'returnable' %}
+        <span class="status-badge status-delivered" data-i18n="product.return_policy_returnable">{{ t('product.return_policy_returnable') }}</span>
+        {% else %}
+        <span class="status-badge status-cancelled" data-i18n="product.return_policy_non_returnable">{{ t('product.return_policy_non_returnable') }}</span>
+        {% endif %}
+
+        {% if product.warranty_months and product.warranty_months > 0 %}
+        <span class="status-badge status-confirmed">{{ product.warranty_months }} Months Warranty</span>
+        {% endif %}
+      </div>
+
+      <!-- Quantity & Mobile Purchase Actions -->
+      <div class="pdp-qty-bar">
+        <label for="detail-qty-input" class="pdp-qty-label" data-i18n="product.qty">{{ t('product.qty') }}</label>
+        <input id="detail-qty-input" type="number" class="form-control pdp-qty-input" value="1" min="1" max="{{ [product.stock_quantity, 1]|max }}">
+        {% if product.stock_quantity > 0 %}
+        <span class="pdp-stock-note">{{ product.stock_quantity }} unit(s) ready to ship</span>
+        {% endif %}
+      </div>
+
+      <div class="pdp-cta-row pdp-cta-mobile">
+        {% if product.stock_quantity > 0 %}
+        <button type="button" class="btn btn-accent pdp-cta-btn" data-add-cart="{{ product.id }}" data-use-detail-qty="1" data-i18n="product.add_to_cart">
+          {{ t('product.add_to_cart') }}
+        </button>
+        <button type="button" class="btn btn-primary pdp-cta-btn" data-place-order="{{ product.id }}" data-use-detail-qty="1" data-i18n="product.place_order">
+          {{ t('product.place_order') }}
+        </button>
+        {% else %}
+        <button type="button" class="btn btn-outline pdp-cta-btn" disabled data-i18n="product.unavailable">{{ t('product.unavailable') }}</button>
+        {% endif %}
+      </div>
+
+      <div class="pdp-secondary-actions pdp-cta-mobile">
+        <button type="button" class="btn btn-outline btn-sm {% if product.id in wishlist_product_ids %}active{% endif %}" data-toggle-wishlist="{{ product.id }}" data-i18n="product.save_wishlist">
+          {{ t('product.save_wishlist') }}
+        </button>
+        <button type="button" class="btn btn-outline btn-sm compare-toggle-btn" data-compare-id="{{ product.id }}" data-compare-name="{{ product.name }}" data-compare-img="{{ product.primary_image_url }}" data-i18n="ai.compare_add">
+          {{ t('ai.compare_add') }}
+        </button>
+      </div>
+
+      <!-- Delivery Pincode Checker (Backed by real StoreSetting shipping logic) -->
+      <div class="pdp-delivery-box" id="pdp-delivery-box">
+        <div class="pdp-delivery-head">
+          <strong>Delivery &amp; Shipping Estimate</strong>
+          <small>Min order {{ format_inr(store_settings.minimum_order_amount) }}</small>
+        </div>
+        <form id="pdp-pincode-form" class="pdp-pincode-form">
+          <input
+            id="pdp-pincode-input"
+            type="text"
+            inputmode="numeric"
+            pattern="^[1-9]\d{5}$"
+            maxlength="6"
+            class="form-control"
+            value="{{ default_pincode }}"
+            placeholder="Enter 6-digit delivery pincode"
+            aria-label="Delivery pincode"
+            required
+          >
+          <button type="submit" id="pdp-pincode-btn" class="btn btn-outline btn-sm">Check</button>
+        </form>
+        <div id="pdp-delivery-result" class="pdp-delivery-result">
+          {% if not qualifies_standalone %}
+          <span>Minimum order amount is {{ format_inr(store_settings.minimum_order_amount) }} — add {{ format_inr(remaining_for_min_order) }} more in cart.</span>
+          {% elif single_unit_shipping == 0 %}
+          <span>Eligible for checkout — Shipping Charge: ₹0 (Free Delivery).</span>
+          {% else %}
+          <span>Eligible for checkout — Estimated single-unit shipping charge: {{ format_inr(single_unit_shipping) }}.</span>
+          {% endif %}
+          {% if product.shipping_details %}
+          <small class="pdp-dispatch-note">{{ product.shipping_details }}</small>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Accessible Warranty & Help Quick Navigation -->
+      <div class="pdp-quick-help-bar" role="navigation" aria-label="Warranty and Help Shortcuts">
+        <button type="button" class="pdp-quick-pill" onclick="activatePdpSection('warranty')">
+          <span>Warranty</span>
+          <small>{{ product.warranty_months ~ ' Months' if product.warranty_months else 'View policy' }}</small>
+        </button>
+        <button type="button" class="pdp-quick-pill" onclick="activatePdpSection('help')">
+          <span>Help &amp; Manuals</span>
+          <small>Setup, FAQs &amp; Support</small>
+        </button>
+        <a href="/warranty" class="pdp-quick-pill pdp-quick-link">
+          <span>Register Device</span>
+          <small>NEXORA Warranty Portal →</small>
+        </a>
+      </div>
+
+      <!-- Structured Highlights Summary -->
+      {% if product.short_description or product.ai_capabilities or product.connectivity or product.compatibility or product.battery_details %}
+      <div class="pdp-highlights-preview">
+        <h3>Key Highlights</h3>
+        <ul>
+          {% if product.short_description %}
+          <li data-i18n-product-short="{{ product.short_description }}" data-i18n-prod-ref="{{ product.name }}">{{ tps(product.short_description, product.name) }}</li>
+          {% endif %}
+          {% if product.ai_capabilities %}
+          <li><strong>AI Capabilities:</strong> {{ product.ai_capabilities }}</li>
+          {% endif %}
+          {% if product.connectivity %}
+          <li><strong>Connectivity:</strong> {{ product.connectivity }}</li>
+          {% endif %}
+          {% if product.compatibility %}
+          <li><strong>Compatibility:</strong> {{ product.compatibility }}</li>
+          {% endif %}
+          {% if product.battery_details %}
+          <li><strong>Battery &amp; Power:</strong> {{ product.battery_details }}</li>
+          {% endif %}
+          {% if warranty_info.duration != 'Information coming soon' %}
+          <li><strong>Warranty:</strong> {{ warranty_info.duration }}</li>
+          {% endif %}
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- TABBED / COLLAPSIBLE PRODUCT INFORMATION SECTIONS -->
+    <div class="card-box pdp-details-container" id="pdp-info-sections">
+      <div class="pdp-tabs" role="tablist" aria-label="Product Information Sections">
+        <button type="button" class="pdp-tab-btn active" role="tab" aria-selected="true" data-pdp-tab="highlights" onclick="activatePdpSection('highlights')">Product Highlights</button>
+        <button type="button" class="pdp-tab-btn" role="tab" aria-selected="false" data-pdp-tab="specs" onclick="activatePdpSection('specs')">Specifications</button>
+        <button type="button" class="pdp-tab-btn" role="tab" aria-selected="false" data-pdp-tab="warranty" onclick="activatePdpSection('warranty')">Warranty</button>
+        <button type="button" class="pdp-tab-btn" role="tab" aria-selected="false" data-pdp-tab="help" onclick="activatePdpSection('help')">Help &amp; Manuals</button>
+        <button type="button" class="pdp-tab-btn" role="tab" aria-selected="false" data-pdp-tab="all" onclick="activatePdpSection('all')">All Details</button>
+      </div>
+
+      <!-- 1. Product Highlights -->
+      <details class="pdp-panel active" id="pdp-panel-highlights" open>
+        <summary class="pdp-panel-toggle">Product Highlights</summary>
+        <div class="pdp-panel-body">
+          {% if product.ai_capabilities or product.use_cases or product.connectivity or product.compatibility or product.battery_details or product.short_description %}
+          <div class="ai-detail-grid-cards">
+            {% if product.ai_capabilities %}
+            <div class="ai-detail-info-box"><strong>AI Capabilities</strong><p>{{ product.ai_capabilities }}</p></div>
+            {% endif %}
+            {% if product.use_cases %}
+            <div class="ai-detail-info-box"><strong>Use Cases</strong><p>{{ product.use_cases }}</p></div>
+            {% endif %}
+            {% if product.connectivity %}
+            <div class="ai-detail-info-box"><strong>Connectivity</strong><span>{{ product.connectivity }}</span></div>
+            {% endif %}
+            {% if product.compatibility %}
+            <div class="ai-detail-info-box"><strong>Compatibility</strong><span>{{ product.compatibility }}</span></div>
+            {% endif %}
+            {% if product.battery_details %}
+            <div class="ai-detail-info-box"><strong>Battery &amp; Power</strong><span>{{ product.battery_details }}</span></div>
+            {% endif %}
+            {% if product.shipping_details %}
+            <div class="ai-detail-info-box"><strong>Shipping Information</strong><span>{{ product.shipping_details }}</span></div>
+            {% endif %}
+          </div>
+          {% else %}
+          <p class="pdp-empty-note">Information coming soon</p>
+          {% endif %}
+        </div>
+      </details>
+
+      <!-- 2. Specifications -->
+      <details class="pdp-panel" id="pdp-panel-specs">
+        <summary class="pdp-panel-toggle">Specifications</summary>
+        <div class="pdp-panel-body">
+          {% if product.specifications %}
+          <div class="specs-table-wrap">
+            <table class="specs-table">
+              <tbody>
+                {% for sp in product.specifications|sort(attribute='display_order') %}
+                <tr>
+                  <th>{% if sp.spec_group %}<small style="color:var(--text-light);display:block;">{{ sp.spec_group }}</small>{% endif %}{{ sp.spec_key }}</th>
+                  <td>{{ sp.spec_value }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="pdp-empty-note">Information coming soon</p>
+          {% endif %}
+        </div>
+      </details>
+
+      <!-- 3. Warranty -->
+      <details class="pdp-panel" id="pdp-panel-warranty">
+        <summary class="pdp-panel-toggle">Warranty</summary>
+        <div class="pdp-panel-body">
+          <div class="specs-table-wrap">
+            <table class="specs-table">
+              <tbody>
+                <tr><th>Warranty Duration</th><td>{{ warranty_info.duration }}</td></tr>
+                <tr><th>Warranty Type</th><td>{{ warranty_info.type }}</td></tr>
+                <tr><th>Warranty Coverage</th><td>{{ warranty_info.coverage }}</td></tr>
+                <tr><th>Warranty Exclusions</th><td>{{ warranty_info.exclusions }}</td></tr>
+                <tr><th>Claim Instructions</th><td style="white-space:pre-line;">{{ warranty_info.claim_instructions }}</td></tr>
+                <tr>
+                  <th>Product Registration</th>
+                  <td><a href="{{ warranty_info.registration_url }}" class="btn btn-primary btn-sm">Register Device &amp; Manage Warranty →</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+
+      <!-- 4. Help & Manuals -->
+      <details class="pdp-panel" id="pdp-panel-help">
+        <summary class="pdp-panel-toggle">Help &amp; Manuals</summary>
+        <div class="pdp-panel-body" style="display:grid;gap:14px;">
+          <div class="ai-detail-info-box">
+            <strong>User Manual &amp; Downloadable PDF</strong>
+            {% if help_info.manual_url %}
+            <div style="margin-top:8px;">
+              <a href="{{ help_info.manual_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
+                {{ 'Download PDF Manual ↓' if help_info.is_pdf_manual else 'View Product User Manual ↗' }}
+              </a>
+            </div>
+            {% else %}
+            <p class="pdp-empty-note" style="margin-top:6px;">Information coming soon</p>
+            {% endif %}
+          </div>
+
+          <div class="ai-detail-info-box">
+            <strong>Setup Guide</strong>
+            {% if help_info.setup_guide %}
+            <p style="white-space:pre-line;margin-top:6px;">{{ help_info.setup_guide }}</p>
+            {% else %}
+            <p class="pdp-empty-note" style="margin-top:6px;">Information coming soon</p>
+            {% endif %}
+          </div>
+
+          <div class="ai-detail-info-box">
+            <strong>Troubleshooting Instructions</strong>
+            {% if help_info.troubleshooting %}
+            <p style="white-space:pre-line;margin-top:6px;">{{ help_info.troubleshooting }}</p>
+            {% else %}
+            <p class="pdp-empty-note" style="margin-top:6px;">Information coming soon</p>
+            {% endif %}
+          </div>
+
+          <div class="ai-detail-info-box">
+            <strong>Product FAQs</strong>
+            {% if help_info.faqs %}
+            <div style="display:grid;gap:8px;margin-top:8px;">
+              {% for faq in help_info.faqs %}
+              <details class="pdp-faq-item">
+                <summary>{{ faq.question }}</summary>
+                <p style="white-space:pre-line;">{{ faq.answer }}</p>
+              </details>
+              {% endfor %}
+            </div>
+            {% else %}
+            <p class="pdp-empty-note" style="margin-top:6px;">Information coming soon</p>
+            {% endif %}
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <a href="{{ help_info.support_url }}" class="btn btn-primary btn-sm">Contact Customer Support →</a>
+            <a href="{{ help_info.kb_url }}" class="btn btn-outline btn-sm">Browse Knowledge Base FAQs</a>
+          </div>
+        </div>
+      </details>
+
+      <!-- 5. All Details -->
+      <details class="pdp-panel" id="pdp-panel-all">
+        <summary class="pdp-panel-toggle">All Details</summary>
+        <div class="pdp-panel-body" style="display:grid;gap:12px;">
+          {% if product.description %}
+          <div>
+            <strong>Product Overview</strong>
+            <p style="color:var(--text-muted);white-space:pre-line;margin-top:6px;" data-i18n-product-desc="{{ product.description }}" data-i18n-prod-ref="{{ product.name }}" data-i18n-cat-ref="{{ product.category.name }}">{{ tpd(product.description, product.name, product.category.name) }}</p>
+          </div>
+          {% else %}
+          <p class="pdp-empty-note">Information coming soon</p>
+          {% endif %}
+          <div class="specs-table-wrap">
+            <table class="specs-table">
+              <tbody>
+                <tr><th>Brand / Storefront</th><td>Sold by NEXORA</td></tr>
+                <tr><th>SKU</th><td>{{ product.sku }}</td></tr>
+                <tr><th>Category</th><td>{{ tc(product.category.name) }}</td></tr>
+                <tr><th>Product Type</th><td>{{ product.product_type or 'Information coming soon' }}</td></tr>
+                <tr><th>Return Policy</th><td>{{ 'Returnable' if product.return_policy == 'returnable' else 'Non-Returnable' }}</td></tr>
+                <tr><th>Shipping Information</th><td>{{ product.shipping_details or 'Information coming soon' }}</td></tr>
+                <tr><th>Warranty Duration</th><td>{{ warranty_info.duration }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+    </div>
   </div>
-  {% endif %}
 </section>
-{% endif %}
 
 <section class="ai-section" id="product-reviews-section">
   <div class="ai-section-head">
@@ -252,7 +450,7 @@
     {% endfor %}
   </div>
   {% else %}
-  <p style="color:var(--text-muted);margin:0 0 14px;">No reviews yet for this product. Verified buyers and customers can submit the first review below.</p>
+  <p style="color:var(--text-muted);margin:0 0 14px;">No reviews yet for this product.</p>
   {% endif %}
 
   {% if current_customer %}
@@ -268,7 +466,7 @@
       </select>
       <input type="text" id="rev-title" class="form-control" maxlength="140" placeholder="Review headline (optional)">
     </div>
-    <textarea id="rev-comment" class="form-control" rows="3" minlength="5" maxlength="2000" required placeholder="Share real experience with AI features, build quality, battery..."></textarea>
+    <textarea id="rev-comment" class="form-control" rows="3" minlength="5" maxlength="2000" required placeholder="Share your real experience with this NEXORA device..."></textarea>
     <button type="submit" class="btn btn-primary btn-sm" style="width:fit-content;">Submit Review</button>
   </form>
   {% endif %}
@@ -287,7 +485,7 @@
 
 {% if similar_products %}
 <section class="ai-section">
-  <h2 style="margin:0 0 14px;">Similar AI Gadgets</h2>
+  <h2 style="margin:0 0 14px;">Similar NEXORA Gadgets</h2>
   <div class="ai-gadget-grid">
     {% for item in similar_products %}
     {% include "customer/_product_card_ai.html" %}
@@ -316,30 +514,81 @@
 {% block extra_scripts %}
 <script>
 function switchDetailImg(url, btn) {
-  document.getElementById("main-product-img").src = url;
+  const img = document.getElementById("main-product-img");
+  if (img) img.src = url;
   document.querySelectorAll(".gallery-thumb").forEach((el) => el.classList.remove("active"));
-  btn.classList.add("active");
+  if (btn) btn.classList.add("active");
 }
-(function () {
-  const revForm = document.getElementById("product-review-form");
-  if (!revForm) return;
-  revForm.addEventListener("submit", async function (e) {
-    e.preventDefault();
-    try {
-      await window.ApnaMarket.apiFetch("/api/products/{{ product.id }}/reviews", {
-        method: "POST",
-        body: JSON.stringify({
-          rating: Number(document.getElementById("rev-rating").value),
-          title: document.getElementById("rev-title").value.trim() || null,
-          comment: document.getElementById("rev-comment").value.trim(),
-        }),
-      });
-      window.ApnaMarket.showToast("Review published!", "success");
-      window.location.reload();
-    } catch (err) {
-      window.ApnaMarket.showToast(err.message, "error");
-    }
+
+function activatePdpSection(name) {
+  const buttons = document.querySelectorAll(".pdp-tab-btn");
+  const panels = document.querySelectorAll(".pdp-panel");
+  buttons.forEach(function (b) {
+    const isTarget = b.getAttribute("data-pdp-tab") === name;
+    b.classList.toggle("active", isTarget);
+    b.setAttribute("aria-selected", isTarget ? "true" : "false");
   });
+  panels.forEach(function (p) {
+    const isTarget = p.id === "pdp-panel-" + name;
+    p.classList.toggle("active", isTarget);
+    if (isTarget) p.setAttribute("open", "open");
+    else p.removeAttribute("open");
+  });
+  const container = document.getElementById("pdp-info-sections");
+  if (container && typeof container.scrollIntoView === "function") {
+    container.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+}
+
+(function () {
+  const pinForm = document.getElementById("pdp-pincode-form");
+  const pinInput = document.getElementById("pdp-pincode-input");
+  const pinResult = document.getElementById("pdp-delivery-result");
+  const pinBtn = document.getElementById("pdp-pincode-btn");
+
+  if (pinForm && pinInput && pinResult) {
+    pinForm.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const pin = pinInput.value.trim();
+      if (!/^[1-9]\d{5}$/.test(pin)) {
+        pinResult.innerHTML = '<span style="color:var(--danger);font-weight:600;">Please enter a valid 6-digit Indian pincode.</span>';
+        return;
+      }
+      if (pinBtn) pinBtn.disabled = true;
+      try {
+        const res = await window.ApnaMarket.apiFetch("/api/products/{{ product.id }}/delivery-estimate?pincode=" + encodeURIComponent(pin));
+        const stockText = res.in_stock ? "In stock for delivery to " + res.pincode : "Currently out of stock";
+        pinResult.innerHTML =
+          '<span><strong>' + stockText + '</strong> — ' + res.shipping_label + '</span>' +
+          '<small class="pdp-dispatch-note">' + (res.dispatch_info || 'Information coming soon') + '</small>';
+      } catch (err) {
+        pinResult.innerHTML = '<span style="color:var(--danger);">' + err.message + '</span>';
+      } finally {
+        if (pinBtn) pinBtn.disabled = false;
+      }
+    });
+  }
+
+  const revForm = document.getElementById("product-review-form");
+  if (revForm) {
+    revForm.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      try {
+        await window.ApnaMarket.apiFetch("/api/products/{{ product.id }}/reviews", {
+          method: "POST",
+          body: JSON.stringify({
+            rating: Number(document.getElementById("rev-rating").value),
+            title: document.getElementById("rev-title").value.trim() || null,
+            comment: document.getElementById("rev-comment").value.trim(),
+          }),
+        });
+        window.ApnaMarket.showToast("Review published!", "success");
+        window.location.reload();
+      } catch (err) {
+        window.ApnaMarket.showToast(err.message, "error");
+      }
+    });
+  }
 })();
 </script>
 {% endblock %}

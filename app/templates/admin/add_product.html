@@ -1,6 +1,6 @@
 {% extends "admin/base.html" %}
-{% block title %}Add Product — Apna Market Admin{% endblock %}
-{% block page_heading %}Add New Product{% endblock %}
+{% block title %}Add Product — NEXORA Admin{% endblock %}
+{% block page_heading %}Add New NEXORA Product{% endblock %}
 
 {% block content %}
 <div class="panel" style="max-width:860px;">
@@ -20,37 +20,12 @@
         </select>
       </div>
       <div class="form-field">
-        <label>Brand (Optional)</label>
-        <select id="p-brand" class="form-control">
-          <option value="">-- Unbranded / Generic --</option>
-          {% for b in brands %}
-          <option value="{{ b.id }}">{{ b.name }}{% if b.is_own_brand %} (Own Brand){% endif %}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="form-field">
-        <label>Product Origin *</label>
-        <select id="p-origin" class="form-control">
-          <option value="third_party">Third-Party / Partner Brand</option>
-          <option value="own_brand">Apna Market Own Brand</option>
-        </select>
-      </div>
-      <div class="form-field">
         <label>Product Type</label>
         <input id="p-type" class="form-control" placeholder="Voice Hub / Smart Wearable / Robotics">
       </div>
       <div class="form-field">
         <label>Warranty Duration (Months)</label>
         <input id="p-warranty" type="number" min="0" max="120" value="12" class="form-control">
-      </div>
-      <div class="form-field">
-        <label>Assigned Shop / Store (Optional)</label>
-        <select id="p-shop" class="form-control">
-          <option value="">-- No Specific Shop --</option>
-          {% for shop in shops %}
-          <option value="{{ shop.id }}" data-category-id="{{ shop.category_id }}">{{ shop.name }} ({{ shop.category.name if shop.category else '' }})</option>
-          {% endfor %}
-        </select>
       </div>
       <div class="form-field">
         <label>Original MRP (₹) *</label>
@@ -209,9 +184,7 @@ document.getElementById("add-product-form").addEventListener("submit", async fun
         body: JSON.stringify({
           name: document.getElementById("p-name").value,
           category_id: Number(document.getElementById("p-cat").value),
-          shop_id: document.getElementById("p-shop").value ? Number(document.getElementById("p-shop").value) : null,
-          brand_id: document.getElementById("p-brand").value ? Number(document.getElementById("p-brand").value) : null,
-          product_origin: document.getElementById("p-origin").value,
+          product_origin: "own_brand",
           product_type: document.getElementById("p-type").value || null,
           warranty_months: Number(document.getElementById("p-warranty").value || 0),
           original_price: document.getElementById("p-orig").value,

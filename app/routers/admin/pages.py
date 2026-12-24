@@ -13,21 +13,16 @@ from app.database import get_db
 from app.dependencies.auth import get_current_admin_optional
 from app.models.ai_catalog import AIInteractionLog
 from app.models.banner import Banner
-from app.models.brand import Brand
 from app.models.category import Category
 from app.models.order import Order
 from app.models.product import Product
-from app.models.shop import Shop
 from app.models.user import AdminUser, User
 from app.models.warranty import WARRANTY_CLAIM_STATUSES
-from app.services.brand_service import admin_list_brands
 from app.services.knowledge_base_service import admin_list_faqs
 from app.services.launch_service import list_admin_launches
 from app.services.report_service import get_dashboard_metrics, get_sales_reports
 from app.services.return_service import list_admin_returns
 from app.services.settings_service import build_admin_settings_payload, get_store_settings
-from app.services.shop_service import admin_list_shops
-from app.services.shopkeeper_service import admin_list_shopkeepers
 from app.services.support_service import admin_list_support_tickets
 from app.services.warranty_service import (
     admin_list_registrations,
@@ -39,8 +34,6 @@ from app.utils.security import (
     ADMIN_REFRESH_COOKIE_NAME,
     CUSTOMER_COOKIE_NAME,
     CUSTOMER_REFRESH_COOKIE_NAME,
-    SHOPKEEPER_COOKIE_NAME,
-    SHOPKEEPER_REFRESH_COOKIE_NAME,
     apply_no_store_headers,
 )
 
@@ -56,8 +49,6 @@ def _require_admin_page(request: Request, admin: AdminUser | None) -> AdminUser 
     if (
         request.cookies.get(CUSTOMER_COOKIE_NAME)
         or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
-        or request.cookies.get(SHOPKEEPER_COOKIE_NAME)
-        or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
     ) and not (
         request.cookies.get(ADMIN_COOKIE_NAME)
         or request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)
@@ -131,9 +122,6 @@ def admin_products_page(
     request: Request,
     q: str | None = Query(default=None),
     category_id: str | None = Query(default=None),
-    shop_id: str | None = Query(default=None),
-    brand_id: str | None = Query(default=None),
-    product_origin: str | None = Query(default=None),
     low_stock: str | None = Query(default=None),
     db: Session = Depends(get_db),
     admin: AdminUser | None = Depends(get_current_admin_optional),
@@ -143,9 +131,6 @@ def admin_products_page(
         return guard
 
     parsed_cat = int(category_id) if category_id and category_id.isdigit() else None
-    parsed_shop = int(shop_id) if shop_id and shop_id.isdigit() else None
-    parsed_brand = int(brand_id) if brand_id and brand_id.isdigit() else None
-    parsed_origin = product_origin if product_origin in ("own_brand", "third_party") else None
     is_low = low_stock == "1"
 
     query = (
@@ -153,8 +138,6 @@ def admin_products_page(
         .options(
             joinedload(Product.images),
             joinedload(Product.category),
-            joinedload(Product.shop),
-            joinedload(Product.brand),
             joinedload(Product.specifications),
         )
         .filter(Product.is_deleted.is_(False))
@@ -164,12 +147,6 @@ def admin_products_page(
         query = query.filter(or_(Product.name.ilike(term), Product.sku.ilike(term)))
     if parsed_cat:
         query = query.filter(Product.category_id == parsed_cat)
-    if parsed_shop:
-        query = query.filter(Product.shop_id == parsed_shop)
-    if parsed_brand:
-        query = query.filter(Product.brand_id == parsed_brand)
-    if parsed_origin:
-        query = query.filter(Product.product_origin == parsed_origin)
     if is_low:
         query = query.filter(Product.stock_quantity <= Product.low_stock_threshold)
 
@@ -178,19 +155,6 @@ def admin_products_page(
         db.query(Category)
         .filter(Category.is_deleted.is_(False))
         .order_by(Category.display_order.asc())
-        .all()
-    )
-    shops = (
-        db.query(Shop)
-        .options(joinedload(Shop.category))
-        .filter(Shop.is_deleted.is_(False))
-        .order_by(Shop.name.asc())
-        .all()
-    )
-    brands = (
-        db.query(Brand)
-        .filter(Brand.is_deleted.is_(False))
-        .order_by(Brand.is_own_brand.desc(), Brand.name.asc())
         .all()
     )
     return templates.TemplateResponse(
@@ -202,13 +166,8 @@ def admin_products_page(
             "active_page": "products",
             "products": products,
             "categories": categories,
-            "shops": shops,
-            "brands": brands,
             "q": q,
             "selected_category_id": parsed_cat,
-            "selected_shop_id": parsed_shop,
-            "selected_brand_id": parsed_brand,
-            "selected_origin": parsed_origin or "",
             "low_stock": is_low,
             "format_inr": format_inr,
         },
@@ -230,19 +189,6 @@ def admin_add_product_page(
         .order_by(Category.display_order.asc())
         .all()
     )
-    shops = (
-        db.query(Shop)
-        .options(joinedload(Shop.category))
-        .filter(Shop.is_deleted.is_(False))
-        .order_by(Shop.name.asc())
-        .all()
-    )
-    brands = (
-        db.query(Brand)
-        .filter(Brand.is_deleted.is_(False))
-        .order_by(Brand.is_own_brand.desc(), Brand.name.asc())
-        .all()
-    )
     return templates.TemplateResponse(
         request,
         "admin/add_product.html",
@@ -251,8 +197,6 @@ def admin_add_product_page(
             "current_admin": guard,
             "active_page": "add_product",
             "categories": categories,
-            "shops": shops,
-            "brands": brands,
             "max_upload_mb": settings.MAX_UPLOAD_SIZE_MB,
         },
     )
@@ -272,8 +216,6 @@ def admin_edit_product_page(
         db.query(Product)
         .options(
             joinedload(Product.images),
-            joinedload(Product.shop),
-            joinedload(Product.brand),
             joinedload(Product.specifications),
         )
         .filter(Product.id == product_id, Product.is_deleted.is_(False))
@@ -287,19 +229,6 @@ def admin_edit_product_page(
         .order_by(Category.display_order.asc())
         .all()
     )
-    shops = (
-        db.query(Shop)
-        .options(joinedload(Shop.category))
-        .filter(Shop.is_deleted.is_(False))
-        .order_by(Shop.name.asc())
-        .all()
-    )
-    brands = (
-        db.query(Brand)
-        .filter(Brand.is_deleted.is_(False))
-        .order_by(Brand.is_own_brand.desc(), Brand.name.asc())
-        .all()
-    )
     return templates.TemplateResponse(
         request,
         "admin/edit_product.html",
@@ -309,8 +238,6 @@ def admin_edit_product_page(
             "active_page": "products",
             "product": product,
             "categories": categories,
-            "shops": shops,
-            "brands": brands,
             "max_upload_mb": settings.MAX_UPLOAD_SIZE_MB,
         },
     )
@@ -339,48 +266,6 @@ def admin_categories_page(
             "current_admin": guard,
             "active_page": "categories",
             "categories": categories,
-        },
-    )
-
-
-@router.get("/shops", response_class=HTMLResponse)
-def admin_shops_page(
-    request: Request,
-    q: str | None = Query(default=None),
-    category_id: str | None = Query(default=None),
-    status_filter: str | None = Query(default=None, alias="status"),
-    db: Session = Depends(get_db),
-    admin: AdminUser | None = Depends(get_current_admin_optional),
-):
-    guard = _require_admin_page(request, admin)
-    if isinstance(guard, RedirectResponse):
-        return guard
-    parsed_cat = int(category_id) if category_id and category_id.isdigit() else None
-    shops, shop_counts = admin_list_shops(
-        db,
-        q=q,
-        category_id=parsed_cat,
-        status_filter=status_filter,
-    )
-    categories = (
-        db.query(Category)
-        .filter(Category.is_deleted.is_(False))
-        .order_by(Category.display_order.asc(), Category.id.asc())
-        .all()
-    )
-    return templates.TemplateResponse(
-        request,
-        "admin/shops.html",
-        {
-            "request": request,
-            "current_admin": guard,
-            "active_page": "shops",
-            "shops": shops,
-            "shop_counts": shop_counts,
-            "categories": categories,
-            "q": q,
-            "selected_category_id": parsed_cat,
-            "selected_status": status_filter or "",
         },
     )
 
@@ -478,30 +363,18 @@ def admin_banners_page(
 def admin_reports_page(
     request: Request,
     days: int = Query(default=30, ge=1, le=365),
-    brand_id: str | None = Query(default=None),
     category_id: str | None = Query(default=None),
-    product_origin: str | None = Query(default=None),
     db: Session = Depends(get_db),
     admin: AdminUser | None = Depends(get_current_admin_optional),
 ):
     guard = _require_admin_page(request, admin)
     if isinstance(guard, RedirectResponse):
         return guard
-    parsed_brand = int(brand_id) if brand_id and brand_id.isdigit() else None
     parsed_cat = int(category_id) if category_id and category_id.isdigit() else None
-    parsed_origin = product_origin if product_origin in ("own_brand", "third_party") else None
     report = get_sales_reports(
         db,
         days=days,
-        brand_id=parsed_brand,
         category_id=parsed_cat,
-        product_origin=parsed_origin,
-    )
-    brands = (
-        db.query(Brand)
-        .filter(Brand.is_deleted.is_(False))
-        .order_by(Brand.is_own_brand.desc(), Brand.name.asc())
-        .all()
     )
     categories = (
         db.query(Category)
@@ -517,43 +390,9 @@ def admin_reports_page(
             "current_admin": guard,
             "active_page": "reports",
             "report": report,
-            "brands": brands,
             "categories": categories,
             "days": days,
-            "selected_brand_id": parsed_brand,
             "selected_category_id": parsed_cat,
-            "selected_origin": parsed_origin or "",
-            "format_inr": format_inr,
-        },
-    )
-
-
-@router.get("/shopkeepers", response_class=HTMLResponse)
-def admin_shopkeepers_page(
-    request: Request,
-    q: str | None = Query(default=None),
-    approval_status: str | None = Query(default=None),
-    db: Session = Depends(get_db),
-    admin: AdminUser | None = Depends(get_current_admin_optional),
-):
-    guard = _require_admin_page(request, admin)
-    if isinstance(guard, RedirectResponse):
-        return guard
-    shopkeepers = admin_list_shopkeepers(
-        db,
-        q=q,
-        approval_status=approval_status,
-    )
-    return templates.TemplateResponse(
-        request,
-        "admin/shopkeepers.html",
-        {
-            "request": request,
-            "current_admin": guard,
-            "active_page": "shopkeepers",
-            "shopkeepers": shopkeepers,
-            "q": q or "",
-            "selected_status": approval_status or "",
             "format_inr": format_inr,
         },
     )
@@ -641,31 +480,6 @@ def admin_returns_page(
     )
 
 
-@router.get("/brands", response_class=HTMLResponse)
-def admin_brands_page(
-    request: Request,
-    q: str | None = Query(default=None),
-    db: Session = Depends(get_db),
-    admin: AdminUser | None = Depends(get_current_admin_optional),
-):
-    guard = _require_admin_page(request, admin)
-    if isinstance(guard, RedirectResponse):
-        return guard
-    brands, brand_counts = admin_list_brands(db, q=q)
-    return templates.TemplateResponse(
-        request,
-        "admin/brands.html",
-        {
-            "request": request,
-            "current_admin": guard,
-            "active_page": "brands",
-            "brands": brands,
-            "brand_counts": brand_counts,
-            "q": q or "",
-        },
-    )
-
-
 @router.get("/launches", response_class=HTMLResponse)
 def admin_launches_page(
     request: Request,
@@ -682,12 +496,6 @@ def admin_launches_page(
         .order_by(Category.display_order.asc())
         .all()
     )
-    brands = (
-        db.query(Brand)
-        .filter(Brand.is_deleted.is_(False))
-        .order_by(Brand.is_own_brand.desc(), Brand.name.asc())
-        .all()
-    )
     return templates.TemplateResponse(
         request,
         "admin/launches.html",
@@ -698,7 +506,6 @@ def admin_launches_page(
             "launches": launches,
             "launch_counts": launch_counts,
             "categories": categories,
-            "brands": brands,
             "format_inr": format_inr,
         },
     )

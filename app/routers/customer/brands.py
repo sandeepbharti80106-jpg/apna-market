@@ -1,47 +1,16 @@
-"""Public Brands, Knowledge Base FAQs, and Newsletter Subscription APIs."""
+"""Public Knowledge Base FAQs and Newsletter Subscription APIs."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies.auth import get_current_customer_optional
 from app.models.user import User
-from app.schemas.brand import (
-    BrandResponse,
-    NewsletterSubscribeRequest,
-    ProductFAQResponse,
-)
-from app.services.brand_service import (
-    _active_product_counts_by_brand,
-    get_public_brand_by_ref,
-    list_public_brands,
-    serialize_brand,
-)
+from app.schemas.brand import NewsletterSubscribeRequest, ProductFAQResponse
 from app.services.knowledge_base_service import list_public_faqs
 from app.services.launch_service import subscribe_newsletter
 
-router = APIRouter(tags=["Brands & Knowledge Base"])
-
-
-@router.get("/api/brands", response_model=list[BrandResponse])
-def public_list_brands(
-    own_only: bool | None = Query(default=None),
-    db: Session = Depends(get_db),
-) -> list[dict]:
-    brands, counts = list_public_brands(db, own_only=own_only)
-    return [serialize_brand(b, product_count=counts.get(b.id, 0)) for b in brands]
-
-
-@router.get("/api/brands/{brand_ref}", response_model=BrandResponse)
-def public_get_brand(
-    brand_ref: str,
-    db: Session = Depends(get_db),
-) -> dict:
-    brand = get_public_brand_by_ref(db, brand_ref)
-    if not brand:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Brand not found.")
-    counts = _active_product_counts_by_brand(db, [brand.id])
-    return serialize_brand(brand, product_count=counts.get(brand.id, 0))
+router = APIRouter(tags=["Knowledge Base & Newsletter"])
 
 
 @router.get("/api/support/knowledge-base", response_model=list[ProductFAQResponse])
@@ -75,9 +44,9 @@ def public_subscribe_newsletter(
     sub, created = subscribe_newsletter(db, email=payload.email, user=customer)
     return {
         "message": (
-            "Subscribed to Apna Market AI & Gadget updates!"
+            "Subscribed to NEXORA AI & Smart Gadget updates!"
             if created
-            else "Your email is already subscribed to Apna Market updates."
+            else "Your email is already subscribed to NEXORA updates."
         ),
         "email": sub.email,
         "subscribed": True,

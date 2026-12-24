@@ -167,17 +167,15 @@ class Product(Base, TimestampMixin, SoftDeleteMixin):
 
     @property
     def shop_name(self) -> str | None:
-        if self.shop and self.shop.is_storefront_visible:
-            return self.shop.name
-        return None
+        return "NEXORA"
 
     @property
     def display_brand_name(self) -> str:
-        if self.brand and not self.brand.is_deleted:
-            return self.brand.name
-        if self.product_origin == "own_brand":
-            return "Apna Market"
-        return ""
+        return "NEXORA"
+
+    @property
+    def is_own_brand(self) -> bool:
+        return True
 
     @property
     def is_own_brand(self) -> bool:

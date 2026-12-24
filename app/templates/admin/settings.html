@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% block title %}Store Settings — Apna Market Admin{% endblock %}
+{% block title %}Store Settings — NEXORA Admin{% endblock %}
 {% block page_heading %}Settings &rarr; Shipping, Payment &amp; Sales Data{% endblock %}
 
 {% block content %}
@@ -236,72 +236,6 @@
   </section>
 </div>
 
-<section class="panel" id="shopkeeper-orders-settings-panel" style="margin-bottom:20px;">
-  <div class="panel-header">
-    <div>
-      <h2 class="panel-title">Shopkeeper Shop Orders</h2>
-      <div style="font-size:0.84rem;color:var(--admin-muted);margin-top:2px;">
-        Control whether Shopkeepers can access and manage customer orders from their dashboard.
-      </div>
-    </div>
-    <span
-      id="shopkeeper-orders-status-badge"
-      class="pill {% if store_settings.shopkeeper_orders_enabled %}pill-green{% else %}pill-red{% endif %}"
-    >
-      {% if store_settings.shopkeeper_orders_enabled %}ENABLED{% else %}DISABLED{% endif %}
-    </span>
-  </div>
-
-  <div id="shopkeeper-orders-settings-alert" class="alert" style="display:none;" role="status"></div>
-
-  <form id="shopkeeper-orders-settings-form">
-    <div class="admin-toggle-row">
-      <div class="admin-toggle-meta">
-        <label for="setting-shopkeeper-orders" style="font-weight:700;cursor:pointer;">
-          Shopkeeper Shop Orders Access
-        </label>
-        <span id="shopkeeper-orders-desc" style="font-size:0.83rem;color:var(--admin-muted);">
-          {% if store_settings.shopkeeper_orders_enabled %}
-            Enabled: Shopkeepers can view Shop Orders in their sidebar and fulfill orders containing their own products.
-          {% else %}
-            Disabled: Shop Orders is hidden from Shopkeeper navigation and blocked on the backend.
-          {% endif %}
-        </span>
-      </div>
-
-      <label class="admin-switch" aria-label="Toggle Shopkeeper Shop Orders">
-        <input
-          id="setting-shopkeeper-orders"
-          type="checkbox"
-          data-persisted="{{ 'true' if store_settings.shopkeeper_orders_enabled else 'false' }}"
-          {% if store_settings.shopkeeper_orders_enabled %}checked{% endif %}
-        >
-        <span class="admin-switch-slider"></span>
-      </label>
-    </div>
-
-    <button type="submit" id="save-shopkeeper-orders-btn" class="btn btn-primary">
-      Save Shop Orders Access
-    </button>
-  </form>
-</section>
-
-<div id="shopkeeper-orders-confirm-modal" class="admin-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sk-orders-modal-title">
-  <div class="panel admin-modal-panel" style="max-width:460px;">
-    <div class="panel-header">
-      <h2 class="panel-title" id="sk-orders-modal-title" style="color:var(--admin-danger);">Disable Shopkeeper Shop Orders?</h2>
-      <button type="button" class="btn btn-outline btn-sm" onclick="closeShopkeeperOrdersConfirmModal(false)">&#10005;</button>
-    </div>
-    <p style="font-size:0.9rem;margin:0 0 14px;">
-      Shopkeepers will immediately lose access to Shop Orders in their sidebar, dashboard page, and APIs until re-enabled. Existing orders, Customer My Orders, and Admin Order Management remain unaffected.
-    </p>
-    <div class="admin-form-actions" style="justify-content:flex-end;">
-      <button type="button" class="btn btn-outline" onclick="closeShopkeeperOrdersConfirmModal(false)">Cancel</button>
-      <button type="button" id="confirm-disable-sk-orders-btn" class="btn btn-danger" onclick="closeShopkeeperOrdersConfirmModal(true)">Disable Shop Orders</button>
-    </div>
-  </div>
-</div>
-
 <section class="panel" id="ai-settings-panel" style="margin-bottom:20px;">
   <div class="panel-header">
     <div>
@@ -358,7 +292,7 @@
     <div>
       <h2 class="panel-title" style="color:var(--admin-danger);">Danger Zone &rarr; Reset Sales Data</h2>
       <div style="font-size:0.84rem;color:var(--admin-muted);margin-top:2px;">
-        Start fresh with ₹0 revenue, ₹0 shipping charges, and 0 orders while preserving customers, products, stock, and shops
+        Start fresh with ₹0 revenue, ₹0 shipping charges, and 0 orders while preserving customers, products, and stock
       </div>
     </div>
     <span class="pill pill-red">Permanent Action</span>
@@ -378,7 +312,7 @@
       <strong>Data Strictly Preserved:</strong>
       <ul style="margin:6px 0 0 18px;padding:0;font-size:0.84rem;">
         <li>All customer accounts (Total Customers count) &amp; admin accounts</li>
-        <li>All products, product images, categories &amp; dynamic shops</li>
+        <li>All NEXORA products, product images &amp; categories</li>
         <li>All product inventory stock quantities &amp; customer wishlists</li>
         <li>Shipping configuration, Razorpay toggle &amp; multilingual settings</li>
       </ul>
@@ -387,7 +321,7 @@
 
   <div class="admin-settings-note">
     <strong>Verified Pre-Reset Backup Protection:</strong>
-    Before removing any sales records, Apna Market automatically writes and checksum-verifies a full JSON snapshot of orders, order items, and payments. If backup verification fails, the reset operation aborts automatically without modifying the database.
+    Before removing any sales records, NEXORA automatically writes and checksum-verifies a full JSON snapshot of orders, order items, and payments. If backup verification fails, the reset operation aborts automatically without modifying the database.
   </div>
 
   <button type="button" id="open-sales-reset-modal-btn" class="btn btn-danger">
@@ -404,7 +338,7 @@
     <div id="sales-reset-alert" class="alert alert-error" style="display:none;"></div>
     <p style="font-size:0.9rem;margin:0 0 12px;">
       This action permanently deletes all historical orders, order items, and payment records after creating a verified backup.
-      Customers, products, stock, shops, categories, and settings will remain untouched.
+      Customers, products, stock, categories, and settings will remain untouched.
     </p>
     <form id="sales-reset-form">
       <div class="form-field">
@@ -560,7 +494,7 @@ document.getElementById("shipping-settings-form").addEventListener("submit", asy
 });
 
 document.getElementById("reset-shipping-defaults-btn").addEventListener("click", async function () {
-  if (!confirm("Reset shipping thresholds and charges to Apna Market defaults (₹100 min order, ₹9 / ₹19 / ₹29 / ₹39)?")) return;
+  if (!confirm("Reset shipping thresholds and charges to NEXORA defaults (₹100 min order, ₹9 / ₹19 / ₹29 / ₹39)?")) return;
   const alertBox = document.getElementById("shipping-settings-alert");
   const btn = this;
   alertBox.style.display = "none";
@@ -631,77 +565,6 @@ document.getElementById("order-settings-form").addEventListener("submit", async 
   } finally {
     btn.disabled = false;
   }
-});
-
-function syncShopkeeperOrdersPreview(enabled) {
-  const badge = document.getElementById("shopkeeper-orders-status-badge");
-  const desc = document.getElementById("shopkeeper-orders-desc");
-  if (badge) {
-    badge.textContent = enabled ? "ENABLED" : "DISABLED";
-    badge.className = "pill " + (enabled ? "pill-green" : "pill-red");
-  }
-  if (desc) {
-    desc.textContent = enabled
-      ? "Enabled: Shopkeepers can view Shop Orders in their sidebar and fulfill orders containing their own products."
-      : "Disabled: Shop Orders is hidden from Shopkeeper navigation and blocked on the backend.";
-  }
-}
-
-document.getElementById("setting-shopkeeper-orders").addEventListener("change", function () {
-  syncShopkeeperOrdersPreview(this.checked);
-});
-
-async function persistShopkeeperOrdersToggle(enabled) {
-  const alertBox = document.getElementById("shopkeeper-orders-settings-alert");
-  const btn = document.getElementById("save-shopkeeper-orders-btn");
-  const toggle = document.getElementById("setting-shopkeeper-orders");
-  alertBox.style.display = "none";
-  btn.disabled = true;
-  try {
-    const updated = await window.AdminApp.adminFetch("/api/admin/settings", {
-      method: "PUT",
-      body: JSON.stringify({ shopkeeper_orders_enabled: Boolean(enabled) })
-    });
-    const isNow = Boolean(updated.shopkeeper_orders_enabled);
-    toggle.checked = isNow;
-    toggle.setAttribute("data-persisted", isNow ? "true" : "false");
-    syncShopkeeperOrdersPreview(isNow);
-    alertBox.className = "alert alert-success";
-    alertBox.textContent = isNow
-      ? "Shopkeeper Shop Orders access is now ENABLED."
-      : "Shopkeeper Shop Orders access is now DISABLED.";
-    alertBox.style.display = "block";
-  } catch (err) {
-    alertBox.className = "alert alert-error";
-    alertBox.textContent = err.message;
-    alertBox.style.display = "block";
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-function closeShopkeeperOrdersConfirmModal(confirmed) {
-  document.getElementById("shopkeeper-orders-confirm-modal").style.display = "none";
-  const toggle = document.getElementById("setting-shopkeeper-orders");
-  if (confirmed) {
-    persistShopkeeperOrdersToggle(false);
-  } else if (toggle) {
-    const prev = toggle.getAttribute("data-persisted") === "true";
-    toggle.checked = prev;
-    syncShopkeeperOrdersPreview(prev);
-  }
-}
-
-document.getElementById("shopkeeper-orders-settings-form").addEventListener("submit", async function (e) {
-  e.preventDefault();
-  const toggle = document.getElementById("setting-shopkeeper-orders");
-  const nextEnabled = Boolean(toggle.checked);
-  const wasPersisted = toggle.getAttribute("data-persisted") === "true";
-  if (!nextEnabled && wasPersisted) {
-    document.getElementById("shopkeeper-orders-confirm-modal").style.display = "flex";
-    return;
-  }
-  await persistShopkeeperOrdersToggle(nextEnabled);
 });
 
 document.getElementById("payment-settings-form").addEventListener("submit", async function (e) {

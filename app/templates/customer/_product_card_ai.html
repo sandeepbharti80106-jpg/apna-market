@@ -1,6 +1,5 @@
-{# Reusable AI Gadget / Smart Hardware Product Card — uses .ai-gadget-card cleanly #}
-{% set is_own = item.is_own_brand %}
-<article class="product-card ai-gadget-card {% if is_own %}ai-gadget-own{% endif %}">
+{# Reusable NEXORA Smart Hardware Product Card #}
+<article class="product-card ai-gadget-card">
   <div class="product-card-img">
     <a href="/products/{{ item.id }}">
       <img
@@ -10,11 +9,7 @@
         onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';"
       >
     </a>
-    {% if is_own %}
-    <span class="ai-origin-pill ai-origin-own" data-i18n="ai.own_brand_badge">{{ t('ai.own_brand_badge') }}</span>
-    {% else %}
-    <span class="ai-origin-pill ai-origin-partner" data-i18n="ai.third_party_badge">{{ t('ai.third_party_badge') }}</span>
-    {% endif %}
+    <span class="ai-origin-pill ai-origin-own">NEXORA</span>
     {% if item.discount_percentage > 0 %}
     <span class="discount-pill" style="font-size:0.74rem;">-{{ item.discount_percentage }}%</span>
     {% endif %}
@@ -31,10 +26,8 @@
   </div>
 
   <div class="ai-card-meta-row">
-    {% if item.brand and not item.brand.is_deleted %}
-    <a href="/brands/{{ item.brand.slug }}" class="ai-brand-chip">{{ item.brand.name }}</a>
-    {% elif item.display_brand_name %}
-    <span class="ai-brand-chip">{{ item.display_brand_name }}</span>
+    {% if item.category %}
+    <span class="ai-brand-chip">{{ tc(item.category.name) }}</span>
     {% endif %}
     {% if item.review_count and item.review_count > 0 %}
     <span class="ai-rating-chip" title="{{ item.review_count }} reviews">★ {{ item.average_rating }}</span>
@@ -47,12 +40,6 @@
   <p class="ai-card-snippet">{{ item.ai_capabilities|truncate(72, True) }}</p>
   {% elif item.short_description %}
   <p class="ai-card-snippet" data-i18n-product-short="{{ item.short_description }}" data-i18n-prod-ref="{{ item.name }}">{{ tps(item.short_description, item.name)|truncate(72, True) }}</p>
-  {% endif %}
-
-  {% if item.shop and item.shop.is_storefront_visible %}
-  <a href="/shops/{{ item.shop.id }}" class="product-shop-pill">
-    <span data-i18n="shops.store_label">{{ t('shops.store_label') }}</span>: {{ item.shop.name }}
-  </a>
   {% endif %}
 
   <div class="product-card-prices">

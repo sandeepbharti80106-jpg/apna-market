@@ -181,96 +181,12 @@ def get_current_shopkeeper_optional(
     request: Request,
     db: Session = Depends(get_db),
 ) -> Shopkeeper | None:
-    """Return active & approved Shopkeeper from Bearer token, cookie, or persistent refresh cookie."""
-    bearer = _extract_bearer_token(request)
-    if bearer:
-        payload = decode_access_token(bearer)
-        if not payload or payload.get("role") != "shopkeeper":
-            return None
-        sub = payload.get("sub")
-        if not sub or not str(sub).isdigit():
-            return None
-        sid = payload.get("sid")
-        if sid and not validate_active_session_sid(
-            db, sid=str(sid), user_id=int(sub), role="shopkeeper"
-        ):
-            return None
-        return (
-            db.query(Shopkeeper)
-            .join(User, Shopkeeper.user_id == User.id)
-            .options(joinedload(Shopkeeper.user), joinedload(Shopkeeper.shops))
-            .filter(
-                User.id == int(sub),
-                User.role == "shopkeeper",
-                User.is_active.is_(True),
-                User.is_deleted.is_(False),
-                Shopkeeper.is_deleted.is_(False),
-                Shopkeeper.approval_status == "approved",
-            )
-            .first()
-        )
-
-    if getattr(request.state, "_shopkeeper_resolved", False):
-        return getattr(request.state, "_resolved_shopkeeper", None)
-
-    cookie_token = request.cookies.get(SHOPKEEPER_COOKIE_NAME)
-    if cookie_token:
-        payload = decode_access_token(cookie_token)
-        if payload and payload.get("role") == "shopkeeper":
-            sub = payload.get("sub")
-            if sub and str(sub).isdigit():
-                sid = payload.get("sid")
-                sid_ok = (not sid) or validate_active_session_sid(
-                    db, sid=str(sid), user_id=int(sub), role="shopkeeper"
-                )
-                if sid_ok:
-                    shopkeeper = (
-                        db.query(Shopkeeper)
-                        .join(User, Shopkeeper.user_id == User.id)
-                        .options(joinedload(Shopkeeper.user), joinedload(Shopkeeper.shops))
-                        .filter(
-                            User.id == int(sub),
-                            User.role == "shopkeeper",
-                            User.is_active.is_(True),
-                            User.is_deleted.is_(False),
-                            Shopkeeper.is_deleted.is_(False),
-                            Shopkeeper.approval_status == "approved",
-                        )
-                        .first()
-                    )
-                    if shopkeeper is not None:
-                        request.state._shopkeeper_resolved = True
-                        request.state._resolved_shopkeeper = shopkeeper
-                        return shopkeeper
-
-    raw_refresh = request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
-    if raw_refresh:
-        refreshed = refresh_persistent_session(
-            db,
-            raw_refresh_token=raw_refresh,
-            expected_role="shopkeeper",
-            user_agent=request.headers.get("user-agent"),
-            ip_address=request.client.host if request.client else None,
-        )
-        if refreshed is not None:
-            _, _, shopkeeper, new_access, new_refresh = refreshed
-            if shopkeeper is not None:
-                queue_cookie_operation(
-                    request,
-                    {
-                        "kind": "set_role",
-                        "role": "shopkeeper",
-                        "access_token": new_access,
-                        "refresh_token": new_refresh,
-                    },
-                )
-                request.state._shopkeeper_resolved = True
-                request.state._resolved_shopkeeper = shopkeeper
-                return shopkeeper
+    """Single-vendor NEXORA disables legacy shopkeeper sessions cleanly."""
+    if (
+        request.cookies.get(SHOPKEEPER_COOKIE_NAME)
+        or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
+    ):
         queue_cookie_operation(request, {"kind": "clear_shopkeeper"})
-    elif cookie_token:
-        queue_cookie_operation(request, {"kind": "clear_shopkeeper"})
-
     request.state._shopkeeper_resolved = True
     request.state._resolved_shopkeeper = None
     return None
@@ -281,61 +197,10 @@ def get_current_shopkeeper(
     db: Session = Depends(get_db),
     shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
 ) -> Shopkeeper:
-    """Require an authenticated, verified, active, and approved shopkeeper."""
-    if shopkeeper is not None:
-        return shopkeeper
-
-    bearer = _extract_bearer_token(request)
-    if bearer:
-        payload = decode_access_token(bearer)
-        if payload and payload.get("role") in ("customer", "admin"):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Shopkeeper access denied for non-vendor accounts.",
-            )
-        if payload and payload.get("role") == "shopkeeper" and str(payload.get("sub", "")).isdigit():
-            sk = (
-                db.query(Shopkeeper)
-                .join(User, Shopkeeper.user_id == User.id)
-                .filter(User.id == int(payload["sub"]), Shopkeeper.is_deleted.is_(False))
-                .first()
-            )
-            if sk is not None:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Shopkeeper account is not approved or has been suspended.",
-                )
-    elif (
-        request.cookies.get(CUSTOMER_COOKIE_NAME)
-        or request.cookies.get(CUSTOMER_REFRESH_COOKIE_NAME)
-        or request.cookies.get(ADMIN_COOKIE_NAME)
-        or request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)
-    ) and not (
-        request.cookies.get(SHOPKEEPER_COOKIE_NAME)
-        or request.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Shopkeeper access denied for non-vendor accounts.",
-        )
-    elif request.cookies.get(SHOPKEEPER_COOKIE_NAME):
-        payload = decode_access_token(request.cookies[SHOPKEEPER_COOKIE_NAME])
-        if payload and payload.get("role") == "shopkeeper" and str(payload.get("sub", "")).isdigit():
-            sk = (
-                db.query(Shopkeeper)
-                .join(User, Shopkeeper.user_id == User.id)
-                .filter(User.id == int(payload["sub"]), Shopkeeper.is_deleted.is_(False))
-                .first()
-            )
-            if sk is not None:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Shopkeeper account is not approved or has been suspended.",
-                )
-
+    """Legacy shopkeeper portal is disabled in single-vendor NEXORA."""
     raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Shopkeeper authentication required.",
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="Multi-vendor shopkeeper portal is not enabled.",
     )
 
 

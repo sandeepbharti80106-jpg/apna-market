@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% block title %}Products — Apna Market Admin{% endblock %}
+{% block title %}Products — NEXORA Admin{% endblock %}
 {% block page_heading %}Product &amp; Inventory Management{% endblock %}
 
 {% block content %}
@@ -12,23 +12,6 @@
         {% for cat in categories %}
         <option value="{{ cat.id }}" {% if selected_category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
         {% endfor %}
-      </select>
-      <select class="form-control admin-filter-select" name="shop_id">
-        <option value="">All Shops</option>
-        {% for shop in shops %}
-        <option value="{{ shop.id }}" {% if selected_shop_id == shop.id %}selected{% endif %}>{{ shop.name }}</option>
-        {% endfor %}
-      </select>
-      <select class="form-control admin-filter-select" name="brand_id">
-        <option value="">All Brands</option>
-        {% for b in brands %}
-        <option value="{{ b.id }}" {% if selected_brand_id == b.id %}selected{% endif %}>{{ b.name }}</option>
-        {% endfor %}
-      </select>
-      <select class="form-control admin-filter-select" name="product_origin">
-        <option value="">All Origins</option>
-        <option value="own_brand" {% if selected_origin == 'own_brand' %}selected{% endif %}>Own Brand</option>
-        <option value="third_party" {% if selected_origin == 'third_party' %}selected{% endif %}>Third-Party</option>
       </select>
       <label class="admin-checkbox-label" style="font-size:0.88rem;">
         <input type="checkbox" name="low_stock" value="1" {% if low_stock %}checked{% endif %}> Low Stock Only
@@ -45,7 +28,6 @@
           <th>Product</th>
           <th>SKU</th>
           <th>Category</th>
-          <th>Shop</th>
           <th>MRP</th>
           <th>Selling Price</th>
           <th>Stock</th>
@@ -62,15 +44,13 @@
               <div>
                 <strong>{{ prod.name }}</strong>
                 <div style="font-size:0.75rem;color:var(--admin-muted);">
-                  <span class="pill {{ 'pill-blue' if prod.is_own_brand else 'pill-gray' }}" style="font-size:0.68rem;">{{ 'Own Brand' if prod.is_own_brand else 'Partner' }}</span>
-                  {% if prod.brand %}<span>{{ prod.brand.name }}</span>{% endif %}
+                  <span class="pill pill-blue" style="font-size:0.68rem;">NEXORA</span>
                 </div>
               </div>
             </div>
           </td>
           <td>{{ prod.sku }}</td>
           <td>{{ prod.category.name if prod.category else '-' }}</td>
-          <td>{{ prod.shop.name if prod.shop and not prod.shop.is_deleted else '-' }}</td>
           <td>{{ format_inr(prod.original_price) }}</td>
           <td><strong>{{ format_inr(prod.discounted_price) }}</strong> ({{ prod.discount_percentage }}% off)</td>
           <td>
@@ -91,7 +71,7 @@
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="9" style="color:var(--admin-muted);">No products found.</td></tr>
+        <tr><td colspan="8" style="color:var(--admin-muted);">No products found.</td></tr>
         {% endfor %}
       </tbody>
     </table>

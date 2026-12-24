@@ -1,5 +1,5 @@
 {% extends "customer/base.html" %}
-{% block title %}Compare AI Products Side-by-Side — Apna Market{% endblock %}
+{% block title %}Compare AI Products Side-by-Side — NEXORA{% endblock %}
 
 {% block content %}
 <div class="catalog-header">
@@ -38,11 +38,11 @@
     </thead>
     <tbody>
       <tr>
-        <th>Origin / Brand</th>
+        <th>Brand</th>
         {% for p in compare_products %}
         <td>
-          <strong>{{ p.display_brand_name }}</strong><br>
-          <small>{{ 'Own Brand' if p.is_own_brand else 'Partner Brand' }}</small>
+          <strong>NEXORA</strong><br>
+          <small>{{ tc(p.category.name) if p.category else 'Smart Hardware' }}</small>
         </td>
         {% endfor %}
       </tr>

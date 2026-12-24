@@ -173,145 +173,44 @@ def test_feature1_and_feature2_support_dropdown_and_compact_category_shops(
     idx_out = dropdown_html.index('id="nav-logout-btn"')
     assert idx_prof < idx_ord < idx_wish < idx_supp < idx_out
 
-    # Category page uses compact shop layout matching homepage Shop by Store
+    # Category page shows NEXORA products cleanly with single-vendor label & no multi-vendor shop strip
     cat_html = client.get(f"/categories/{cat.id}").text
-    assert 'class="category-showcase shop-showcase shop-showcase-compact"' in cat_html
-    assert 'class="shops-compact-row shops-compact-category"' in cat_html
-    assert cat_html.count('class="shop-compact-card"') == 2
+    assert 'id="category-shops-section"' not in cat_html
+    assert 'class="shop-compact-card"' not in cat_html
     assert 'class="shop-tile"' not in cat_html
-    assert "Apna Super Kirana" in cat_html
-    assert "Fresh Grain Mart" in cat_html
-    assert "Suspended Store" not in cat_html
-
-    # Shop search filter works cleanly
-    search_cat_html = client.get(f"/categories/{cat.id}?shop_q=Grain").text
-    assert search_cat_html.count('class="shop-compact-card"') == 1
-    assert "Fresh Grain Mart" in search_cat_html
 
 
 def test_feature3_admin_shopkeeper_orders_toggle_and_enforcement(
     client: TestClient, db_session: Session, admin_account
 ) -> None:
-    """Verify Admin can toggle Shopkeeper Shop Orders and disabled state blocks UI + APIs with 403."""
+    """Verify Final 14-item Admin Sidebar, removal of Shopkeeper Orders settings & 404 on shopkeeper endpoints."""
     admin_hdrs = _admin_headers(client)
-    cat = Category(name="Hardware", slug="hw-p17", display_order=1, is_active=True)
-    db_session.add(cat)
-    db_session.commit()
-    db_session.refresh(cat)
-
-    sk = _create_approved_shopkeeper_and_shop(
-        client,
-        admin_hdrs,
-        email="sk-orders@example.com",
-        mobile="9888100002",
-        business_name="OrderVendor",
-        shop_name="Order Vendor Shop",
-        category_id=cat.id,
-    )
-    prod = client.post(
-        "/api/shopkeeper/products",
-        json={
-            "category_id": cat.id,
-            "shop_id": sk["shop"]["id"],
-            "name": "Steel Hammer",
-            "original_price": "300.00",
-            "discounted_price": "220.00",
-            "stock_quantity": 10,
-            "return_policy": "returnable",
-        },
-        headers=sk["headers"],
-    ).json()
-
-    # Customer places order
-    client.cookies.clear()
-    cust = _create_customer(client, name="Buyer P17", email="buyer-p17@example.com", mobile="9888100003")
-    cust_hdrs = {"Authorization": f"Bearer {cust['access_token']}"}
-    addr = client.post(
-        "/api/profile/addresses",
-        json={
-            "full_name": "Buyer P17",
-            "mobile_number": "9888100003",
-            "address_line1": "12 MG Road",
-            "city": "Pune",
-            "state": "Maharashtra",
-            "pincode": "411001",
-            "is_default": True,
-        },
-        headers=cust_hdrs,
-    ).json()
-    client.post(
-        "/api/cart/items",
-        json={"product_id": prod["id"], "quantity": 1},
-        headers=cust_hdrs,
-    )
-    ord_resp = client.post(
-        "/api/orders/checkout",
-        json={"address_id": addr["id"], "payment_method": "cod"},
-        headers=cust_hdrs,
-    )
-    assert ord_resp.status_code == 201
-    order_id = ord_resp.json()["id"]
-
-    # Initially enabled: shopkeeper sees Shop Orders sidebar + API 200
-    sk_dash = client.get("/shopkeeper/dashboard", headers=sk["headers"]).text
-    assert 'href="/shopkeeper/orders"' in sk_dash
-    assert client.get("/shopkeeper/orders", headers=sk["headers"]).status_code == 200
-    assert client.get("/api/shopkeeper/orders", headers=sk["headers"]).status_code == 200
-
-    # Admin Settings UI renders toggle & confirmation modal
-    admin_settings_html = client.get("/admin/settings", headers=admin_hdrs).text
-    assert "Shopkeeper Shop Orders" in admin_settings_html
-    assert "shopkeeper-orders-confirm-modal" in admin_settings_html
-
-    # Unauthorized non-admin cannot toggle setting
-    assert (
-        client.put(
-            "/api/admin/settings",
-            json={"shopkeeper_orders_enabled": False},
-            headers=sk["headers"],
-        ).status_code
-        == 403
-    )
-
-    # Admin disables Shopkeeper Shop Orders
-    upd = client.put(
-        "/api/admin/settings",
-        json={"shopkeeper_orders_enabled": False},
-        headers=admin_hdrs,
-    )
-    assert upd.status_code == 200 and upd.json()["shopkeeper_orders_enabled"] is False
-
-    # Sidebar hides link, manual URL gets 403, all API endpoints return 403
-    sk_dash_off = client.get("/shopkeeper/dashboard", headers=sk["headers"]).text
-    assert 'href="/shopkeeper/orders"' not in sk_dash_off
-    sk_page_off = client.get("/shopkeeper/orders", headers=sk["headers"])
-    assert sk_page_off.status_code == 403
-    assert "Shop Orders functionality is currently disabled by Admin." in sk_page_off.text
-
-    for method, url, kwargs in (
-        ("GET", "/api/shopkeeper/orders", {}),
-        ("GET", f"/api/shopkeeper/orders/{order_id}", {}),
-        ("POST", f"/api/shopkeeper/orders/{order_id}/send-delivery-otp", {}),
-        ("PATCH", f"/api/shopkeeper/orders/{order_id}/status", {"json": {"order_status": "processing"}}),
+    dash_html = client.get("/admin/dashboard", headers=admin_hdrs).text
+    for expected_href in (
+        "/admin/dashboard",
+        "/admin/products",
+        "/admin/products/add",
+        "/admin/categories",
+        "/admin/launches",
+        "/admin/orders",
+        "/admin/returns",
+        "/admin/warranties",
+        "/admin/knowledge-base",
+        "/admin/customers",
+        "/admin/support",
+        "/admin/banners",
+        "/admin/reports",
+        "/admin/settings",
     ):
-        resp = client.request(method, url, headers=sk["headers"], **kwargs)
-        assert resp.status_code == 403
-        assert "Shop Orders functionality is currently disabled by Admin." in resp.text
+        assert expected_href in dash_html, f"Missing expected Admin sidebar route {expected_href}"
 
-    # Customer My Orders and Admin Order Management remain unaffected
-    assert client.get(f"/api/orders/{order_id}", headers=cust_hdrs).status_code == 200
-    assert client.get("/api/admin/orders", headers=admin_hdrs).status_code == 200
+    for removed_href in ("/admin/shops", "/admin/shopkeepers", "/admin/brands"):
+        assert removed_href not in dash_html
 
-    # Admin re-enables -> access restored cleanly
-    assert (
-        client.put(
-            "/api/admin/settings",
-            json={"shopkeeper_orders_enabled": True},
-            headers=admin_hdrs,
-        ).status_code
-        == 200
-    )
-    assert client.get("/api/shopkeeper/orders", headers=sk["headers"]).status_code == 200
+    settings_html = client.get("/admin/settings", headers=admin_hdrs).text
+    assert "Shopkeeper Shop Orders" not in settings_html
+    assert client.get("/shopkeeper/orders").status_code == 404
+    assert client.get("/api/shopkeeper/orders").status_code == 404
 
 
 def test_feature4_order_cancellation_restriction_and_admin_warnings(
@@ -419,70 +318,39 @@ def test_feature4_order_cancellation_restriction_and_admin_warnings(
 def test_feature5_complete_returns_refunds_partial_window_and_inventory(
     client: TestClient, db_session: Session, admin_account, monkeypatch
 ) -> None:
-    """Verify return policy snapshots, partial returns, window check, shopkeeper RBAC, restock & COD/Razorpay refunds."""
+    """Verify return policy snapshots, partial returns, window check, restock & COD/Razorpay refunds."""
     admin_hdrs = _admin_headers(client)
-    cat = Category(name="Grocery", slug="grc-ret-p17", display_order=1, is_active=True)
+    cat = Category(name="Smart Tech", slug="grc-ret-p17", display_order=1, is_active=True)
     db_session.add(cat)
     db_session.commit()
     db_session.refresh(cat)
 
-    sk1 = _create_approved_shopkeeper_and_shop(
-        client,
-        admin_hdrs,
-        email="ret-sk1@example.com",
-        mobile="9888200001",
-        business_name="RetVendor1",
-        shop_name="Fresh Ret Store",
-        category_id=cat.id,
-    )
-    sk2 = _create_approved_shopkeeper_and_shop(
-        client,
-        admin_hdrs,
-        email="ret-sk2@example.com",
-        mobile="9888200002",
-        business_name="RetVendor2",
-        shop_name="Other Vendor Store",
-        category_id=cat.id,
-    )
-
     prod_ret = client.post(
-        "/api/shopkeeper/products",
+        "/api/admin/products",
         json={
             "category_id": cat.id,
-            "shop_id": sk1["shop"]["id"],
-            "name": "Organic Honey Jar",
+            "name": "NEXORA Returnable Sensor",
             "original_price": "200.00",
             "discounted_price": "150.00",
             "stock_quantity": 10,
             "return_policy": "returnable",
         },
-        headers=sk1["headers"],
+        headers=admin_hdrs,
     ).json()
     assert prod_ret["return_policy"] == "returnable"
 
     prod_nonret = client.post(
-        "/api/shopkeeper/products",
+        "/api/admin/products",
         json={
             "category_id": cat.id,
-            "shop_id": sk1["shop"]["id"],
-            "name": "Fresh Leafy Coriander",
+            "name": "NEXORA Disposable Seal Kit",
             "original_price": "120.00",
             "discounted_price": "100.00",
             "stock_quantity": 10,
         },
-        headers=sk1["headers"],
+        headers=admin_hdrs,
     ).json()
     assert prod_nonret["return_policy"] == "non_returnable"
-
-    # Cross-vendor cannot alter sk1's product return_policy
-    assert (
-        client.put(
-            f"/api/shopkeeper/products/{prod_ret['id']}",
-            json={"return_policy": "non_returnable"},
-            headers=sk2["headers"],
-        ).status_code
-        == 403
-    )
 
     # Customer detail page shows badge
     detail_ret = client.get(f"/products/{prod_ret['id']}").text
@@ -496,6 +364,16 @@ def test_feature5_complete_returns_refunds_partial_window_and_inventory(
     client.cookies.clear()
     cust_hdrs = {"Authorization": f"Bearer {cust['access_token']}"}
     outsider_hdrs = {"Authorization": f"Bearer {other_cust['access_token']}"}
+
+    # Non-admin customer cannot mutate return_policy via admin endpoint -> 403
+    assert (
+        client.put(
+            f"/api/admin/products/{prod_ret['id']}",
+            json={"return_policy": "non_returnable"},
+            headers=cust_hdrs,
+        ).status_code
+        == 403
+    )
 
     addr = client.post(
         "/api/profile/addresses",
@@ -525,9 +403,9 @@ def test_feature5_complete_returns_refunds_partial_window_and_inventory(
     # Mutate product return_policy AFTER order placed -> snapshot on existing order stays preserved!
     assert (
         client.put(
-            f"/api/shopkeeper/products/{prod_ret['id']}",
+            f"/api/admin/products/{prod_ret['id']}",
             json={"return_policy": "non_returnable"},
-            headers=sk1["headers"],
+            headers=admin_hdrs,
         ).status_code
         == 200
     )
@@ -614,7 +492,7 @@ def test_feature5_complete_returns_refunds_partial_window_and_inventory(
             "order_item_id": str(item_ret["id"]),
             "quantity": "1",
             "reason": "damaged_product",
-            "description": "Jar cap cracked on arrival",
+            "description": "Device cracked on arrival",
         },
         files=[("evidence_images", ("crack.png", _make_png_bytes(), "image/png"))],
         headers=cust_hdrs,
@@ -641,37 +519,16 @@ def test_feature5_complete_returns_refunds_partial_window_and_inventory(
         == 409
     )
 
-    # Shopkeeper sees their return (cannot see other shopkeeper's, cannot approve/reject/refund -> 403)
-    assert len(client.get("/api/shopkeeper/returns", headers=sk1["headers"]).json()) == 1
-    assert len(client.get("/api/shopkeeper/returns", headers=sk2["headers"]).json()) == 0
-    assert (
-        client.post(f"/api/shopkeeper/returns/{r1['id']}/approve", headers=sk1["headers"]).status_code
-        == 403
-    )
-    assert (
-        client.post(f"/api/shopkeeper/returns/{r1['id']}/refund", headers=sk1["headers"]).status_code
-        == 403
-    )
-    assert (
-        client.post(
-            f"/api/shopkeeper/returns/{r1['id']}/note",
-            json={"note": "Other vendor peek"},
-            headers=sk2["headers"],
-        ).status_code
-        == 403
-    )
-
     # Stock before receiving damaged item (10 - 3 = 7)
     db_session.expire_all()
     assert db_session.get(Product, prod_ret["id"]).stock_quantity == 7
 
-    # Admin approves -> Shopkeeper prepares pickup & marks item received DAMAGED -> stock stays 7!
+    # Admin approves & marks item received DAMAGED -> stock stays 7!
     assert client.post(f"/api/admin/returns/{r1['id']}/approve", json={"note": "Approved"}, headers=admin_hdrs).status_code == 200
-    assert client.post(f"/api/shopkeeper/returns/{r1['id']}/prepare-pickup", json={"pickup_partner_note": "Ready"}, headers=sk1["headers"]).status_code == 200
     rcv1 = client.post(
-        f"/api/shopkeeper/returns/{r1['id']}/receive",
-        json={"item_condition": "damaged", "note": "Jar leaking"},
-        headers=sk1["headers"],
+        f"/api/admin/returns/{r1['id']}/receive",
+        json={"item_condition": "damaged", "note": "Casing cracked"},
+        headers=admin_hdrs,
     )
     assert rcv1.status_code == 200
     assert rcv1.json()["restocked"] is False
@@ -702,9 +559,6 @@ def test_feature5_complete_returns_refunds_partial_window_and_inventory(
     assert ref1.status_code == 200
     assert ref1.json()["status"] == "refunded"
     assert ref1.json()["refund_status"] == "completed"
-    # Shopkeeper API strips customer UPI/bank payout details
-    sk_ret_view = client.get("/api/shopkeeper/returns", headers=sk1["headers"]).json()[0]
-    assert sk_ret_view["refund_upi_or_bank_details"] is None
 
     # Duplicate refund blocked with 409 Conflict!
     assert (
@@ -785,8 +639,8 @@ def test_feature5_complete_returns_refunds_partial_window_and_inventory(
     rzp_oi = OrderItem(
         order_id=rzp_order.id,
         product_id=prod_ret["id"],
-        shop_id=sk1["shop"]["id"],
-        shop_name=sk1["shop"]["name"],
+        shop_id=None,
+        shop_name="NEXORA",
         product_name=prod_ret["name"],
         product_sku=prod_ret["sku"],
         quantity=1,
@@ -870,8 +724,8 @@ def test_feature5_complete_returns_refunds_partial_window_and_inventory(
     r_exp = OrderItem(
         order_id=rzp_order.id,
         product_id=prod_ret["id"],
-        shop_id=sk1["shop"]["id"],
-        shop_name=sk1["shop"]["name"],
+        shop_id=None,
+        shop_name="NEXORA",
         product_name=prod_ret["name"],
         product_sku=prod_ret["sku"],
         quantity=1,

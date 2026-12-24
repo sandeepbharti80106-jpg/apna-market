@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}{{ seo_title or t('home.title') }}{% endblock %}</title>
-  <meta name="description" content="{% block meta_description %}{{ seo_description or 'Apna Market — AI Products & Smart Gadgets Store' }}{% endblock %}">
+  <meta name="description" content="{% block meta_description %}{{ seo_description or 'NEXORA — AI Products & Smart Gadgets Store' }}{% endblock %}">
   <meta property="og:title" content="{% block og_title %}{{ seo_title or t('home.title') }}{% endblock %}">
-  <meta property="og:description" content="{% block og_description %}{{ seo_description or 'Apna Market — Own-Brand & Partner AI Hardware Marketplace' }}{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}{{ seo_description or 'NEXORA — AI Products & Smart Hardware Store' }}{% endblock %}">
   <meta property="og:type" content="website">
   {% if canonical_url %}
   <link rel="canonical" href="{{ canonical_url }}">
@@ -119,8 +119,6 @@
       <div class="sub-nav ai-subnav-links">
         <a href="/" class="{% if active_nav == 'home' %}active{% endif %}" data-i18n="nav.home">{{ t('nav.home') }}</a>
         <a href="/catalog" class="{% if active_nav == 'catalog' %}active{% endif %}" data-i18n="ai.nav_catalog">{{ t('ai.nav_catalog') }}</a>
-        <a href="/our-brand" class="{% if active_nav == 'our_brand' %}active{% endif %}" data-i18n="ai.nav_our_brand">{{ t('ai.nav_our_brand') }}</a>
-        <a href="/brands" class="{% if active_nav == 'brands' %}active{% endif %}" data-i18n="ai.nav_brands">{{ t('ai.nav_brands') }}</a>
         <a href="/innovation-lab" class="{% if active_nav == 'innovation_lab' %}active{% endif %}" data-i18n="ai.nav_innovation_lab">{{ t('ai.nav_innovation_lab') }}</a>
         <a href="/compare" class="{% if active_nav == 'compare' %}active{% endif %}" data-i18n="ai.nav_compare">{{ t('ai.nav_compare') }}</a>
         {% if ai_assistant_enabled %}
@@ -133,8 +131,6 @@
         {% endfor %}
         {% if current_customer %}
         <a href="/my-orders" class="{% if active_nav == 'orders' %}active{% endif %}" data-i18n="nav.my_orders">{{ t('nav.my_orders') }}</a>
-        {% else %}
-        <a href="/shopkeeper/login" data-i18n="nav.seller_portal">{{ t('nav.seller_portal') }}</a>
         {% endif %}
       </div>
     </div>
@@ -176,13 +172,12 @@
       </div>
       <div>
         <a href="/catalog" data-i18n="ai.nav_catalog">{{ t('ai.nav_catalog') }}</a> ·
-        <a href="/our-brand" data-i18n="ai.nav_our_brand">{{ t('ai.nav_our_brand') }}</a> ·
         <a href="/innovation-lab" data-i18n="ai.nav_innovation_lab">{{ t('ai.nav_innovation_lab') }}</a> ·
+        <a href="/compare" data-i18n="ai.nav_compare">{{ t('ai.nav_compare') }}</a> ·
         <a href="/warranty" data-i18n="ai.nav_warranty">{{ t('ai.nav_warranty') }}</a> ·
         <a href="/support/knowledge-base" data-i18n="ai.nav_kb">{{ t('ai.nav_kb') }}</a> ·
         <a href="/support" data-i18n="nav.customer_support">{{ t('nav.customer_support') }}</a> ·
-        <a href="/my-orders" data-i18n="nav.track_orders">{{ t('nav.track_orders') }}</a> ·
-        <a href="/shopkeeper/login" data-i18n="nav.seller_portal">{{ t('nav.seller_portal') }}</a>
+        <a href="/my-orders" data-i18n="nav.track_orders">{{ t('nav.track_orders') }}</a>
       </div>
     </div>
   </footer>

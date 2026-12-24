@@ -32,12 +32,11 @@ def visible_shop_clause():
     )
 
 
+from sqlalchemy import true
+
 def product_visible_shop_clause():
-    """Allow unassigned house products or products in approved, active storefront shops."""
-    return or_(
-        Product.shop_id.is_(None),
-        visible_shop_clause(),
-    )
+    """Single-vendor NEXORA storefront exposes all active non-deleted products."""
+    return true()
 
 
 def _unique_shop_slug(db: Session, base_slug: str, exclude_id: int | None = None) -> str:

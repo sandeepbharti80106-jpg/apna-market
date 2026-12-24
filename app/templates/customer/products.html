@@ -1,5 +1,5 @@
 {% extends "customer/base.html" %}
-{% block title %}{{ page_title or t('catalog.products_title') }} — Apna Market{% endblock %}
+{% block title %}{{ page_title or t('catalog.products_title') }} — NEXORA{% endblock %}
 {% block body_attrs %}
   {% if raw_category_title %}
     data-i18n-page-title-cat="{{ raw_category_title }}"
@@ -23,69 +23,7 @@
     {% endif %}
     <p style="margin:4px 0 0;color:var(--text-muted);" data-i18n="catalog.products_found" data-i18n-params='{{ {"total": total}|tojson }}'>{{ t('catalog.products_found', total=total) }}</p>
   </div>
-  {% if filter_shops %}
-  <form method="get" action="{{ form_action }}" class="shop-search-bar">
-    {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
-    {% if selected_category_id and not locked_category %}<input type="hidden" name="category_id" value="{{ selected_category_id }}">{% endif %}
-    <select name="shop_id" class="form-control" onchange="this.form.submit()" aria-label="{{ t('shops.filter_by_shop') }}" data-i18n-aria-label="shops.filter_by_shop">
-      <option value="" data-i18n="shops.all_shops_filter">{{ t('shops.all_shops_filter') }}</option>
-      {% for fs in filter_shops %}
-      <option value="{{ fs.id }}" {% if selected_shop_id == fs.id %}selected{% endif %}>{{ fs.name }}</option>
-      {% endfor %}
-    </select>
-  </form>
-  {% endif %}
 </div>
-
-{% if category %}
-<section class="category-showcase shop-showcase shop-showcase-compact" id="category-shops-section">
-  <div class="shop-showcase-header shop-showcase-header-wrap">
-    <div>
-      <h2 data-i18n="shops.category_shops_heading">{{ t('shops.category_shops_heading') }}</h2>
-      <p data-i18n="shops.pick_store">{{ t('shops.pick_store') }}</p>
-    </div>
-    <div class="category-shops-toolbar">
-      <form method="get" action="/categories/{{ category.id }}" class="shop-search-bar shop-search-compact">
-        {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
-        <input
-          type="search"
-          name="shop_q"
-          value="{{ shop_q or '' }}"
-          class="form-control"
-          placeholder="{{ t('shops.search_shops') }}"
-          data-i18n-placeholder="shops.search_shops"
-        >
-        <button type="submit" class="btn btn-primary btn-sm" data-i18n="shops.search_btn">{{ t('shops.search_btn') }}</button>
-        {% if shop_q %}
-        <a href="/categories/{{ category.id }}{% if search_query %}?q={{ search_query }}{% endif %}" class="btn btn-outline btn-sm" data-i18n="shops.clear_search">{{ t('shops.clear_search') }}</a>
-        {% endif %}
-      </form>
-      <a href="/shops?category_id={{ category.id }}" class="btn btn-outline btn-sm shop-more-btn" data-i18n="shops.all_approved">{{ t('shops.all_approved') }}</a>
-    </div>
-  </div>
-
-  {% if category_shops %}
-  <div class="shops-compact-row shops-compact-category">
-    {% for shop in category_shops %}
-    {% set loop_idx = loop.index0 %}
-    {% include "customer/_shop_compact_card.html" %}
-    {% endfor %}
-  </div>
-  {% if shop_total_pages > 1 %}
-  <div class="catalog-pagination" style="margin-top:12px;">
-    {% for sp in range(1, shop_total_pages + 1) %}
-    <a
-      href="?shop_page={{ sp }}{% if shop_q %}&shop_q={{ shop_q }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}"
-      class="btn btn-sm {% if sp == shop_page %}btn-primary{% else %}btn-outline{% endif %}"
-    >{{ sp }}</a>
-    {% endfor %}
-  </div>
-  {% endif %}
-  {% else %}
-  <p style="margin:0;color:var(--text-muted);" data-i18n="shops.no_category_shops">{{ t('shops.no_category_shops') }}</p>
-  {% endif %}
-</section>
-{% endif %}
 
 {% if products %}
 <div class="catalog-grid">
@@ -121,11 +59,7 @@
 
     <a href="/products/{{ product.id }}" class="product-card-title" data-i18n-product-name="{{ product.name }}">{{ tp(product.name) }}</a>
 
-    {% if product.shop and product.shop.is_storefront_visible %}
-    <a href="/shops/{{ product.shop.id }}" class="product-shop-pill">
-      <span data-i18n="shops.store_label">{{ t('shops.store_label') }}</span>: {{ product.shop.name }}
-    </a>
-    {% endif %}
+    <span class="product-shop-pill">Sold by NEXORA</span>
 
     <div class="product-card-prices">
       <span class="now">{{ format_inr(product.discounted_price) }}</span>

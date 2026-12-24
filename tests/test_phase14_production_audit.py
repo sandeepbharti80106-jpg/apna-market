@@ -346,7 +346,7 @@ def test_concurrent_checkout_and_stale_identity_map_prevent_oversell(tmp_path: P
 def test_admin_unpaid_razorpay_cancel_partial_vendor_cancel_and_razorpay_race_rollback(
     client: TestClient, db_session: Session, admin_account, monkeypatch
 ) -> None:
-    """Verify cancellation inventory invariants across admin, vendor partial cancel, and Razorpay failure rollback."""
+    """Verify unpaid Razorpay cancel never inflates stock, COD cancel restores once, and Razorpay verify race rolls back cleanly."""
     monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", "rzp_test_audit_123")
     monkeypatch.setattr(settings, "RAZORPAY_KEY_SECRET", "rzp_test_audit_secret_456")
     rzp_counter = {"n": 0}
@@ -368,56 +368,23 @@ def test_admin_unpaid_razorpay_cancel_partial_vendor_cancel_and_razorpay_race_ro
     db_session.commit()
     db_session.refresh(cat)
 
-    # Setup 2 approved shops with 1 shopkeeper for partial cancel testing
-    r_sk = client.post(
-        "/api/shopkeeper/auth/register",
-        json={
-            "full_name": "Vendor Audit",
-            "email": "vaudit@example.com",
-            "mobile_number": "9811122233",
-            "password": "VendorPass123",
-            "confirm_password": "VendorPass123",
-            "business_name": "Audit Store A",
-            "preferred_category_id": cat.id,
-        },
-    )
-    assert r_sk.status_code == 201
-    sk_otp = extract_last_otp("vaudit@example.com")
-    assert client.post("/api/shopkeeper/auth/verify-email", json={"email": "vaudit@example.com", "otp": sk_otp}).status_code == 200
-    sk_id = r_sk.json()["shopkeeper"]["id"]
-    assert client.patch(f"/api/admin/shopkeepers/{sk_id}/approve", headers=admin_headers).status_code == 200
-    sk_login = client.post("/api/shopkeeper/auth/login", json={"email": "vaudit@example.com", "password": "VendorPass123"})
-    sk_headers = {"Authorization": f"Bearer {sk_login.json()['access_token']}"}
-
-    shop_a = client.post(
-        "/api/shopkeeper/shops",
-        json={"name": "Audit Shop A", "category_id": cat.id, "is_active": True},
-        headers=sk_headers,
-    ).json()
-    house_shop = Shop(name="House Store", slug="house-store", category_id=cat.id, approval_status="approved", is_active=True)
-    db_session.add(house_shop)
-    db_session.commit()
-    db_session.refresh(house_shop)
-
     prod_a = client.post(
-        "/api/shopkeeper/products",
+        "/api/admin/products",
         json={
             "category_id": cat.id,
-            "shop_id": shop_a["id"],
-            "name": "Vendor Item A",
+            "name": "NEXORA Audit Node A",
             "sku": "VIA-100",
             "original_price": "150.00",
             "discounted_price": "120.00",
             "stock_quantity": 10,
             "is_active": True,
         },
-        headers=sk_headers,
+        headers=admin_headers,
     ).json()
     prod_b = Product(
         category_id=cat.id,
-        shop_id=house_shop.id,
-        name="House Item B",
-        slug="house-item-b",
+        name="NEXORA Audit Node B",
+        slug="nexora-audit-node-b",
         sku="HIB-200",
         original_price=Decimal("200.00"),
         discounted_price=Decimal("160.00"),
@@ -450,13 +417,12 @@ def test_admin_unpaid_razorpay_cancel_partial_vendor_cancel_and_razorpay_race_ro
     db_session.refresh(prod_b)
     assert prod_b.stock_quantity == 10  # Zero phantom stock inflation!
 
-    # Remove item from cart after unpaid test so Step 2 starts with a clean cart
+    # Clear cart before multi-item COD test
     cart_now = client.get("/api/cart", headers=buyer_headers).json()
     for c_item in cart_now["items"]:
         client.delete(f"/api/cart/items/{c_item['id']}", headers=buyer_headers)
 
-    # 2. Multi-item COD order (Vendor A qty=2 + House B qty=3):
-    # Vendor A cancels A's item (+2 back to 10), then Admin cancels entire order -> A stays 10, B becomes 10!
+    # 2. Multi-item COD checkout + Admin cancel + duplicate customer cancel guard
     assert client.post("/api/cart/items", json={"product_id": prod_a["id"], "quantity": 2}, headers=buyer_headers).status_code == 201
     assert client.post("/api/cart/items", json={"product_id": prod_b.id, "quantity": 3}, headers=buyer_headers).status_code == 201
     cod_order = client.post(
@@ -467,28 +433,13 @@ def test_admin_unpaid_razorpay_cancel_partial_vendor_cancel_and_razorpay_race_ro
     assert cod_order.status_code == 201
     cod_id = cod_order.json()["id"]
 
-    # Vendor A cancels vendor slice
-    assert (
-        client.patch(
-            f"/api/shopkeeper/orders/{cod_id}/status",
-            json={"order_status": "cancelled", "reason": "Item A packed damaged"},
-            headers=sk_headers,
-        ).status_code
-        == 200
-    )
-    pa_row = db_session.query(Product).filter(Product.id == prod_a["id"]).first()
-    db_session.refresh(pa_row)
-    db_session.refresh(prod_b)
-    assert pa_row.stock_quantity == 10
-    assert prod_b.stock_quantity == 7
-
-    # Admin now cancels master order -> Item A MUST NOT be restored twice; Item B restored once!
     admin_cancel_rest = client.patch(
         f"/api/admin/orders/{cod_id}/status",
         json={"order_status": "cancelled", "reason": "Customer requested full cancel"},
         headers=admin_headers,
     )
     assert admin_cancel_rest.status_code == 200
+    pa_row = db_session.query(Product).filter(Product.id == prod_a["id"]).first()
     db_session.refresh(pa_row)
     db_session.refresh(prod_b)
     assert pa_row.stock_quantity == 10
@@ -632,85 +583,15 @@ def test_security_csrf_argon2_expired_otp_cross_vendor_and_production_settings(
         )
         assert with_csrf.status_code == 201
 
-    # 3. Vendor suspension & reactivation lifecycle + cross-vendor IDOR + requirements check
+    # 3. Single-vendor Admin RBAC & decommissioned shopkeeper routes remain strictly blocked + requirements check
     admin_login = client.post(
         "/api/admin/auth/login",
         json={"email": "admin@apnamarket.com", "password": "AdminStrongPassword123!"},
     )
-    admin_h = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
-
-    r1 = client.post(
-        "/api/shopkeeper/auth/register",
-        json={
-            "full_name": "Keeper One",
-            "email": "k1-audit@example.com",
-            "mobile_number": "9833300001",
-            "password": "KeeperPass1",
-            "confirm_password": "KeeperPass1",
-            "business_name": "K1 Shop",
-            "preferred_category_id": cat.id,
-        },
-    ).json()
-    k1_id = r1["shopkeeper"]["id"]
-    client.post("/api/shopkeeper/auth/verify-email", json={"email": "k1-audit@example.com", "otp": extract_last_otp("k1-audit@example.com")})
-    assert client.patch(f"/api/admin/shopkeepers/{k1_id}/approve", headers=admin_h).status_code == 200
-    k1_tok = client.post("/api/shopkeeper/auth/login", json={"email": "k1-audit@example.com", "password": "KeeperPass1"}).json()["access_token"]
-    k1_h = {"Authorization": f"Bearer {k1_tok}"}
-    shop1 = client.post("/api/shopkeeper/shops", json={"name": "K1 Mart", "category_id": cat.id, "is_active": True}, headers=k1_h).json()
-    prod1 = client.post(
-        "/api/shopkeeper/products",
-        json={
-            "category_id": cat.id,
-            "shop_id": shop1["id"],
-            "name": "K1 Dal",
-            "sku": "K1-DAL-01",
-            "original_price": "140.00",
-            "discounted_price": "120.00",
-            "stock_quantity": 10,
-            "is_active": True,
-        },
-        headers=k1_h,
-    ).json()
-
-    # Register & approve second shopkeeper and prove total IDOR isolation
-    r2 = client.post(
-        "/api/shopkeeper/auth/register",
-        json={
-            "full_name": "Keeper Two",
-            "email": "k2-audit@example.com",
-            "mobile_number": "9833300002",
-            "password": "KeeperPass2",
-            "confirm_password": "KeeperPass2",
-            "business_name": "K2 Shop",
-            "preferred_category_id": cat.id,
-        },
-    ).json()
-    k2_id = r2["shopkeeper"]["id"]
-    client.post("/api/shopkeeper/auth/verify-email", json={"email": "k2-audit@example.com", "otp": extract_last_otp("k2-audit@example.com")})
-    assert client.patch(f"/api/admin/shopkeepers/{k2_id}/approve", headers=admin_h).status_code == 200
-    k2_tok = client.post("/api/shopkeeper/auth/login", json={"email": "k2-audit@example.com", "password": "KeeperPass2"}).json()["access_token"]
-    k2_h = {"Authorization": f"Bearer {k2_tok}"}
-
-    assert client.get(f"/api/shopkeeper/shops/{shop1['id']}", headers=k2_h).status_code == 403
-    assert client.put(f"/api/shopkeeper/shops/{shop1['id']}", json={"name": "Hijacked"}, headers=k2_h).status_code == 403
-    assert client.get(f"/api/shopkeeper/products/{prod1['id']}", headers=k2_h).status_code == 403
-    assert client.patch(f"/api/shopkeeper/products/{prod1['id']}/quick", json={"discounted_price": "1.00"}, headers=k2_h).status_code == 403
-    assert client.post(f"/api/shopkeeper/products/{prod1['id']}/stock", json={"quantity_delta": 50}, headers=k2_h).status_code == 403
-
-    # Suspending K1 blocks & permanently revokes K1's old session token & hides K1's shop; reactivation allows fresh sign-in
-    assert client.patch(f"/api/admin/shopkeepers/{k1_id}/suspend", json={"reason": "Policy review"}, headers=admin_h).status_code == 200
-    assert client.get("/api/shopkeeper/shops", headers=k1_h).status_code in (401, 403)
-    public_shops_while_suspended = client.get("/api/shops").json()["items"]
-    assert all(s["id"] != shop1["id"] for s in public_shops_while_suspended)
-
-    assert client.patch(f"/api/admin/shopkeepers/{k1_id}/reactivate", json={"reason": "Cleared"}, headers=admin_h).status_code == 200
-    # Old revoked token issued before suspension remains revoked even after reactivation
-    assert client.get("/api/shopkeeper/shops", headers=k1_h).status_code in (401, 403)
-    # Re-authenticating creates a fresh active session
-    k1_fresh = client.post("/api/shopkeeper/auth/login", json={"email": "k1-audit@example.com", "password": "KeeperPass1"}).json()["access_token"]
-    assert client.get("/api/shopkeeper/shops", headers={"Authorization": f"Bearer {k1_fresh}"}).status_code == 200
-    public_shops_after = client.get("/api/shops").json()["items"]
-    assert any(s["id"] == shop1["id"] for s in public_shops_after)
+    assert admin_login.status_code == 200
+    assert client.post("/api/shopkeeper/auth/register", json={}).status_code == 404
+    assert client.get("/api/shopkeeper/shops").status_code == 404
+    assert client.get("/api/shops").status_code == 404
 
     # Confirm gunicorn & core dependencies are declared for Render deployment
     reqs_text = Path("requirements.txt").read_text(encoding="utf-8").lower()

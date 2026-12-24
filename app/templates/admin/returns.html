@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% block title %}Returns &amp; Refunds — Apna Market Admin{% endblock %}
+{% block title %}Returns &amp; Refunds — NEXORA Admin{% endblock %}
 {% block page_heading %}Returns &amp; Refunds Management{% endblock %}
 
 {% block content %}
@@ -11,7 +11,7 @@
       value="{{ q }}"
       class="form-control"
       style="max-width:300px;"
-      placeholder="Search return #, order #, customer, product, shop..."
+      placeholder="Search return #, order #, customer, or product..."
     >
     <select name="return_status" class="form-control" style="max-width:210px;">
       <option value="">All Statuses</option>
@@ -53,9 +53,6 @@
       <div style="font-size:0.88rem;line-height:1.6;">
         <div><strong>Customer:</strong> {{ rr.user.full_name if rr.user else '' }} ({{ rr.user.email if rr.user else '' }})</div>
         <div><strong>Product:</strong> {{ rr.order_item.product_name if rr.order_item else '' }} &times; <strong>{{ rr.quantity }}</strong></div>
-        {% if rr.shop or (rr.order_item and rr.order_item.shop_name) %}
-        <div><strong>Shop:</strong> {{ rr.shop.name if rr.shop else rr.order_item.shop_name }}</div>
-        {% endif %}
         <div><strong>Reason:</strong> {{ rr.reason.replace('_', ' ')|title }}</div>
         {% if rr.description %}
         <div><strong>Customer Notes:</strong> {{ rr.description }}</div>
@@ -90,9 +87,6 @@
         {% endif %}
         {% if rr.refund_failure_reason %}
         <div style="color:var(--admin-danger);"><strong>Refund Failure:</strong> {{ rr.refund_failure_reason }}</div>
-        {% endif %}
-        {% if rr.shopkeeper_notes %}
-        <div><strong>Shopkeeper Note:</strong> {{ rr.shopkeeper_notes }}</div>
         {% endif %}
       </div>
     </div>

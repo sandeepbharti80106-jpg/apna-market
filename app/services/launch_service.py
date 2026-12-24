@@ -49,7 +49,7 @@ def serialize_launch(launch: ProductLaunch, *, interest_count: int = 0) -> dict:
         "ai_highlights": launch.ai_highlights,
         "category_id": launch.category_id,
         "brand_id": launch.brand_id,
-        "brand_name": launch.brand.name if launch.brand and not launch.brand.is_deleted else ("Apna Market Lab" if launch.is_own_innovation else None),
+        "brand_name": "NEXORA Lab",
         "prototype_image_url": launch.prototype_image_url,
         "display_image_url": launch.display_image_url,
         "launch_status": launch.launch_status,

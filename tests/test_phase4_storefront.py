@@ -69,8 +69,10 @@ def test_homepage_shows_category_icon_grid_and_disables_all_products(
     assert resp.status_code == 200
     html = resp.text
 
-    assert "Grand Opening Deals" in html
+    # Homepage heroes and multi-vendor banners are removed while Shop by Category & banners API remain intact
     assert "Shop by Category" in html
+    assert "Grand Opening Deals" not in html
+    assert "Grand Opening Deals" in str(client.get("/api/products/banners").json())
     assert "Grocery" in html
     assert "Hardware" in html
     assert "Gift" in html
@@ -78,7 +80,7 @@ def test_homepage_shows_category_icon_grid_and_disables_all_products(
     assert f'/categories/{cats["Hardware"]}' in html
     assert f'/categories/{cats["Gift"]}' in html
 
-    # Homepage uses category icon tiles without product cards or All Products links
+    # Homepage uses category icon tiles without All Products /products links
     assert html.count('class="category-tile"') == 3
     assert 'class="mini-product-card"' not in html
     assert "All Products" not in html

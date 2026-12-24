@@ -16,7 +16,6 @@ from app.models.ai_catalog import ProductFAQ, ProductLaunch, ProductSpecificatio
 from app.models.brand import Brand
 from app.models.category import Category
 from app.models.product import Product
-from app.models.shop import Shop
 from app.utils.helpers import slugify
 
 AI_CATEGORIES_SEED = [
@@ -28,34 +27,15 @@ AI_CATEGORIES_SEED = [
     ("AI Educational Devices", "Interactive STEM robotics & classroom AI kits", 15),
     ("Smart Audio Devices", "Adaptive ANC earbuds & spatial voice speakers", 16),
     ("AI Productivity Gadgets", "Offline AI voice note recorders & e-ink tablets", 17),
-    ("Our Own AI Products", "Apna Market first-party engineered smart hardware", 18),
-    ("Other Brands", "Certified partner AI gadgets & electronics", 19),
+    ("NEXORA Signature AI", "NEXORA first-party engineered smart hardware", 18),
 ]
 
 AI_BRANDS_SEED = [
     {
-        "name": "Apna Market AI Labs",
-        "slug": "apna-market-ai-labs",
-        "description": "First-party Apna Market engineering division designing practical offline-first AI gadgets.",
+        "name": "NEXORA",
+        "slug": "nexora",
+        "description": "NEXORA engineering division designing practical offline-first AI gadgets and smart devices.",
         "is_own_brand": True,
-    },
-    {
-        "name": "NeuroSense",
-        "slug": "neurosense",
-        "description": "Partner wearable biometric and edge sensor hardware maker.",
-        "is_own_brand": False,
-    },
-    {
-        "name": "AeroAudio Tech",
-        "slug": "aeroaudio-tech",
-        "description": "Partner acoustic and smart voice array audio specialists.",
-        "is_own_brand": False,
-    },
-    {
-        "name": "RoboCraft India",
-        "slug": "robocraft-india",
-        "description": "STEM robotics and autonomous tabletop learning kits.",
-        "is_own_brand": False,
     },
 ]
 
@@ -92,10 +72,8 @@ def seed_ai_catalog(db: Session) -> dict:
     products_spec = [
         {
             "sku": "AM-AI-HUB-01",
-            "name": "Apna Voice Core Pro AI Hub",
-            "category_slug": "our-own-ai-products",
-            "brand_slug": "apna-market-ai-labs",
-            "product_origin": "own_brand",
+            "name": "NEXORA Voice Core Pro AI Hub",
+            "category_slug": "nexora-signature-ai",
             "product_type": "Smart Voice Hub",
             "original_price": Decimal("5499.00"),
             "discounted_price": Decimal("4499.00"),
@@ -106,14 +84,14 @@ def seed_ai_catalog(db: Session) -> dict:
             "warranty_months": 24,
             "return_policy": "returnable",
             "short_description": "Local offline wake-word smart home hub with far-field 4-mic array.",
-            "description": "Apna Market first-party AI Hub engineered with dual-core NPU for low-latency room automation and bilingual voice reminders.",
+            "description": "NEXORA flagship AI Hub engineered with dual-core NPU for low-latency room automation and bilingual voice reminders.",
             "ai_capabilities": "Offline wake-word detection, natural routine scheduling, Hindi/English voice parsing",
             "use_cases": "Living room automation, student study timers, bedside routines",
             "connectivity": "Dual-band Wi-Fi 6, Bluetooth 5.3, Zigbee / Matter Bridge",
             "compatibility": "Android, iOS, Matter smart bulbs & plugs",
             "battery_details": "USB-C PD 15W powered + 3-hour backup UPS cell",
             "shipping_details": "Dispatched in shock-proof insulated packaging within 24h",
-            "setup_guide": "1. Connect USB-C power. 2. Pair via Apna Smart Home on 2.4/5GHz Wi-Fi. 3. Say 'Hey Apna' to calibrate microphones.",
+            "setup_guide": "1. Connect USB-C power. 2. Pair via NEXORA Smart Home on 2.4/5GHz Wi-Fi. 3. Say 'Hey NEXORA' to calibrate microphones.",
             "specs": [
                 ("Compute", "Neural Processor", "Dual-Core ARM + 2 TOPS Edge NPU"),
                 ("Audio", "Microphone Array", "4x MEMS Far-Field Canceling"),
@@ -126,10 +104,8 @@ def seed_ai_catalog(db: Session) -> dict:
         },
         {
             "sku": "AM-AI-PEN-02",
-            "name": "Apna NoteSync AI Recorder Pen",
+            "name": "NEXORA NoteSync AI Recorder Pen",
             "category_slug": "ai-productivity-gadgets",
-            "brand_slug": "apna-market-ai-labs",
-            "product_origin": "own_brand",
             "product_type": "Productivity Recorder",
             "original_price": Decimal("3999.00"),
             "discounted_price": Decimal("3299.00"),
@@ -159,10 +135,8 @@ def seed_ai_catalog(db: Session) -> dict:
         },
         {
             "sku": "NS-RING-01",
-            "name": "NeuroSense Pulse AI Smart Ring",
+            "name": "NEXORA Pulse AI Smart Ring",
             "category_slug": "ai-wearables",
-            "brand_slug": "neurosense",
-            "product_origin": "third_party",
             "product_type": "AI Wearable Ring",
             "original_price": Decimal("8999.00"),
             "discounted_price": Decimal("7499.00"),
@@ -180,7 +154,7 @@ def seed_ai_catalog(db: Session) -> dict:
             "compatibility": "Android 10+, iOS 15+",
             "battery_details": "Up to 6 days battery per charge + magnetic puck",
             "shipping_details": "Insured tech courier",
-            "setup_guide": "Place ring on magnetic charger for 30 min, open NeuroSense app and scan QR card inside box.",
+            "setup_guide": "Place ring on magnetic charger for 30 min, open NEXORA Health app and scan QR card inside box.",
             "specs": [
                 ("Sensors", "Biometrics", "Optical PPG, Skin Temp NTC, 3-Axis Accel"),
                 ("Durability", "Water Resistance", "5 ATM (50 meters)"),
@@ -190,10 +164,8 @@ def seed_ai_catalog(db: Session) -> dict:
         },
         {
             "sku": "RC-BOT-01",
-            "name": "RoboCraft Edison Mini AI Rover",
+            "name": "NEXORA Edison Mini AI Rover",
             "category_slug": "ai-educational-devices",
-            "brand_slug": "robocraft-india",
-            "product_origin": "third_party",
             "product_type": "STEM Robotics Kit",
             "original_price": Decimal("4899.00"),
             "discounted_price": Decimal("3999.00"),
@@ -221,10 +193,8 @@ def seed_ai_catalog(db: Session) -> dict:
         },
         {
             "sku": "AA-BUDS-01",
-            "name": "AeroAudio Neural ANC Earbuds",
+            "name": "NEXORA Neural ANC Earbuds",
             "category_slug": "smart-audio-devices",
-            "brand_slug": "aeroaudio-tech",
-            "product_origin": "third_party",
             "product_type": "Smart Audio Buds",
             "original_price": Decimal("3499.00"),
             "discounted_price": Decimal("2499.00"),
@@ -252,25 +222,18 @@ def seed_ai_catalog(db: Session) -> dict:
         },
     ]
 
-    default_shop = (
-        db.query(Shop)
-        .filter(Shop.is_deleted.is_(False), Shop.is_active.is_(True), Shop.approval_status == "approved")
-        .order_by(Shop.id.asc())
-        .first()
-    )
-
+    nexora_brand = brand_map["nexora"]
     seeded_products = 0
     for item in products_spec:
         existing_p = db.query(Product).filter(Product.sku == item["sku"]).first()
         if existing_p:
             continue
         cat = cat_map[item["category_slug"]]
-        brand = brand_map[item["brand_slug"]]
         prod = Product(
             category_id=cat.id,
-            shop_id=None if item["product_origin"] == "own_brand" else (default_shop.id if default_shop else None),
-            brand_id=brand.id,
-            product_origin=item["product_origin"],
+            shop_id=None,
+            brand_id=nexora_brand.id,
+            product_origin="own_brand",
             product_type=item["product_type"],
             name=item["name"],
             slug=slugify(item["name"]),
@@ -322,10 +285,10 @@ def seed_ai_catalog(db: Session) -> dict:
 
     launches_seed = [
         {
-            "name": "Apna Vision Desk Dock AI",
-            "slug": "apna-vision-desk-dock-ai",
+            "name": "NEXORA Vision Desk Dock AI",
+            "slug": "nexora-vision-desk-dock-ai",
             "tagline": "Posture coaching & ambient focus display with local privacy shutter.",
-            "concept_description": "Compact desk dock engineered by Apna Market AI Labs with a physical hardware lens cover.",
+            "concept_description": "Compact desk dock engineered by NEXORA AI Labs with a physical hardware lens cover.",
             "ai_highlights": "Local pose reminders, ambient light calibration, distraction blocker timer",
             "launch_status": "prototype",
             "expected_launch_date": date.today() + timedelta(days=90),
@@ -333,10 +296,10 @@ def seed_ai_catalog(db: Session) -> dict:
             "is_own_innovation": True,
         },
         {
-            "name": "Apna Sense Air Monitor Node",
-            "slug": "apna-sense-air-monitor-node",
+            "name": "NEXORA Sense Air Monitor Node",
+            "slug": "nexora-sense-air-monitor-node",
             "tagline": "Predictive indoor PM2.5, CO2 & Matter smart purifier trigger.",
-            "concept_description": "Ultra-quiet room telemetry module connecting directly with Apna Voice Core Pro.",
+            "concept_description": "Ultra-quiet room telemetry module connecting directly with NEXORA Voice Core Pro.",
             "ai_highlights": "Ventilation trend alerts, automated Matter relay control",
             "launch_status": "coming_soon",
             "expected_launch_date": date.today() + timedelta(days=45),
@@ -349,8 +312,8 @@ def seed_ai_catalog(db: Session) -> dict:
             db.add(
                 ProductLaunch(
                     **ldata,
-                    brand_id=brand_map["apna-market-ai-labs"].id,
-                    category_id=cat_map["our-own-ai-products"].id,
+                    brand_id=nexora_brand.id,
+                    category_id=cat_map["nexora-signature-ai"].id,
                     is_active=True,
                 )
             )

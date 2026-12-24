@@ -137,102 +137,18 @@ def test_brands_own_vs_third_party_and_shopkeeper_guard(
     assert cat_res.status_code == 201
     cat_id = cat_res.json()["id"]
 
-    own_brand = client.post(
-        "/api/admin/brands",
-        headers=admin_hdrs,
-        json={"name": "Apna Market AI", "is_own_brand": True, "is_active": True},
-    )
-    assert own_brand.status_code == 201
-    own_brand_id = own_brand.json()["id"]
+    # Legacy multi-vendor brand & shopkeeper endpoints return 404
+    for path in ("/api/admin/brands", "/admin/brands", "/brands", "/our-brand", "/api/brands"):
+        assert client.get(path, headers=admin_hdrs).status_code == 404
+    assert client.post("/api/shopkeeper/products", json={}).status_code == 404
 
-    partner_brand = client.post(
-        "/api/admin/brands",
-        headers=admin_hdrs,
-        json={"name": "NeuroPartner", "is_own_brand": False, "is_active": True},
-    )
-    assert partner_brand.status_code == 201
-    partner_brand_id = partner_brand.json()["id"]
-
-    logo_res = client.post(
-        f"/api/admin/brands/{own_brand_id}/logo",
-        headers=admin_hdrs,
-        files={"file": ("brand.png", _make_png_bytes(), "image/png")},
-    )
-    assert logo_res.status_code == 200
-    assert logo_res.json()["logo_url"].startswith("/uploads/brands/")
-
-    vendor = _create_vendor_headers(
-        client,
-        admin_hdrs,
-        email="vendor18@example.com",
-        mobile="9881000018",
-        shop_name="NeuroHub Partner",
-        category_id=cat_id,
-    )
-
-    # Shopkeeper cannot publish own_brand or select is_own_brand brand -> 403
-    blocked_origin = client.post(
-        "/api/shopkeeper/products",
-        headers=vendor["headers"],
-        json={
-            "category_id": cat_id,
-            "shop_id": vendor["shop"]["id"],
-            "product_origin": "own_brand",
-            "name": "Fake Own Brand Gadget",
-            "original_price": "1999.00",
-            "discounted_price": "1499.00",
-            "stock_quantity": 5,
-        },
-    )
-    assert blocked_origin.status_code == 403
-
-    blocked_brand = client.post(
-        "/api/shopkeeper/products",
-        headers=vendor["headers"],
-        json={
-            "category_id": cat_id,
-            "shop_id": vendor["shop"]["id"],
-            "brand_id": own_brand_id,
-            "product_origin": "third_party",
-            "name": "Unauthorized Own Brand Pick",
-            "original_price": "1999.00",
-            "discounted_price": "1499.00",
-            "stock_quantity": 5,
-        },
-    )
-    assert blocked_brand.status_code == 403
-
-    # Allowed third-party partner product
-    ok_prod = client.post(
-        "/api/shopkeeper/products",
-        headers=vendor["headers"],
-        json={
-            "category_id": cat_id,
-            "shop_id": vendor["shop"]["id"],
-            "brand_id": partner_brand_id,
-            "product_origin": "third_party",
-            "name": "Partner Edge Sensor",
-            "original_price": "2499.00",
-            "discounted_price": "1999.00",
-            "stock_quantity": 10,
-            "ai_capabilities": "Edge motion classification",
-            "specifications": [
-                {"spec_group": "Connectivity", "spec_key": "Radio", "spec_value": "Matter over Thread", "display_order": 0}
-            ],
-        },
-    )
-    assert ok_prod.status_code == 201
-    assert ok_prod.json()["product_origin"] == "third_party"
-
-    # Admin creates Own-Brand gadget with specs
+    # Admin creates single-vendor NEXORA gadget with specs cleanly
     own_prod = client.post(
         "/api/admin/products",
         headers=admin_hdrs,
         json={
             "category_id": cat_id,
-            "brand_id": own_brand_id,
-            "product_origin": "own_brand",
-            "name": "Apna Neural Core One",
+            "name": "NEXORA Neural Core One",
             "original_price": "4999.00",
             "discounted_price": "3999.00",
             "stock_quantity": 12,
@@ -245,17 +161,9 @@ def test_brands_own_vs_third_party_and_shopkeeper_guard(
     )
     assert own_prod.status_code == 201
     assert own_prod.json()["is_own_brand"] is True
+    assert own_prod.json()["display_brand_name"] == "NEXORA"
+    assert own_prod.json()["shop_id"] is None
     assert len(own_prod.json()["specifications"]) == 1
-
-    # Public routes separate origins properly
-    our_brand_html = client.get("/our-brand")
-    assert our_brand_html.status_code == 200
-    assert "Apna Neural Core One" in our_brand_html.text
-    assert "Partner Edge Sensor" not in our_brand_html.text
-
-    brands_page = client.get("/brands/apna-market-ai")
-    assert brands_page.status_code == 200
-    assert "Apna Neural Core One" in brands_page.text
 
 
 def test_smart_search_compare_reviews_fbt_and_recently_viewed(client: TestClient, db_session: Session):
@@ -272,7 +180,7 @@ def test_smart_search_compare_reviews_fbt_and_recently_viewed(client: TestClient
     search_npu = client.get("/api/products?q=TOPS")
     assert search_npu.status_code == 200
     names = [p["name"] for p in search_npu.json()["items"]]
-    assert "Apna Voice Core Pro AI Hub" in names
+    assert "NEXORA Voice Core Pro AI Hub" in names
 
     # Compare 2 real products
     p_rows = db_session.query(Product).order_by(Product.id.asc()).limit(3).all()
@@ -735,19 +643,23 @@ def test_reports_breakdown_sales_reset_seo_and_alembic_e9a7c3f1b520(
         json={"order_id": ord1.id, "order_item_id": oi.id, "serial_number": "RESET-TEST-1122"},
     )
 
-    rpt = client.get("/api/admin/reports/summary?product_origin=own_brand", headers=admin_hdrs)
+    rpt = client.get("/api/admin/reports/summary", headers=admin_hdrs)
     assert rpt.status_code == 200
-    assert Decimal(rpt.json()["own_brand_revenue"]) == own_prod.discounted_price
+    assert Decimal(rpt.json()["product_revenue"]) == own_prod.discounted_price
+    assert Decimal(rpt.json()["total_shipping_charges"]) == Decimal("39.00")
 
     # Seed AI Categories endpoint works cleanly
     assert client.post("/api/admin/categories/seed-ai", headers=admin_hdrs).status_code == 200
 
-    # SEO routes
+    # SEO routes reflect single-vendor NEXORA pages cleanly
     sitemap = client.get("/sitemap.xml")
     assert sitemap.status_code == 200
     assert "application/xml" in sitemap.headers["content-type"]
-    assert "/our-brand" in sitemap.text
+    assert "/catalog" in sitemap.text
     assert "/innovation-lab" in sitemap.text
+    assert "/our-brand" not in sitemap.text
+    assert "/shops" not in sitemap.text
+    assert "/brands" not in sitemap.text
 
     robots = client.get("/robots.txt")
     assert robots.status_code == 200
@@ -762,7 +674,7 @@ def test_reports_breakdown_sales_reset_seo_and_alembic_e9a7c3f1b520(
     assert reset_res.status_code == 200
     assert db_session.query(Order).count() == 0
     assert db_session.query(ProductRegistration).count() == 0
-    assert db_session.query(Brand).filter(Brand.is_deleted.is_(False)).count() >= 4
+    assert db_session.query(Brand).filter(Brand.is_deleted.is_(False)).count() >= 1
     assert db_session.query(Product).filter(Product.is_deleted.is_(False)).count() >= 5
 
     # Alembic non-destructive upgrade/downgrade verification for e9a7c3f1b520
@@ -835,9 +747,7 @@ def test_nexora_brand_logo_across_portals(
     assert '<strong class="nexora-brand-title-dark">NEXORA</strong>' in admin_dash_html
     assert ">AM<" not in admin_dash_html
 
-    # Shopkeeper login, registration, and dashboard sidebar
+    # Shopkeeper login & registration are disabled (404) in single-vendor NEXORA
     for route in ("/shopkeeper/login", "/shopkeeper/register"):
-        sk_html = client.get(route).text
-        assert "NEXORA" in sk_html
-        assert ">AM<" not in sk_html
+        assert client.get(route).status_code == 404
 

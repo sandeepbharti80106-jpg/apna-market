@@ -1,11 +1,11 @@
 {% extends "admin/base.html" %}
-{% block title %}Dashboard — Apna Market Admin{% endblock %}
+{% block title %}Dashboard — NEXORA Admin{% endblock %}
 {% block page_heading %}Store Overview{% endblock %}
 
 {% block content %}
 {% if reset_success %}
 <div class="alert alert-success" id="sales-reset-success-banner" role="status">
-  <strong>Sales Data Reset Successfully:</strong> Cleared {{ orders_cleared }} historical order(s) after creating a verified backup. Customers, products, product stock, shops, categories, and store settings remain intact.
+  <strong>Sales Data Reset Successfully:</strong> Cleared {{ orders_cleared }} historical order(s) after creating a verified backup. Customers, products, product stock, categories, and store settings remain intact.
 </div>
 {% endif %}
 
@@ -13,12 +13,12 @@
   <div class="kpi-card">
     <div class="kpi-label">Total Revenue</div>
     <div class="kpi-value">{{ format_inr(metrics.total_revenue) }}</div>
-    <div class="kpi-sub">Own Brand: {{ format_inr(metrics.own_brand_revenue) }} · Partner: {{ format_inr(metrics.third_party_revenue) }}</div>
+    <div class="kpi-sub">Products: {{ format_inr(metrics.product_revenue) }}</div>
   </div>
   <div class="kpi-card kpi-card-shipping">
     <div class="kpi-label">Total Shipping Charges</div>
     <div class="kpi-value" style="color:var(--admin-primary);">{{ format_inr(metrics.total_shipping_charges) }}</div>
-    <div class="kpi-sub">Products: {{ format_inr(metrics.product_revenue) }}</div>
+    <div class="kpi-sub">Total Collected: {{ format_inr(metrics.total_collected) }}</div>
   </div>
   <div class="kpi-card">
     <div class="kpi-label">Total Orders</div>
@@ -44,16 +44,6 @@
   <div class="kpi-card">
     <div class="kpi-label">Low Stock Alerts</div>
     <div class="kpi-value" style="color:var(--admin-danger);">{{ metrics.low_stock_count }}</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Active Shops</div>
-    <div class="kpi-value" style="color:var(--admin-primary);">{{ metrics.active_shops }}</div>
-    <div class="kpi-sub"><a href="/admin/shops">Manage Shops →</a></div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Pending Shopkeepers</div>
-    <div class="kpi-value" style="color:var(--admin-warning);">{{ metrics.pending_shopkeepers }}</div>
-    <div class="kpi-sub"><a href="/admin/shopkeepers?approval_status=pending">Review Applications →</a></div>
   </div>
 </div>
 

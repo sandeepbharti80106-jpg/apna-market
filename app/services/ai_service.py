@@ -19,8 +19,6 @@ from app.models.ai_catalog import AIInteractionLog, ProductFAQ, RecentlyViewedPr
 from app.models.category import Category
 from app.models.order import Order, OrderItem
 from app.models.product import Product
-from app.models.shop import Shop
-from app.models.shopkeeper import Shopkeeper
 from app.models.user import User
 from app.models.wishlist import Wishlist, WishlistItem
 from app.services.settings_service import get_store_settings
@@ -172,7 +170,7 @@ def _score_product_match(product: Product, intent: dict, category_id: int | None
 
     if intent["prefer_own_brand"] and product.is_own_brand:
         score += 12
-        matched_notes.append("Apna Market Own-Brand AI series")
+        matched_notes.append("NEXORA Signature AI series")
 
     spec_text = " ".join(f"{s.spec_key} {s.spec_value}" for s in (product.specifications or []))
     searchable = " ".join(
@@ -280,14 +278,10 @@ def _active_catalog_query(db: Session):
     return (
         db.query(Product)
         .join(Category, Product.category_id == Category.id)
-        .outerjoin(Shop, Product.shop_id == Shop.id)
         .options(
             joinedload(Product.images),
             joinedload(Product.category),
-            joinedload(Product.brand),
             joinedload(Product.specifications),
-            joinedload(Product.shop).joinedload(Shop.category),
-            joinedload(Product.shop).joinedload(Shop.shopkeeper).joinedload(Shopkeeper.user),
         )
         .filter(
             Product.is_active.is_(True),
@@ -387,7 +381,7 @@ def recommend_products_assistant(
                 ensure_ascii=False,
             )
             llm_reply = _call_configured_llm(
-                "You are Apna Market's AI hardware advisor. ONLY mention products from the JSON list. Never invent prices, specs, or models. Reply in 2 concise sentences.",
+                "You are NEXORA's AI hardware advisor. ONLY mention products from the JSON list. Never invent prices, specs, or models. Reply in 2 concise sentences.",
                 f"Customer query: {query}\nVerified products: {catalog_context}",
             )
             if llm_reply:
@@ -556,7 +550,7 @@ def handle_ai_chatbot(
     if settings.is_ai_configured and not requires_login_for_order:
         try:
             llm_out = _call_configured_llm(
-                "You are Apna Market Support Assistant. Use ONLY the verified policy & product facts supplied below. Never fabricate policies or private order info.",
+                "You are NEXORA Support Assistant. Use ONLY the verified policy & product facts supplied below. Never fabricate policies or private order info.",
                 f"User message: {message}\nVerified context:\n{reply_text}",
             )
             if llm_out:

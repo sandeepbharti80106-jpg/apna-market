@@ -20,7 +20,6 @@ from app.config import settings
 from app.database import get_db
 from app.routers.admin.auth import router as admin_auth_router
 from app.routers.admin.banners import router as admin_banners_router
-from app.routers.admin.brands import router as admin_brands_router
 from app.routers.admin.categories import router as admin_categories_router
 from app.routers.admin.customers import router as admin_customers_router
 from app.routers.admin.dashboard import router as admin_dashboard_router
@@ -32,18 +31,8 @@ from app.routers.admin.products import router as admin_products_router
 from app.routers.admin.reports import router as admin_reports_router
 from app.routers.admin.returns import router as admin_returns_router
 from app.routers.admin.settings import router as admin_settings_router
-from app.routers.admin.shopkeepers import router as admin_shopkeepers_router
-from app.routers.admin.shops import router as admin_shops_router
 from app.routers.admin.support import router as admin_support_router
 from app.routers.admin.warranties import router as admin_warranties_router
-from app.routers.shopkeeper.auth import router as shopkeeper_auth_router
-from app.routers.shopkeeper.dashboard import router as shopkeeper_dashboard_router
-from app.routers.shopkeeper.orders import router as shopkeeper_orders_router
-from app.routers.shopkeeper.pages import router as shopkeeper_pages_router
-from app.routers.shopkeeper.products import router as shopkeeper_products_router
-from app.routers.shopkeeper.reports import router as shopkeeper_reports_router
-from app.routers.shopkeeper.returns import router as shopkeeper_returns_router
-from app.routers.shopkeeper.shops import router as shopkeeper_shops_router
 from app.routers.customer.ai import router as customer_ai_router
 from app.routers.customer.auth import router as customer_auth_router
 from app.routers.customer.brands import router as customer_brands_router
@@ -55,7 +44,6 @@ from app.routers.customer.products import categories_router, products_router
 from app.routers.customer.profile import router as customer_profile_router
 from app.routers.customer.returns import router as customer_returns_router
 from app.routers.customer.seo import router as customer_seo_router
-from app.routers.customer.shops import router as customer_shops_router
 from app.routers.customer.support import router as customer_support_router
 from app.routers.customer.warranty import router as customer_warranty_router
 from app.routers.customer.wishlist import router as customer_wishlist_router
@@ -179,7 +167,6 @@ def create_app() -> FastAPI:
     application.include_router(customer_auth_router)
     application.include_router(products_router)
     application.include_router(categories_router)
-    application.include_router(customer_shops_router)
     application.include_router(customer_brands_router)
     application.include_router(customer_launches_router)
     application.include_router(customer_warranty_router)
@@ -196,8 +183,6 @@ def create_app() -> FastAPI:
     application.include_router(admin_dashboard_router)
     application.include_router(admin_products_router)
     application.include_router(admin_categories_router)
-    application.include_router(admin_brands_router)
-    application.include_router(admin_shops_router)
     application.include_router(admin_launches_router)
     application.include_router(admin_orders_router)
     application.include_router(admin_returns_router)
@@ -207,17 +192,8 @@ def create_app() -> FastAPI:
     application.include_router(admin_banners_router)
     application.include_router(admin_reports_router)
     application.include_router(admin_settings_router)
-    application.include_router(admin_shopkeepers_router)
     application.include_router(admin_support_router)
     application.include_router(admin_pages_router)
-    application.include_router(shopkeeper_auth_router)
-    application.include_router(shopkeeper_dashboard_router)
-    application.include_router(shopkeeper_shops_router)
-    application.include_router(shopkeeper_products_router)
-    application.include_router(shopkeeper_orders_router)
-    application.include_router(shopkeeper_returns_router)
-    application.include_router(shopkeeper_reports_router)
-    application.include_router(shopkeeper_pages_router)
     application.include_router(customer_pages_router)
 
     @application.get("/health", tags=["System"])

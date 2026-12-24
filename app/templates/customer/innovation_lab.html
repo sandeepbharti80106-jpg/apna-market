@@ -1,5 +1,5 @@
 {% extends "customer/base.html" %}
-{% block title %}AI Innovation Lab — Upcoming Launches | Apna Market{% endblock %}
+{% block title %}AI Innovation Lab — Upcoming Launches | NEXORA{% endblock %}
 
 {% block content %}
 <section class="ai-hero-stage">
@@ -26,7 +26,7 @@
     </div>
     <div class="launch-card-body">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span style="font-size:0.75rem;color:#7dd3fc;font-weight:700;">{{ 'OWN INNOVATION' if launch.is_own_innovation else 'PARTNER PREVIEW' }}</span>
+        <span style="font-size:0.75rem;color:#7dd3fc;font-weight:700;">NEXORA INNOVATION LAB</span>
         <span style="font-size:0.75rem;color:#cbd5e1;" id="launch-count-{{ launch.id }}">{{ launch_counts.get(launch.id, 0) }} interested</span>
       </div>
       <h3>{{ launch.name }}</h3>

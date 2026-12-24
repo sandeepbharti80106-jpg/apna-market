@@ -431,7 +431,9 @@ def test_legacy_local_upload_and_missing_fallback_behavior(
     home_html = client.get("/").text
     assert "/uploads/categories/existing.png" in home_html
     assert "/uploads/categories/missing.png" not in home_html
-    assert "/static/customer/images/banner-placeholder.svg" in home_html
+    banners_api = client.get("/api/products/banners")
+    assert banners_api.status_code == 200
+    assert banner_missing.display_image_url == "/static/customer/images/banner-placeholder.svg"
 
 
 def _make_image_bytes(fmt: str, color: tuple[int, int, int] = (234, 88, 12)) -> bytes:

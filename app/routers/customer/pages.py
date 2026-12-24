@@ -16,20 +16,16 @@ from app.database import get_db
 from app.dependencies.auth import (
     get_current_admin_optional,
     get_current_customer_optional,
-    get_current_shopkeeper_optional,
 )
 from app.models.cart import Cart, CartItem
 from app.models.category import Category
 from app.models.order import Order, OrderItem
 from app.models.product import Product
-from app.models.shopkeeper import Shopkeeper
 from app.models.user import Address, AdminUser, User
 from app.models.wishlist import Wishlist
-from app.services.brand_service import get_public_brand_by_ref, list_public_brands
 from app.services.knowledge_base_service import list_public_faqs
 from app.services.launch_service import list_public_launches
 from app.services.product_service import (
-    get_active_banners,
     get_active_categories,
     get_compare_products,
     get_frequently_bought_together,
@@ -44,12 +40,9 @@ from app.services.product_service import (
 )
 from app.services.return_service import build_customer_item_return_eligibility
 from app.services.review_service import list_product_reviews
-from app.services.settings_service import get_store_settings
-from app.services.shop_service import (
-    _active_product_counts_by_shop,
-    get_active_shop_by_ref,
-    get_active_shops,
-    get_shop_products,
+from app.services.settings_service import (
+    calculate_dynamic_shipping_charge,
+    get_store_settings,
 )
 from app.services.support_service import list_customer_tickets
 from app.services.warranty_service import (
@@ -140,10 +133,10 @@ def _base_context(
         "search_query": search_query,
         "ai_assistant_enabled": bool(getattr(store_cfg, "ai_assistant_enabled", True)),
         "ai_chatbot_enabled": bool(getattr(store_cfg, "ai_chatbot_enabled", True)),
-        "seo_title": "Apna Market — AI Products & Smart Gadgets Store",
+        "seo_title": "NEXORA — AI Products & Smart Gadgets Store",
         "seo_description": (
-            "Discover Apna Market own-brand AI innovations and partner smart gadgets "
-            "with verified specs, warranty registration, and smart search."
+            "Discover NEXORA AI innovations and smart gadgets "
+            "with verified specifications, warranty registration, and smart search."
         ),
         "canonical_url": canonical_url,
         "format_inr": format_inr,
@@ -240,27 +233,18 @@ def customer_home_page(
     request: Request,
     db: Session = Depends(get_db),
     customer: User | None = Depends(get_current_customer_optional),
-    shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
     admin: AdminUser | None = Depends(get_current_admin_optional),
 ):
     if not customer:
-        if shopkeeper:
-            return _redirect_customer("/shopkeeper/dashboard", request=request, customer=None)
         if admin:
             return _redirect_customer("/admin/dashboard", request=request, customer=None)
         return _redirect_customer("/login", request=request, customer=None)
 
-    banners = get_active_banners(db)
-    shops, shop_counts, shop_total = get_active_shops(db, page=1, page_size=2)
     sections = get_homepage_category_sections(db, per_category_limit=12)
     showcase = get_homepage_showcase_data(db, customer=customer)
     ctx = _base_context(request, db, customer, active_nav="home")
     ctx.update(
         {
-            "banners": banners,
-            "shops": shops,
-            "shop_counts": shop_counts,
-            "shop_total": shop_total,
             "category_sections": sections,
         }
     )
@@ -273,7 +257,6 @@ def customer_search_page(
     request: Request,
     q: str | None = Query(default=None),
     category_id: str | None = Query(default=None),
-    shop_id: str | None = Query(default=None),
     min_price: str | None = Query(default=None),
     max_price: str | None = Query(default=None),
     sort: str = Query(default="newest"),
@@ -286,7 +269,6 @@ def customer_search_page(
         return _redirect_customer("/#shop-by-category", request=request, customer=customer)
 
     parsed_cat_id = int(category_id) if category_id and category_id.isdigit() else None
-    parsed_shop_id = int(shop_id) if shop_id and shop_id.isdigit() else None
     parsed_min = Decimal(min_price) if min_price and min_price.strip() else None
     parsed_max = Decimal(max_price) if max_price and max_price.strip() else None
     page_size = 24
@@ -295,7 +277,6 @@ def customer_search_page(
         db,
         q=q.strip(),
         category_id=parsed_cat_id,
-        shop_id=parsed_shop_id,
         min_price=parsed_min,
         max_price=parsed_max,
         sort=sort,
@@ -304,7 +285,6 @@ def customer_search_page(
         page_size=page_size,
     )
     total_pages = max(1, math.ceil(total / page_size))
-    filter_shops, _, _ = get_active_shops(db, category_id=parsed_cat_id, page_size=100)
 
     ctx = _base_context(
         request,
@@ -321,8 +301,6 @@ def customer_search_page(
             "form_action": "/search",
             "locked_category": False,
             "selected_category_id": parsed_cat_id,
-            "selected_shop_id": parsed_shop_id,
-            "filter_shops": filter_shops,
             "min_price": min_price or "",
             "max_price": max_price or "",
             "sort": sort,
@@ -341,9 +319,6 @@ def customer_category_page(
     request: Request,
     category_id: int,
     q: str | None = Query(default=None),
-    shop_id: str | None = Query(default=None),
-    shop_q: str | None = Query(default=None),
-    shop_page: int = Query(default=1, ge=1),
     min_price: str | None = Query(default=None),
     max_price: str | None = Query(default=None),
     sort: str = Query(default="newest"),
@@ -364,18 +339,6 @@ def customer_category_page(
     if not category:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found.")
 
-    shop_page_size = 12
-    category_shops, shop_counts, shop_total = get_active_shops(
-        db,
-        category_id=category.id,
-        q=shop_q,
-        page=shop_page,
-        page_size=shop_page_size,
-    )
-    all_cat_shops, _, _ = get_active_shops(db, category_id=category.id, page_size=100)
-    shop_total_pages = max(1, math.ceil(shop_total / shop_page_size))
-
-    parsed_shop_id = int(shop_id) if shop_id and shop_id.isdigit() else None
     parsed_min = Decimal(min_price) if min_price and min_price.strip() else None
     parsed_max = Decimal(max_price) if max_price and max_price.strip() else None
     page_size = 24
@@ -383,7 +346,6 @@ def customer_category_page(
         db,
         q=q,
         category_id=category.id,
-        shop_id=parsed_shop_id,
         min_price=parsed_min,
         max_price=parsed_max,
         sort=sort,
@@ -403,14 +365,6 @@ def customer_category_page(
     ctx.update(
         {
             "category": category,
-            "category_shops": category_shops,
-            "filter_shops": all_cat_shops,
-            "selected_shop_id": parsed_shop_id,
-            "shop_counts": shop_counts,
-            "shop_q": shop_q or "",
-            "shop_page": shop_page,
-            "shop_total": shop_total,
-            "shop_total_pages": shop_total_pages,
             "page_title": ctx["tc"](category.name),
             "raw_category_title": category.name,
             "form_action": f"/categories/{category.id}",
@@ -427,95 +381,6 @@ def customer_category_page(
         }
     )
     return _render_customer_page(request, "customer/products.html", ctx, customer=customer)
-
-
-@router.get("/shops", response_class=HTMLResponse)
-def customer_all_shops_page(
-    request: Request,
-    category_id: str | None = Query(default=None),
-    q: str | None = Query(default=None),
-    page: int = Query(default=1, ge=1),
-    db: Session = Depends(get_db),
-    customer: User | None = Depends(get_current_customer_optional),
-):
-    parsed_cat_id = int(category_id) if category_id and category_id.isdigit() else None
-    page_size = 24
-    shops, shop_counts, total = get_active_shops(
-        db,
-        category_id=parsed_cat_id,
-        q=q,
-        page=page,
-        page_size=page_size,
-    )
-    total_pages = max(1, math.ceil(total / page_size))
-    categories = get_active_categories(db)
-    ctx = _base_context(
-        request,
-        db,
-        customer,
-        active_nav="shops",
-        active_category_id=parsed_cat_id,
-    )
-    ctx.update(
-        {
-            "shops": shops,
-            "shop_counts": shop_counts,
-            "total": total,
-            "page": page,
-            "total_pages": total_pages,
-            "categories": categories,
-            "selected_category_id": parsed_cat_id,
-            "shop_q": (q or "").strip(),
-        }
-    )
-    return _render_customer_page(request, "customer/shops.html", ctx, customer=customer)
-
-
-@router.get("/shops/{shop_ref}", response_class=HTMLResponse)
-@router.get("/shops/{shop_ref}/products", response_class=HTMLResponse)
-def customer_shop_detail_page(
-    request: Request,
-    shop_ref: str,
-    q: str | None = Query(default=None),
-    sort: str = Query(default="newest"),
-    page: int = Query(default=1, ge=1),
-    db: Session = Depends(get_db),
-    customer: User | None = Depends(get_current_customer_optional),
-):
-    shop = get_active_shop_by_ref(db, shop_ref)
-    if not shop:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shop not found.")
-    counts = _active_product_counts_by_shop(db, [shop.id])
-    page_size = 24
-    products, total = get_shop_products(
-        db,
-        shop_id=shop.id,
-        q=q,
-        sort=sort,
-        page=page,
-        page_size=page_size,
-    )
-    total_pages = max(1, math.ceil(total / page_size))
-
-    ctx = _base_context(
-        request,
-        db,
-        customer,
-        active_category_id=shop.category_id,
-    )
-    ctx.update(
-        {
-            "shop": shop,
-            "shop_product_count": counts.get(shop.id, 0),
-            "shop_search": q or "",
-            "sort": sort,
-            "products": products,
-            "total": total,
-            "page": page,
-            "total_pages": total_pages,
-        }
-    )
-    return _render_customer_page(request, "customer/shop_detail.html", ctx, customer=customer)
 
 
 @router.get("/products/{product_id}", response_class=HTMLResponse)
@@ -535,6 +400,66 @@ def customer_product_detail_page(
     frequently_bought = get_frequently_bought_together(db, product=product, limit=4)
     reviews = list_product_reviews(db, product.id)
     faqs = list_public_faqs(db, product_id=product.id)
+    store_cfg = get_store_settings(db)
+    unit_price = Decimal(str(product.discounted_price)).quantize(Decimal("0.01"))
+    min_order = Decimal(str(store_cfg.minimum_order_amount)).quantize(Decimal("0.01"))
+    single_unit_shipping = calculate_dynamic_shipping_charge(unit_price, store_cfg)
+
+    default_pincode = ""
+    if customer:
+        addr = (
+            db.query(Address)
+            .filter(Address.user_id == customer.id, Address.is_deleted.is_(False))
+            .order_by(Address.is_default.desc(), Address.id.desc())
+            .first()
+        )
+        if addr and addr.pincode:
+            default_pincode = addr.pincode
+
+    spec_lookup: dict[str, str] = {}
+    for sp in (product.specifications or []):
+        k_norm = (sp.spec_key or "").strip().lower()
+        v_norm = (sp.spec_value or "").strip()
+        if k_norm and v_norm:
+            spec_lookup[k_norm] = v_norm
+
+    warranty_faqs = [f for f in faqs if f.category_tag == "warranty"]
+    help_faqs = [f for f in faqs if f.category_tag != "warranty"]
+    troubleshooting_faqs = [f for f in faqs if f.category_tag == "troubleshooting"]
+
+    warranty_duration = (
+        f"{product.warranty_months} Months Manufacturer Warranty"
+        if product.warranty_months and product.warranty_months > 0
+        else "Information coming soon"
+    )
+    warranty_info = {
+        "duration": warranty_duration,
+        "type": spec_lookup.get("warranty type")
+        or spec_lookup.get("warranty service type")
+        or "Information coming soon",
+        "coverage": spec_lookup.get("warranty coverage") or "Information coming soon",
+        "exclusions": spec_lookup.get("warranty exclusions") or "Information coming soon",
+        "claim_instructions": (
+            spec_lookup.get("warranty claim instructions")
+            or spec_lookup.get("claim instructions")
+            or (warranty_faqs[0].answer if warranty_faqs else "Information coming soon")
+        ),
+        "registration_url": "/warranty",
+    }
+    help_info = {
+        "manual_url": product.manual_url,
+        "is_pdf_manual": bool(product.manual_url and product.manual_url.lower().endswith(".pdf")),
+        "setup_guide": product.setup_guide,
+        "troubleshooting": (
+            spec_lookup.get("troubleshooting")
+            or "\n".join(f"• {tf.question}: {tf.answer}" for tf in troubleshooting_faqs)
+            or None
+        ),
+        "faqs": help_faqs or faqs,
+        "support_url": f"/support?product_id={product.id}",
+        "kb_url": f"/support/knowledge-base?product_id={product.id}",
+    }
+
     ctx = _base_context(request, db, customer, active_category_id=product.category_id)
     ctx.update(
         {
@@ -544,11 +469,18 @@ def customer_product_detail_page(
             "frequently_bought": frequently_bought,
             "reviews": reviews,
             "product_faqs": faqs,
-            "seo_title": product.seo_title or f"{product.name} | Apna Market AI Store",
+            "warranty_info": warranty_info,
+            "help_info": help_info,
+            "store_settings": store_cfg,
+            "default_pincode": default_pincode,
+            "single_unit_shipping": single_unit_shipping,
+            "qualifies_standalone": unit_price >= min_order,
+            "remaining_for_min_order": max(Decimal("0.00"), (min_order - unit_price).quantize(Decimal("0.01"))),
+            "seo_title": product.seo_title or f"{product.name} | NEXORA",
             "seo_description": (
                 product.seo_description
                 or product.short_description
-                or (product.description[:155] if product.description else "Smart AI hardware at Apna Market")
+                or (product.description[:155] if product.description else "Smart AI hardware at NEXORA")
             ),
         }
     )
@@ -560,9 +492,6 @@ def customer_catalog_page(
     request: Request,
     q: str | None = Query(default=None),
     category_id: str | None = Query(default=None),
-    shop_id: str | None = Query(default=None),
-    brand_id: str | None = Query(default=None),
-    product_origin: str | None = Query(default=None),
     best_sellers: bool = Query(default=False),
     new_arrivals: bool = Query(default=False),
     deals: bool = Query(default=False),
@@ -575,11 +504,6 @@ def customer_catalog_page(
     customer: User | None = Depends(get_current_customer_optional),
 ):
     parsed_cat_id = int(category_id) if category_id and category_id.isdigit() else None
-    parsed_shop_id = int(shop_id) if shop_id and shop_id.isdigit() else None
-    parsed_brand_id = int(brand_id) if brand_id and brand_id.isdigit() else None
-    parsed_origin = (
-        product_origin if product_origin in ("own_brand", "third_party") else None
-    )
     parsed_min = Decimal(min_price) if min_price and min_price.strip() else None
     parsed_max = Decimal(max_price) if max_price and max_price.strip() else None
     page_size = 24
@@ -587,9 +511,6 @@ def customer_catalog_page(
         db,
         q=q,
         category_id=parsed_cat_id,
-        shop_id=parsed_shop_id,
-        brand_id=parsed_brand_id,
-        product_origin=parsed_origin,
         is_best_seller=best_sellers,
         is_new_arrival=new_arrivals,
         deals_only=deals,
@@ -601,8 +522,6 @@ def customer_catalog_page(
         page_size=page_size,
     )
     total_pages = max(1, math.ceil(total / page_size))
-    brands, _ = list_public_brands(db)
-    shops, _, _ = get_active_shops(db, category_id=parsed_cat_id, page_size=100)
     ctx = _base_context(
         request,
         db,
@@ -617,12 +536,7 @@ def customer_catalog_page(
             "total": total,
             "page": page,
             "total_pages": total_pages,
-            "brands": brands,
-            "filter_shops": shops,
             "selected_category_id": parsed_cat_id,
-            "selected_shop_id": parsed_shop_id,
-            "selected_brand_id": parsed_brand_id,
-            "selected_origin": parsed_origin or "",
             "best_sellers": best_sellers,
             "new_arrivals": new_arrivals,
             "deals_only": deals,
@@ -630,88 +544,10 @@ def customer_catalog_page(
             "max_price": max_price or "",
             "sort": sort,
             "in_stock_only": in_stock_only,
-            "seo_title": "AI Catalog — Smart Gadgets & Hardware | Apna Market",
+            "seo_title": "NEXORA Catalog — AI Products & Smart Gadgets",
         }
     )
     return _render_customer_page(request, "customer/catalog.html", ctx, customer=customer)
-
-
-@router.get("/brands", response_class=HTMLResponse)
-def customer_brands_page(
-    request: Request,
-    db: Session = Depends(get_db),
-    customer: User | None = Depends(get_current_customer_optional),
-):
-    brands, brand_counts = list_public_brands(db)
-    own_brands = [b for b in brands if b.is_own_brand]
-    partner_brands = [b for b in brands if not b.is_own_brand]
-    ctx = _base_context(request, db, customer, active_nav="brands")
-    ctx.update(
-        {
-            "brands": brands,
-            "own_brands": own_brands,
-            "partner_brands": partner_brands,
-            "brand_counts": brand_counts,
-            "seo_title": "Brands — Apna Market AI & Partner Hardware",
-        }
-    )
-    return _render_customer_page(request, "customer/brands.html", ctx, customer=customer)
-
-
-@router.get("/brands/{brand_ref}", response_class=HTMLResponse)
-def customer_brand_detail_page(
-    request: Request,
-    brand_ref: str,
-    sort: str = Query(default="newest"),
-    page: int = Query(default=1, ge=1),
-    db: Session = Depends(get_db),
-    customer: User | None = Depends(get_current_customer_optional),
-):
-    brand = get_public_brand_by_ref(db, brand_ref)
-    if not brand:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Brand not found.")
-    page_size = 24
-    products, total = search_products(
-        db, brand_id=brand.id, sort=sort, page=page, page_size=page_size
-    )
-    total_pages = max(1, math.ceil(total / page_size))
-    ctx = _base_context(request, db, customer, active_nav="brands")
-    ctx.update(
-        {
-            "brand": brand,
-            "products": products,
-            "total": total,
-            "page": page,
-            "total_pages": total_pages,
-            "sort": sort,
-            "seo_title": f"{brand.name} AI Products | Apna Market",
-        }
-    )
-    return _render_customer_page(request, "customer/brand_detail.html", ctx, customer=customer)
-
-
-@router.get("/our-brand", response_class=HTMLResponse)
-def customer_our_brand_page(
-    request: Request,
-    db: Session = Depends(get_db),
-    customer: User | None = Depends(get_current_customer_optional),
-):
-    brands, brand_counts = list_public_brands(db, own_only=True)
-    own_products, own_total = search_products(db, product_origin="own_brand", page_size=24)
-    own_launches, launch_counts = list_public_launches(db, own_only=True, limit=12)
-    ctx = _base_context(request, db, customer, active_nav="our_brand")
-    ctx.update(
-        {
-            "own_brands": brands,
-            "brand_counts": brand_counts,
-            "own_products": own_products,
-            "own_total": own_total,
-            "own_launches": own_launches,
-            "launch_counts": launch_counts,
-            "seo_title": "Our Own AI Brand — Innovation & Hardware | Apna Market",
-        }
-    )
-    return _render_customer_page(request, "customer/our_brand.html", ctx, customer=customer)
 
 
 @router.get("/innovation-lab", response_class=HTMLResponse)
@@ -726,7 +562,7 @@ def customer_innovation_lab_page(
         {
             "launches": launches,
             "launch_counts": launch_counts,
-            "seo_title": "AI Innovation Lab — Upcoming Gadgets & Prototypes | Apna Market",
+            "seo_title": "AI Innovation Lab — Upcoming Gadgets & Prototypes | NEXORA",
         }
     )
     return _render_customer_page(request, "customer/innovation_lab.html", ctx, customer=customer)
@@ -824,14 +660,12 @@ def customer_ai_assistant_page(
     customer: User | None = Depends(get_current_customer_optional),
 ):
     categories = get_active_categories(db)
-    brands, _ = list_public_brands(db)
     ctx = _base_context(request, db, customer, active_nav="ai_assistant")
     ctx.update(
         {
             "initial_query": q or "",
             "categories": categories,
-            "brands": brands,
-            "seo_title": "AI Gadget Recommendation Assistant | Apna Market",
+            "seo_title": "AI Gadget Recommendation Assistant | NEXORA",
         }
     )
     return _render_customer_page(request, "customer/ai_assistant.html", ctx, customer=customer)
@@ -842,12 +676,9 @@ def customer_login_page(
     request: Request,
     db: Session = Depends(get_db),
     customer: User | None = Depends(get_current_customer_optional),
-    shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
 ):
     if customer:
         return _redirect_customer("/", request=request, customer=customer)
-    if shopkeeper:
-        return _redirect_customer("/shopkeeper/dashboard", request=request, customer=None)
     ctx = _base_context(request, db, None, auth_page_role="guest")
     return _render_customer_page(request, "customer/login.html", ctx, customer=None)
 
@@ -857,12 +688,9 @@ def customer_register_page(
     request: Request,
     db: Session = Depends(get_db),
     customer: User | None = Depends(get_current_customer_optional),
-    shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
 ):
     if customer:
         return _redirect_customer("/", request=request, customer=customer)
-    if shopkeeper:
-        return _redirect_customer("/shopkeeper/dashboard", request=request, customer=None)
     ctx = _base_context(request, db, None, auth_page_role="guest")
     return _render_customer_page(request, "customer/register.html", ctx, customer=None)
 
@@ -873,12 +701,9 @@ def customer_verify_email_page(
     email: str | None = Query(default=None),
     db: Session = Depends(get_db),
     customer: User | None = Depends(get_current_customer_optional),
-    shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
 ):
     if customer and customer.is_email_verified:
         return _redirect_customer("/", request=request, customer=customer)
-    if not customer and shopkeeper:
-        return _redirect_customer("/shopkeeper/dashboard", request=request, customer=None)
     ctx = _base_context(
         request,
         db,
@@ -894,12 +719,9 @@ def customer_forgot_password_page(
     request: Request,
     db: Session = Depends(get_db),
     customer: User | None = Depends(get_current_customer_optional),
-    shopkeeper: Shopkeeper | None = Depends(get_current_shopkeeper_optional),
 ):
     if customer:
         return _redirect_customer("/", request=request, customer=customer)
-    if shopkeeper:
-        return _redirect_customer("/shopkeeper/dashboard", request=request, customer=None)
     ctx = _base_context(request, db, None, auth_page_role="guest")
     return _render_customer_page(request, "customer/forgot_password.html", ctx, customer=None)
 

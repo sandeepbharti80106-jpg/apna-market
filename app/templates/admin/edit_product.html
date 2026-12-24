@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% block title %}Edit Product — Apna Market Admin{% endblock %}
+{% block title %}Edit Product — NEXORA Admin{% endblock %}
 {% block page_heading %}Edit Product: {{ product.name }}{% endblock %}
 
 {% block content %}
@@ -9,41 +9,16 @@
     <div id="edit-prod-alert" class="alert" style="display:none;"></div>
     <form id="edit-product-form">
       <div class="form-field"><label>Name</label><input id="ep-name" class="form-control" value="{{ product.name }}" required></div>
-      <div class="form-field">
-        <label>Category</label>
-        <select id="ep-cat" class="form-control">
-          {% for cat in categories %}
-          <option value="{{ cat.id }}" {% if cat.id == product.category_id %}selected{% endif %}>{{ cat.name }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="form-field">
-        <label>Brand (Optional)</label>
-        <select id="ep-brand" class="form-control">
-          <option value="">-- Unbranded / Generic --</option>
-          {% for b in brands %}
-          <option value="{{ b.id }}" {% if product.brand_id == b.id %}selected{% endif %}>{{ b.name }}{% if b.is_own_brand %} (Own Brand){% endif %}</option>
-          {% endfor %}
-        </select>
-      </div>
       <div class="form-grid-2">
         <div class="form-field">
-          <label>Product Origin</label>
-          <select id="ep-origin" class="form-control">
-            <option value="third_party" {% if product.product_origin != 'own_brand' %}selected{% endif %}>Third-Party Brand</option>
-            <option value="own_brand" {% if product.product_origin == 'own_brand' %}selected{% endif %}>Own Brand</option>
+          <label>Category</label>
+          <select id="ep-cat" class="form-control">
+            {% for cat in categories %}
+            <option value="{{ cat.id }}" {% if cat.id == product.category_id %}selected{% endif %}>{{ cat.name }}</option>
+            {% endfor %}
           </select>
         </div>
         <div class="form-field"><label>Warranty (Months)</label><input id="ep-warranty" type="number" min="0" max="120" class="form-control" value="{{ product.warranty_months or 0 }}"></div>
-      </div>
-      <div class="form-field">
-        <label>Assigned Shop / Store (Optional)</label>
-        <select id="ep-shop" class="form-control">
-          <option value="">-- No Specific Shop --</option>
-          {% for shop in shops %}
-          <option value="{{ shop.id }}" {% if product.shop_id == shop.id %}selected{% endif %}>{{ shop.name }} ({{ shop.category.name if shop.category else '' }})</option>
-          {% endfor %}
-        </select>
       </div>
       <div class="form-grid-2">
         <div class="form-field"><label>Original Price (₹)</label><input id="ep-orig" type="number" step="0.01" class="form-control" value="{{ product.original_price }}" required></div>
@@ -201,9 +176,7 @@ document.getElementById("edit-product-form").addEventListener("submit", async fu
       body: JSON.stringify({
         name: document.getElementById("ep-name").value,
         category_id: Number(document.getElementById("ep-cat").value),
-        shop_id: document.getElementById("ep-shop").value ? Number(document.getElementById("ep-shop").value) : null,
-        brand_id: document.getElementById("ep-brand").value ? Number(document.getElementById("ep-brand").value) : null,
-        product_origin: document.getElementById("ep-origin").value,
+        product_origin: "own_brand",
         product_type: document.getElementById("ep-type").value || null,
         warranty_months: Number(document.getElementById("ep-warranty").value || 0),
         original_price: document.getElementById("ep-orig").value,

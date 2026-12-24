@@ -1,5 +1,5 @@
 {% extends "customer/base.html" %}
-{% block title %}AI Gadget Recommendation Assistant — Apna Market{% endblock %}
+{% block title %}AI Gadget Recommendation Assistant — NEXORA{% endblock %}
 
 {% block content %}
 <section class="ai-hero-stage">
@@ -39,7 +39,6 @@
       </div>
     </div>
     <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
-      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="ai-own-only"> Prefer Apna Market Own Brand</label>
       <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="ai-stock-only" checked> In Stock Only</label>
       <button type="submit" id="ai-submit-btn" class="btn btn-primary">Find Best AI Gadgets →</button>
     </div>
@@ -82,7 +81,7 @@
             query: qInput.value.trim(),
             max_budget: budgetVal ? Number(budgetVal) : null,
             category_id: catVal ? Number(catVal) : null,
-            prefer_own_brand: document.getElementById("ai-own-only").checked,
+            prefer_own_brand: false,
             in_stock_only: document.getElementById("ai-stock-only").checked,
           }),
         });

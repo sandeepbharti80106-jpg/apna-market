@@ -95,8 +95,8 @@ def _create_approved_shopkeeper(
 def test_default_registration_root_role_redirects_and_tabs(
     client: TestClient, admin_account
 ) -> None:
-    """Unauthenticated '/' renders Customer Registration with tabs; logged-in roles redirect appropriately."""
-    # 1. Unauthenticated visitor on '/' redirects cleanly to /login (NOT shopping homepage)
+    """Unauthenticated '/' redirects to /login; logged-in customers see clean single-vendor NEXORA homepage."""
+    # 1. Unauthenticated visitor on '/' redirects cleanly to /login
     guest_root = client.get("/", follow_redirects=False)
     assert guest_root.status_code == 302
     assert guest_root.headers["location"] == "/login"
@@ -105,45 +105,31 @@ def test_default_registration_root_role_redirects_and_tabs(
     assert login_page.status_code == 200
     html = login_page.text
     assert "Welcome Back" in html
-    assert 'href="/shopkeeper/login"' in html
+    assert "NEXORA ACCOUNT" in html
+    assert 'href="/shopkeeper/login"' not in html
     assert 'href="/register"' in html
     assert 'id="shop-by-category"' not in html
 
-    # 2. Approved shopkeeper logging in sees Dashboard, and '/', '/register', '/login' redirect to /shopkeeper/dashboard
-    admin_hdrs = _admin_headers(client)
-    _create_approved_shopkeeper(client, admin_hdrs)
-    client.cookies.delete("am_admin_token")
-    client.cookies.delete("am_admin_refresh")
+    # Legacy shopkeeper routes are decommissioned (404)
+    for gone in ("/shopkeeper/register", "/shopkeeper/login", "/shopkeeper/dashboard"):
+        assert client.get(gone, follow_redirects=False).status_code == 404
 
-    for path in ("/", "/register", "/login", "/shopkeeper/register", "/shopkeeper/login"):
-        r = client.get(path, follow_redirects=False)
-        assert r.status_code == 302, f"Expected redirect on {path}, got {r.status_code}"
-        assert r.headers["location"] == "/shopkeeper/dashboard"
-
-    # Shopkeeper logout clears session & points back to /login
-    sk_csrf = client.cookies.get(CSRF_COOKIE_NAME)
-    sk_out = client.post("/api/shopkeeper/auth/logout", headers={"X-CSRF-Token": sk_csrf})
-    assert sk_out.status_code == 200
-    assert sk_out.json()["redirect_url"] == "/login"
-    after_sk_out = client.get("/", follow_redirects=False)
-    assert after_sk_out.status_code == 302 and after_sk_out.headers["location"] == "/login"
-
-    # 3. Logged-in Customer sees shopping homepage on '/', and guest/auth pages redirect to '/'
+    # 2. Logged-in Customer sees shopping homepage on '/', and guest/auth pages redirect to '/'
     client.cookies.clear()
     _create_verified_customer(client)
 
     home_resp = client.get("/", follow_redirects=False)
     assert home_resp.status_code == 200
-    assert 'id="shop-by-store"' in home_resp.text
-    assert 'id="more-shops-link"' in home_resp.text
-    assert "Create Customer Account" not in home_resp.text
+    assert 'id="featured-catalog-showcase"' in home_resp.text
+    assert 'id="shop-by-store"' not in home_resp.text
+    assert "Create NEXORA Account" not in home_resp.text
 
-    for auth_only in ("/register", "/login", "/forgot-password", "/shopkeeper/register", "/shopkeeper/login"):
+    for auth_only in ("/register", "/login", "/forgot-password"):
         r = client.get(auth_only, follow_redirects=False)
         assert r.status_code == 302, f"Expected redirect for customer on {auth_only}"
         assert r.headers["location"] == "/"
 
-    # 4. Admin login remains independent & accessible
+    # 3. Admin login remains independent & accessible
     admin_page = client.get("/admin/login")
     assert admin_page.status_code == 200
     assert client.post(
@@ -193,7 +179,7 @@ def test_persistent_httponly_sessions_auto_refresh_rotation_and_revocation(
     assert rotated_refresh and rotated_refresh != refresh_cookie_val
 
     # Navigating '/' after browser reopen still shows homepage, never registration
-    assert 'id="shop-by-store"' in client.get("/").text
+    assert 'id="featured-catalog-showcase"' in client.get("/").text
 
     # Logout revokes DB session, clears cookies, redirects to '/login', and invalidates old Bearer & refresh tokens
     csrf_now = client.cookies.get(CSRF_COOKIE_NAME)
@@ -227,140 +213,107 @@ def test_persistent_httponly_sessions_auto_refresh_rotation_and_revocation(
     assert client.post("/api/auth/refresh", json={"refresh_token": r_tok_1}).status_code == 401
     assert client.post("/api/auth/refresh", json={"refresh_token": r_tok_2}).status_code == 401
 
-    # Shopkeeper persistent refresh across restart + immediate revocation upon Admin suspension
-    client.cookies.clear()
-    admin_hdrs = _admin_headers(client)
-    sk_info = _create_approved_shopkeeper(
-        client, admin_hdrs, email="persist-sk@example.com", mobile="9877700013", business_name="Persist Mart"
-    )
-    sk_refresh = client.cookies.get(SHOPKEEPER_REFRESH_COOKIE_NAME)
-    sk_access = sk_info["login"]["access_token"]
-    assert sk_refresh
-    # Simulate expired shopkeeper access cookie with valid persistent refresh cookie
-    client.cookies.delete(SHOPKEEPER_COOKIE_NAME)
-    client.cookies.set(
-        SHOPKEEPER_COOKIE_NAME,
-        create_access_token("999999", "shopkeeper", expires_minutes=-5),
-        domain="testserver.local",
-    )
-    assert client.get("/shopkeeper/dashboard", follow_redirects=False).status_code == 200
-    assert client.get("/api/shopkeeper/auth/session").json() == {"authenticated": True}
-
-    # Admin suspends shopkeeper -> immediate revocation blocks both Bearer JWT and refresh token!
-    assert client.patch(f"/api/admin/shopkeepers/{sk_info['id']}/suspend", headers=admin_hdrs).status_code == 200
-    assert client.get("/api/shopkeeper/shops", headers={"Authorization": f"Bearer {sk_access}"}).status_code == 403
-    assert client.post("/api/shopkeeper/auth/refresh", json={"refresh_token": sk_refresh}).status_code == 401
-
 
 def test_compact_homepage_shop_by_store_and_full_shops_directory(
     client: TestClient, db_session: Session, admin_account
 ) -> None:
-    """Verify homepage displays max 2 compact cards + More Shops link, and /shops renders full filterable grid."""
+    """Verify flagship Product Detail Page (Warranty, Help & Manuals, pincode delivery estimator, Information coming soon) & clean single-vendor homepage."""
     admin_hdrs = _admin_headers(client)
-    cat_veg = Category(name="Vegetables", slug="veg-p15", display_order=1, is_active=True)
-    cat_hw = Category(name="Hardware", slug="hw-p15", display_order=2, is_active=True)
-    db_session.add_all([cat_veg, cat_hw])
+    cat_ai = Category(name="Smart Audio", slug="smart-audio-p15", display_order=1, is_active=True)
+    db_session.add(cat_ai)
     db_session.commit()
-    db_session.refresh(cat_veg)
-    db_session.refresh(cat_hw)
+    db_session.refresh(cat_ai)
 
-    created_shop_names = [
-        ("Alpha Sabzi Kendra", cat_veg.id, True),
-        ("Beta Electricals", cat_hw.id, True),
-        ("Gamma Organic Farm", cat_veg.id, True),
-        ("Delta Plumbing Depot", cat_hw.id, True),
-        ("Epsilon Village Kirana", cat_veg.id, True),
-        ("Hidden Inactive Store", cat_hw.id, False),
-    ]
-    for idx, (s_name, cid, active) in enumerate(created_shop_names):
-        sh = Shop(
-            name=s_name,
-            slug=f"p15-shop-{idx}",
-            description=f"{s_name} quality local goods",
-            category_id=cid,
-            approval_status="approved",
-            is_active=active,
-        )
-        db_session.add(sh)
-        db_session.flush()
-        db_session.add(
-            Product(
-                category_id=cid,
-                shop_id=sh.id,
-                name=f"{s_name} Product",
-                slug=f"p15-prod-{idx}",
-                sku=f"P15-SKU-{idx}",
-                original_price=Decimal("200.00"),
-                discounted_price=Decimal("150.00"),
-                stock_quantity=10,
-                is_active=True,
-            )
-        )
-    db_session.commit()
+    # Product 1: with explicit Warranty & Help & Manuals data
+    p_full = client.post(
+        "/api/admin/products",
+        json={
+            "category_id": cat_ai.id,
+            "name": "NEXORA Aura Earbuds",
+            "original_price": "3999.00",
+            "discounted_price": "2499.00",
+            "stock_quantity": 15,
+            "warranty_months": 24,
+            "manual_url": "https://nexora.example.com/aura-manual.pdf",
+            "setup_guide": "Charge case for 20 min and open lid near phone.",
+            "shipping_details": "Insured dispatch within 24 hours",
+            "is_featured": True,
+            "specifications": [
+                {"spec_group": "Warranty", "spec_key": "Warranty Type", "spec_value": "Doorstep Replacement", "display_order": 0},
+                {"spec_group": "Warranty", "spec_key": "Warranty Coverage", "spec_value": "Battery & ANC drivers", "display_order": 1},
+                {"spec_group": "Warranty", "spec_key": "Warranty Exclusions", "spec_value": "Water immersion", "display_order": 2},
+                {"spec_group": "Help", "spec_key": "Troubleshooting", "spec_value": "Hold both buds 8s to reset pairing.", "display_order": 3},
+            ],
+        },
+        headers=admin_hdrs,
+    ).json()
 
-    # Log in customer to access homepage
+    # Product 2: minimal fields -> missing Warranty Type/Exclusions/Manual display 'Information coming soon'
+    p_min = client.post(
+        "/api/admin/products",
+        json={
+            "category_id": cat_ai.id,
+            "name": "NEXORA Desk Hub Mini",
+            "original_price": "1999.00",
+            "discounted_price": "1499.00",
+            "stock_quantity": 8,
+            "warranty_months": 0,
+        },
+        headers=admin_hdrs,
+    ).json()
+
     client.cookies.clear()
-    _create_verified_customer(
-        client, email="shops-viewer@example.com", mobile="9877700022"
-    )
+    _create_verified_customer(client, email="pdp-viewer@example.com", mobile="9877700022")
 
-    # 1. Homepage displays strictly 2 compact shop cards + visible More Shops button
+    # Homepage clean of removed hero sections and marketplace shops
     home = client.get("/")
     assert home.status_code == 200
-    html = home.text
-    assert html.count('class="shop-compact-card"') == 2
-    assert 'class="shop-tile"' not in html
-    assert 'id="more-shops-link"' in html
-    assert 'href="/shops"' in html
-    assert "More Shops" in html
-    assert "Alpha Sabzi Kendra" in html
-    assert "Beta Electricals" in html
-    assert "Gamma Organic Farm" not in html
-    assert "Hidden Inactive Store" not in html
+    assert "Your Chitegaon Market Is Now Online" not in home.text
+    assert "Next-Gen AI Products & Smart Gadgets" not in home.text
+    assert 'id="shop-by-store"' not in home.text
+    assert 'id="featured-catalog-showcase"' in home.text
+    assert client.get("/shops").status_code == 404
 
-    # 2. Clicking More Shops (/shops) opens full listing with all 5 active shops, 2-col mobile CSS, filters & search
-    all_res = client.get("/shops")
-    assert all_res.status_code == 200
-    all_html = all_res.text
-    assert all_html.count('class="shop-tile"') == 5
-    for name in ("Alpha Sabzi Kendra", "Beta Electricals", "Gamma Organic Farm", "Delta Plumbing Depot", "Epsilon Village Kirana"):
-        assert name in all_html
-    assert "Hidden Inactive Store" not in all_html
-    assert "Visit Shop" in all_html
-    assert "5 shop(s) available" in all_html
+    # Full PDP checks
+    pdp_full = client.get(f"/products/{p_full['id']}").text
+    assert "Sold by NEXORA" in pdp_full
+    assert "See Other Sellers" not in pdp_full
+    assert "Product Highlights" in pdp_full
+    assert "Specifications" in pdp_full
+    assert "Warranty" in pdp_full
+    assert "Help &amp; Manuals" in pdp_full
+    assert "All Details" in pdp_full
+    assert "24 Months Manufacturer Warranty" in pdp_full
+    assert "Doorstep Replacement" in pdp_full
+    assert "Battery &amp; ANC drivers" in pdp_full
+    assert "Water immersion" in pdp_full
+    assert "Download PDF Manual" in pdp_full
+    assert "Charge case for 20 min and open lid near phone." in pdp_full
+    assert "Hold both buds 8s to reset pairing." in pdp_full
+    assert f'/support?product_id={p_full["id"]}' in pdp_full
+    assert 'href="/warranty"' in pdp_full
 
-    # Category filtering on /shops
-    hw_res = client.get(f"/shops?category_id={cat_hw.id}")
-    assert hw_res.status_code == 200
-    assert hw_res.text.count('class="shop-tile"') == 2
-    assert "Beta Electricals" in hw_res.text
-    assert "Delta Plumbing Depot" in hw_res.text
-    assert "Hidden Inactive Store" not in hw_res.text
-    assert "Alpha Sabzi Kendra" not in hw_res.text
+    # Missing manual/warranty policy falls back truthfully to 'Information coming soon'
+    pdp_min = client.get(f"/products/{p_min['id']}").text
+    assert "Information coming soon" in pdp_min
 
-    # Search filtering on /shops
-    search_res = client.get("/shops?q=Organic")
-    assert search_res.status_code == 200
-    assert search_res.text.count('class="shop-tile"') == 1
-    assert "Gamma Organic Farm" in search_res.text
+    # Real shipping-backed Pincode Delivery Estimator API
+    bad_pin = client.get(f"/api/products/{p_full['id']}/delivery-estimate?pincode=00123")
+    assert bad_pin.status_code == 422
+    ok_pin = client.get(f"/api/products/{p_full['id']}/delivery-estimate?pincode=411001")
+    assert ok_pin.status_code == 200
+    pin_data = ok_pin.json()
+    assert pin_data["pincode"] == "411001"
+    assert pin_data["qualifies_standalone"] is True
+    assert Decimal(pin_data["shipping_charge"]) == Decimal("39.00")
+    assert "Insured dispatch" in pin_data["dispatch_info"]
 
-    # Responsive CSS contains both compact homepage styles and 2/3/4+ column full directory grid
+    # Responsive CSS preserves gallery-first mobile PDP + two-column tablet/desktop grid
     css = client.get("/static/customer/css/storefront.css").text
-    assert ".shop-showcase-compact" in css
-    assert ".shops-compact-row" in css
-    assert "repeat(2, minmax(0, 1fr))" in css
-    assert "repeat(3, minmax(0, 1fr))" in css
-    assert "repeat(auto-fill, minmax(210px, 1fr))" in css
+    assert ".pdp-shell" in css
+    assert ".pdp-cta-mobile" in css
+    assert ".pdp-panel-toggle" in css
 
-    # Multilingual UI switches compact homepage More Shops & /shops cleanly
-    client.post("/api/language", json={"language": "hi"})
-    assert "और दुकानें देखें →" in client.get("/").text
-    hi_shops = client.get("/shops").text
-    assert "सभी स्वीकृत दुकानें" in hi_shops
-    client.post("/api/language", json={"language": "mr"})
-    assert "आणखी दुकाने पहा →" in client.get("/").text
-    assert "सर्व मान्यताप्राप्त दुकाने" in client.get("/shops").text
-    client.post("/api/language", json={"language": "en"})
 
 
 def test_alembic_user_sessions_migration_preserves_existing_data(

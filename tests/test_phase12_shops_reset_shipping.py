@@ -98,93 +98,33 @@ def _add_to_cart_exact(
 def test_dynamic_shops_crud_storefront_isolation_safe_delete_and_i18n(
     client: TestClient, db_session: Session, admin_account, tmp_path: Path, monkeypatch
 ) -> None:
-    """Verify full Admin Shop CRUD, Category/Shop pages, isolation, safe delete preserving orders, and EN/HI/MR i18n."""
-    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path / "uploads"))
-
-    # Create two categories
-    cat_veg = Category(name="Vegetables", slug="vegetables", display_order=1, is_active=True)
+    """Verify single-vendor NEXORA removes /shops & /admin/shops while preserving categories, products, orders & i18n."""
+    cat_veg = Category(name="Smart Sensors", slug="smart-sensors", display_order=1, is_active=True)
     cat_hw = Category(name="Hardware", slug="hardware", display_order=2, is_active=True)
     db_session.add_all([cat_veg, cat_hw])
     db_session.commit()
 
-    # Customer cannot create/edit/delete admin shops
     cust = _register_customer(client)
+    admin_headers = _login_admin(client)
 
-    # Authenticated customer sees compact Shop by Store empty state + More Shops link above Shop by Category
-    home_empty = client.get("/")
-    assert home_empty.status_code == 200
-    assert "Shop by Store" in home_empty.text
-    assert "More Shops" in home_empty.text
-    assert "No Shops Available" in home_empty.text
-    assert home_empty.text.index('id="shop-by-store"') < home_empty.text.index('id="shop-by-category"')
+    # Single-vendor NEXORA: /shops & /admin/shops routes are disabled (404) and #shop-by-store absent from /
+    assert client.get("/shops").status_code == 404
+    assert client.get("/admin/shops").status_code == 404
     assert (
         client.post(
             "/api/admin/shops",
-            json={"name": "Unauthorized Shop", "category_id": cat_veg.id},
-            headers=cust["headers"],
+            json={"name": "Disabled Shop", "category_id": cat_veg.id},
+            headers=admin_headers,
         ).status_code
-        == 403
+        == 404
     )
-    assert client.get("/admin/shops").status_code == 403
 
-    # Admin logs in and creates shops across categories
-    admin_headers = _login_admin(client)
-    s1_res = client.post(
-        "/api/admin/shops",
-        json={
-            "name": "Fresh Vegetable Shop",
-            "slug": "fresh-vegetable-shop",
-            "description": "Farm fresh greens harvested every morning.",
-            "category_id": cat_veg.id,
-            "is_active": True,
-        },
-        headers=admin_headers,
-    )
-    assert s1_res.status_code == 201
-    s1_id = s1_res.json()["id"]
-
-    # Upload shop logo
-    logo_res = client.post(
-        f"/api/admin/shops/{s1_id}/logo",
-        files={"file": ("logo.png", _make_png_bytes((22, 163, 74)), "image/png")},
-        headers=admin_headers,
-    )
-    assert logo_res.status_code == 200
-    assert logo_res.json()["logo_url"].startswith("/uploads/shops/")
-
-    s2_res = client.post(
-        "/api/admin/shops",
-        json={
-            "name": "Electrical Hardware Shop",
-            "description": "Switches, wires & power tools.",
-            "category_id": cat_hw.id,
-            "is_active": True,
-        },
-        headers=admin_headers,
-    )
-    assert s2_res.status_code == 201
-    s2_id = s2_res.json()["id"]
-
-    s3_res = client.post(
-        "/api/admin/shops",
-        json={
-            "name": "Hidden Draft Store",
-            "description": "Not live yet.",
-            "category_id": cat_veg.id,
-            "is_active": False,
-        },
-        headers=admin_headers,
-    )
-    assert s3_res.status_code == 201
-    s3_id = s3_res.json()["id"]
-
-    # Create products assigned strictly to respective shops via Admin API
+    # Create single-vendor NEXORA products via Admin API
     p_veg = client.post(
         "/api/admin/products",
         json={
             "category_id": cat_veg.id,
-            "shop_id": s1_id,
-            "name": "Organic Spinach Bunch",
+            "name": "NEXORA Motion Sensor Node",
             "original_price": "150.00",
             "discounted_price": "120.00",
             "stock_quantity": 20,
@@ -193,149 +133,34 @@ def test_dynamic_shops_crud_storefront_isolation_safe_delete_and_i18n(
         headers=admin_headers,
     )
     assert p_veg.status_code == 201
-    p_veg_id = p_veg.json()["id"]
-    assert p_veg.json()["shop_id"] == s1_id
-    assert p_veg.json()["shop_name"] == "Fresh Vegetable Shop"
+    assert p_veg.json()["shop_id"] is None
+    assert p_veg.json()["display_brand_name"] == "NEXORA"
 
-    p_hw = client.post(
-        "/api/admin/products",
-        json={
-            "category_id": cat_hw.id,
-            "shop_id": s2_id,
-            "name": "LED Tester Screwdriver",
-            "original_price": "200.00",
-            "discounted_price": "160.00",
-            "stock_quantity": 10,
-            "is_active": True,
-        },
-        headers=admin_headers,
-    )
-    assert p_hw.status_code == 201
-
-    p_hidden_shop = client.post(
-        "/api/admin/products",
-        json={
-            "category_id": cat_veg.id,
-            "shop_id": s3_id,
-            "name": "Secret Farm Onion",
-            "original_price": "100.00",
-            "discounted_price": "80.00",
-            "stock_quantity": 15,
-            "is_active": True,
-        },
-        headers=admin_headers,
-    )
-    assert p_hidden_shop.status_code == 201
-
-    # Homepage displays compact Shop by Store (max 2 cards + More Shops) above Shop by Category
     home_html = client.get("/").text
-    assert "Fresh Vegetable Shop" in home_html
-    assert "Electrical Hardware Shop" in home_html
-    assert "Hidden Draft Store" not in home_html
-    assert "Visit Shop" in home_html
-    assert 'class="shop-compact-card"' in home_html
-    assert 'id="more-shops-link"' in home_html
-    assert 'href="/shops"' in home_html
-    assert 'class="category-tile"' in home_html
-    assert home_html.index('id="shop-by-store"') < home_html.index('id="shop-by-category"')
+    assert 'id="shop-by-store"' not in home_html
+    assert 'id="more-shops-link"' not in home_html
+    assert 'id="shop-by-category"' in home_html
 
-    # Full /shops ("More Shops") page renders the full Shop by Store grid and cards
-    all_shops_html = client.get("/shops").text
-    assert "Fresh Vegetable Shop" in all_shops_html
-    assert "Electrical Hardware Shop" in all_shops_html
-    assert "Hidden Draft Store" not in all_shops_html
-    assert 'class="shop-tile"' in all_shops_html
-    assert 'class="category-tile-icon shop-tile-icon"' in all_shops_html
-    assert "shop-visit-btn" in all_shops_html
+    cat_html = client.get(f"/categories/{cat_veg.id}").text
+    assert "NEXORA Motion Sensor Node" in cat_html
+    assert "Sold by NEXORA" in cat_html
+    assert 'id="category-shops-section"' not in cat_html
 
-    css_text = client.get("/static/customer/css/storefront.css").text
-    assert "repeat(auto-fill, minmax(210px, 1fr))" in css_text
-    assert "repeat(3, minmax(0, 1fr))" in css_text
-    assert "repeat(2, minmax(0, 1fr))" in css_text
-
-    # Category page shows only its associated active shops in compact layout (supports search)
-    veg_cat_html = client.get(f"/categories/{cat_veg.id}").text
-    assert "Shops in this Category" in veg_cat_html
-    assert "Fresh Vegetable Shop" in veg_cat_html
-    assert 'class="shop-compact-card"' in veg_cat_html
-    assert "Electrical Hardware Shop" not in veg_cat_html
-    assert "Hidden Draft Store" not in veg_cat_html
-    assert "Secret Farm Onion" not in veg_cat_html
-
-    # Shop detail page isolates products strictly to that shop (accessible by id or slug)
-    shop1_html = client.get(f"/shops/{s1_id}").text
-    assert "Fresh Vegetable Shop" in shop1_html
-    assert "Organic Spinach Bunch" in shop1_html
-    assert "LED Tester Screwdriver" not in shop1_html
-    assert client.get("/shops/fresh-vegetable-shop").status_code == 200
-    assert client.get(f"/shops/{s3_id}").status_code == 404  # inactive shop blocked
-
-    # Toggle active shop off and verify it disappears; toggle back on
-    toggled = client.patch(f"/api/admin/shops/{s2_id}/toggle", headers=admin_headers)
-    assert toggled.status_code == 200 and toggled.json()["is_active"] is False
-    assert "Electrical Hardware Shop" not in client.get("/").text
-    client.patch(f"/api/admin/shops/{s2_id}/toggle", headers=admin_headers)
-    assert "Electrical Hardware Shop" in client.get("/").text
-
-    # Edit shop details
-    upd = client.put(
-        f"/api/admin/shops/{s1_id}",
-        json={"name": "Fresh Greens Mart", "description": "Updated morning harvest daily."},
-        headers=admin_headers,
-    )
-    assert upd.status_code == 200
-    assert upd.json()["name"] == "Fresh Greens Mart"
-
-    # Admin Manage Shops page filtering works
-    admin_shops_html = client.get("/admin/shops?q=Greens&status=active").text
-    assert "Fresh Greens Mart" in admin_shops_html
-    assert "Electrical Hardware Shop" not in admin_shops_html
-
-    # Place an order containing product from Shop 1
-    _add_to_cart_exact(client, cust["headers"], p_veg_id, 1)
+    _add_to_cart_exact(client, cust["headers"], p_veg.json()["id"], 1)
     ord_res = client.post(
         "/api/orders/checkout",
         json={"address_id": cust["address_id"], "payment_method": "cod"},
         headers=cust["headers"],
     )
     assert ord_res.status_code == 201
-    order_id = ord_res.json()["id"]
-    assert ord_res.json()["items"][0]["shop_name"] == "Fresh Greens Mart"
+    assert "Sold by NEXORA" in client.get("/my-orders").text
 
-    # Multilingual UI check (EN / HI / MR) across Shop sections
+    # Multilingual UI still switches cleanly across EN / HI / MR
     client.post("/api/language", json={"language": "hi"})
-    hi_home = client.get("/").text
-    assert "स्टोर के अनुसार खरीदें" in hi_home
-    assert "और दुकानें देखें →" in hi_home
-    assert "दुकान देखें" in hi_home
-    assert "Fresh Greens Mart" in hi_home  # Shop name stays intact
-    hi_shop = client.get(f"/shops/{s1_id}").text
-    assert "दुकान के उत्पाद" in hi_shop
-
+    assert "श्रेणी के अनुसार खरीदें" in client.get("/").text
     client.post("/api/language", json={"language": "mr"})
-    mr_home = client.get("/").text
-    assert "दुकानानुसार खरेदी करा" in mr_home
-    assert "आणखी दुकाने पहा →" in mr_home
-    assert "दुकान पहा" in mr_home
-    mr_cat = client.get(f"/categories/{cat_veg.id}").text
-    assert "या श्रेणीतील दुकाने" in mr_cat
+    assert "श्रेणीनुसार खरेदी करा" in client.get("/").text
     client.post("/api/language", json={"language": "en"})
-
-    # Safe deletion: deleting Fresh Greens Mart detaches product & preserves order + item snapshot
-    del_res = client.delete(f"/api/admin/shops/{s1_id}", headers=admin_headers)
-    assert del_res.status_code == 200
-    assert client.get(f"/shops/{s1_id}").status_code == 404
-
-    db_session.expire_all()
-    prod_after = db_session.query(Product).filter(Product.id == p_veg_id).first()
-    assert prod_after is not None and prod_after.shop_id is None
-    assert prod_after.stock_quantity == 19
-
-    ord_after = db_session.query(Order).filter(Order.id == order_id).first()
-    assert ord_after is not None
-    assert ord_after.items[0].product_name == "Organic Spinach Bunch"
-    assert ord_after.items[0].shop_name == "Fresh Greens Mart"
-    assert "Fresh Greens Mart" in client.get("/my-orders").text
 
 
 def test_secure_sales_data_reset_preserves_non_sales_and_requires_verified_backup(

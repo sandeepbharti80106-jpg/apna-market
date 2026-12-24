@@ -1,11 +1,11 @@
 {% extends "customer/base.html" %}
-{% block title %}{{ seo_title or 'AI Catalog — Apna Market' }}{% endblock %}
+{% block title %}{{ seo_title or 'AI Catalog — NEXORA' }}{% endblock %}
 
 {% block content %}
 <div class="catalog-header">
   <div>
-    <h1 style="margin:0;font-size:1.75rem;">AI Products &amp; Smart Gadgets Catalog</h1>
-    <p style="margin:4px 0 0;color:var(--text-muted);">{{ total }} verified gadget(s) matching your criteria</p>
+    <h1 style="margin:0;font-size:1.75rem;">NEXORA AI Products &amp; Smart Gadgets</h1>
+    <p style="margin:4px 0 0;color:var(--text-muted);">{{ total }} verified NEXORA product(s) matching your criteria</p>
   </div>
   {% if ai_assistant_enabled %}
   <a href="/ai-assistant{% if search_query %}?q={{ search_query }}{% endif %}" class="btn btn-primary btn-sm">Ask AI Recommendation Assistant →</a>
@@ -21,15 +21,6 @@
       </div>
 
       <div class="form-field" style="margin:0;">
-        <label for="cat-origin">Product Origin</label>
-        <select id="cat-origin" name="product_origin" class="form-control">
-          <option value="">All Origins (Own + Partner)</option>
-          <option value="own_brand" {% if selected_origin == 'own_brand' %}selected{% endif %}>Our Own AI Brand</option>
-          <option value="third_party" {% if selected_origin == 'third_party' %}selected{% endif %}>Partner &amp; Third-Party Brands</option>
-        </select>
-      </div>
-
-      <div class="form-field" style="margin:0;">
         <label for="cat-category">Category</label>
         <select id="cat-category" name="category_id" class="form-control">
           <option value="">All Categories</option>
@@ -38,30 +29,6 @@
           {% endfor %}
         </select>
       </div>
-
-      {% if brands %}
-      <div class="form-field" style="margin:0;">
-        <label for="cat-brand">Brand</label>
-        <select id="cat-brand" name="brand_id" class="form-control">
-          <option value="">All Brands</option>
-          {% for b in brands %}
-          <option value="{{ b.id }}" {% if selected_brand_id == b.id %}selected{% endif %}>{{ b.name }}{% if b.is_own_brand %} (Own Brand){% endif %}</option>
-          {% endfor %}
-        </select>
-      </div>
-      {% endif %}
-
-      {% if filter_shops %}
-      <div class="form-field" style="margin:0;">
-        <label for="cat-shop">Vendor Store</label>
-        <select id="cat-shop" name="shop_id" class="form-control">
-          <option value="">All Approved Stores</option>
-          {% for sh in filter_shops %}
-          <option value="{{ sh.id }}" {% if selected_shop_id == sh.id %}selected{% endif %}>{{ sh.name }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      {% endif %}
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <div class="form-field" style="margin:0;">
@@ -115,7 +82,7 @@
     {% if total_pages > 1 %}
     <div class="catalog-pagination" style="margin-top:18px;">
       {% for p in range(1, total_pages + 1) %}
-      <a href="/catalog?page={{ p }}{% if search_query %}&q={{ search_query }}{% endif %}{% if selected_category_id %}&category_id={{ selected_category_id }}{% endif %}{% if selected_brand_id %}&brand_id={{ selected_brand_id }}{% endif %}{% if selected_origin %}&product_origin={{ selected_origin }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}" class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-outline{% endif %}">{{ p }}</a>
+      <a href="/catalog?page={{ p }}{% if search_query %}&q={{ search_query }}{% endif %}{% if selected_category_id %}&category_id={{ selected_category_id }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}" class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-outline{% endif %}">{{ p }}</a>
       {% endfor %}
     </div>
     {% endif %}

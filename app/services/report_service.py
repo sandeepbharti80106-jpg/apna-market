@@ -359,8 +359,8 @@ def get_sales_reports(
         {
             "product_id": r.id,
             "product_name": r.name,
-            "product_origin": r.product_origin,
-            "brand_name": r.brand_name or ("Apna Market" if r.product_origin == "own_brand" else "-"),
+            "product_origin": "own_brand",
+            "brand_name": "NEXORA",
             "category_name": r.category_name,
             "units_sold": int(r.units_sold or 0),
             "revenue": Decimal(str(r.revenue or "0.00")).quantize(Decimal("0.01")),
