@@ -1,8 +1,44 @@
 {% extends "customer/base.html" %}
-{% block title %}{{ t('home.title') }}{% endblock %}
+{% block title %}{{ seo_title or t('home.title') }}{% endblock %}
 {% block i18n_title_key %}home.title{% endblock %}
 
 {% block content %}
+<section class="ai-hero-stage" aria-label="{{ t('ai.hero_title') }}">
+  <div class="ai-hero-content">
+    <span class="ai-hero-pill" data-i18n="ai.hero_badge">{{ t('ai.hero_badge') }}</span>
+    <h1 data-i18n="ai.hero_title">{{ t('ai.hero_title') }}</h1>
+    <p class="ai-hero-subtitle" data-i18n="ai.hero_subtitle">{{ t('ai.hero_subtitle') }}</p>
+    <div class="ai-hero-cta-row">
+      <a href="/catalog" class="btn ai-btn-glow" data-i18n="ai.shop_now">{{ t('ai.shop_now') }}</a>
+      <a href="/innovation-lab" class="btn ai-btn-glass" data-i18n="ai.explore_innovation">{{ t('ai.explore_innovation') }}</a>
+      {% if ai_assistant_enabled %}
+      <a href="/ai-assistant" class="btn ai-btn-glass" data-i18n="ai.ask_ai">{{ t('ai.ask_ai') }}</a>
+      {% endif %}
+      <a href="/our-brand" class="btn ai-btn-glass" data-i18n="ai.nav_our_brand">{{ t('ai.nav_our_brand') }}</a>
+    </div>
+  </div>
+  <div class="ai-hero-visual">
+    <div class="ai-hero-metrics">
+      <div class="ai-hero-metric-card">
+        <strong data-i18n="ai.own_brand_badge">{{ t('ai.own_brand_badge') }}</strong>
+        <span>First-Party Engineered AI Devices &amp; Voice Hubs</span>
+      </div>
+      <div class="ai-hero-metric-card">
+        <strong data-i18n="ai.third_party_badge">{{ t('ai.third_party_badge') }}</strong>
+        <span>Verified Multi-Vendor Smart Hardware Stores</span>
+      </div>
+      <div class="ai-hero-metric-card">
+        <strong data-i18n="ai.nav_warranty">{{ t('ai.nav_warranty') }}</strong>
+        <span>Serial Registration &amp; Claim Tracking</span>
+      </div>
+      <div class="ai-hero-metric-card">
+        <strong data-i18n="ai.nav_compare">{{ t('ai.nav_compare') }}</strong>
+        <span>Side-by-Side Real Specs &amp; AI Capabilities</span>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="banner-carousel" id="banner-carousel" aria-label="{{ t('home.promotional_offers') }}" data-i18n-aria-label="home.promotional_offers">
   <div class="banner-slides">
     {% if banners %}
@@ -14,7 +50,7 @@
           {% if banner.badge_text %}
           <span class="banner-badge" data-i18n-banner="{{ banner.badge_text }}">{{ tb(banner.badge_text) }}</span>
           {% endif %}
-          <h1 data-i18n-banner="{{ banner.title }}">{{ tb(banner.title) }}</h1>
+          <h2 style="margin:0;color:#fff;" data-i18n-banner="{{ banner.title }}">{{ tb(banner.title) }}</h2>
           {% if banner.subtitle %}
           <p data-i18n-banner="{{ banner.subtitle }}">{{ tb(banner.subtitle) }}</p>
           {% endif %}
@@ -23,11 +59,11 @@
       </a>
       {% endfor %}
     {% else %}
-      <a href="#shop-by-category" class="banner-slide">
+      <a href="/catalog" class="banner-slide">
         <img src="/static/customer/images/banner-placeholder.svg" alt="{{ t('home.banner_alt') }}" data-i18n-alt="home.banner_alt">
         <div class="banner-overlay">
           <span class="banner-badge" data-i18n="home.banner_badge">{{ t('home.banner_badge') }}</span>
-          <h1 data-i18n="home.banner_title">{{ t('home.banner_title') }}</h1>
+          <h2 style="margin:0;color:#fff;" data-i18n="home.banner_title">{{ t('home.banner_title') }}</h2>
           <p data-i18n="home.banner_subtitle">{{ t('home.banner_subtitle') }}</p>
           <span class="btn btn-accent btn-sm" style="align-self:flex-start;" data-i18n="home.shop_by_category_cta">{{ t('home.shop_by_category_cta') }}</span>
         </div>
@@ -80,91 +116,313 @@
     {% for section in category_sections %}
     {% set cat = section.category %}
     {% set visual = get_category_visual(cat.name, cat.slug, loop.index0) %}
+    {% set cat_count = section.total_count|default(0) %}
     <a href="/categories/{{ cat.id }}" class="category-tile" id="category-{{ cat.slug }}">
       <div class="category-tile-icon" style="background: {{ visual.bg }}; box-shadow: 0 12px 24px -8px {{ visual.shadow }};">
         {% if cat.display_image_url %}
-        <img src="{{ cat.display_image_url }}" alt="{{ tc(cat.name) }}" loading="lazy" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
-        {% elif visual.icon == 'grocery' %}
-        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
-          <path d="M12 16h8l6 24h22l5-16H22" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="rgba(255,255,255,0.22)"/>
-          <line x1="28" y1="24" x2="29" y2="40" stroke="rgba(255,255,255,0.85)" stroke-width="2.5" stroke-linecap="round"/>
-          <line x1="36" y1="24" x2="36" y2="40" stroke="rgba(255,255,255,0.85)" stroke-width="2.5" stroke-linecap="round"/>
-          <line x1="44" y1="24" x2="43" y2="40" stroke="rgba(255,255,255,0.85)" stroke-width="2.5" stroke-linecap="round"/>
-          <circle cx="28" cy="48" r="4" fill="#e2e8f0" stroke="#ffffff" stroke-width="2"/>
-          <circle cx="46" cy="48" r="4" fill="#e2e8f0" stroke="#ffffff" stroke-width="2"/>
-        </svg>
-        {% elif visual.icon == 'hardware' %}
-        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
-          <path d="M41 15a10 10 0 0 0-12.6 12.6L16 40a4.2 4.2 0 1 0 6 6l12.4-12.4A10 10 0 0 0 47 21l-5.2 5.2-4-4L43 17a10 10 0 0 0-2-2z" fill="#ffffff"/>
-          <path d="M22 18l8 8-4 4-8-8 4-4zm17 17l11 11a3 3 0 0 1-4.2 4.2L34.8 39.2 39 35z" fill="rgba(255,255,255,0.82)"/>
-        </svg>
-        {% elif visual.icon == 'gift' %}
-        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
-          <rect x="14" y="26" width="36" height="8" rx="3" fill="#ffffff"/>
-          <rect x="17" y="34" width="30" height="17" rx="3" fill="rgba(255,255,255,0.88)"/>
-          <rect x="29" y="26" width="6" height="25" fill="#fde047"/>
-          <path d="M32 26c-6 0-10-4-10-7.5S25 14 28.5 16c2 1.2 3.5 5 3.5 10zm0 0c6 0 10-4 10-7.5S39 14 35.5 16c-2 1.2-3.5 5-3.5 10z" stroke="#fde047" stroke-width="3.5" fill="rgba(253,224,71,0.35)"/>
-        </svg>
-        {% elif visual.icon == 'dairy' %}
-        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
-          <path d="M20 14h24l-3 36a3 3 0 0 1-3 3H26a3 3 0 0 1-3-3l-3-36z" fill="rgba(255,255,255,0.35)" stroke="#ffffff" stroke-width="3"/>
-          <path d="M22 28h20l-1.8 21a2 2 0 0 1-2 2H25.8a2 2 0 0 1-2-2L22 28z" fill="#ffffff"/>
-        </svg>
-        {% elif visual.icon == 'fruits' %}
-        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
-          <path d="M32 22c-8-3-16 3-16 13 0 9 7 17 12.5 17 2 0 3-.8 3.5-.8s1.5.8 3.5.8c5.5 0 12.5-8 12.5-17 0-10-8-16-16-13z" fill="#ffffff"/>
-          <path d="M32 21c0-5 4-9 9-9 0 5-4 9-9 9z" fill="#a3e635"/>
-          <path d="M32 22v-7" stroke="#fef08a" stroke-width="3" stroke-linecap="round"/>
-        </svg>
-        {% elif visual.icon == 'food' %}
-        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
-          <path d="M14 32h36a18 18 0 0 1-36 0z" fill="#ffffff"/>
-          <rect x="24" y="48" width="16" height="4" rx="2" fill="rgba(255,255,255,0.85)"/>
-          <path d="M22 27c2-5 6-8 10-8s8 3 10 8H22z" fill="#fde047"/>
-        </svg>
-        {% elif visual.icon == 'medical' %}
-        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
-          <g transform="rotate(-45 32 32)">
-            <rect x="14" y="24" width="36" height="16" rx="8" fill="#fde047"/>
-            <path d="M32 24h10a8 8 0 0 1 0 16H32V24z" fill="#ffffff"/>
-          </g>
-        </svg>
-        {% elif visual.icon == 'fashion' %}
-        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
-          <path d="M24 14l4 6h8l4-6 6 5-5 11 7 18H16l7-18-5-11 6-5z" fill="#ffffff"/>
-        </svg>
-        {% elif visual.icon == 'electronics' %}
-        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
-          <rect x="20" y="12" width="24" height="40" rx="5" fill="#1e293b" stroke="#ffffff" stroke-width="3"/>
-          <rect x="25" y="18" width="6" height="6" rx="1.5" fill="#facc15"/>
-          <rect x="33" y="18" width="6" height="6" rx="1.5" fill="#38bdf8"/>
-          <rect x="25" y="27" width="6" height="6" rx="1.5" fill="#fb7185"/>
-          <rect x="33" y="27" width="6" height="6" rx="1.5" fill="#4ade80"/>
-          <circle cx="32" cy="45" r="2.2" fill="#e2e8f0"/>
-        </svg>
+        <img src="{{ cat.display_image_url }}" alt="{{ tc(cat.name) }}" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
+        <span class="category-tile-fallback" style="display:none;">✦</span>
         {% else %}
-        <svg viewBox="0 0 64 64" width="46" height="46" fill="none" aria-hidden="true">
-          <rect x="14" y="14" width="16" height="16" rx="4" fill="#ffffff"/>
-          <rect x="34" y="14" width="16" height="16" rx="4" fill="rgba(255,255,255,0.85)"/>
-          <rect x="14" y="34" width="16" height="16" rx="4" fill="rgba(255,255,255,0.85)"/>
-          <rect x="34" y="34" width="16" height="16" rx="4" fill="#ffffff"/>
-        </svg>
+        <span class="category-tile-fallback">✦</span>
         {% endif %}
       </div>
-      <span class="category-tile-name" data-i18n-category="{{ cat.name }}">{{ tc(cat.name) }}</span>
-      <span
+      <div class="category-tile-title" data-i18n-category="{{ cat.name }}">{{ tc(cat.name) }}</div>
+      <div
         class="category-tile-count"
-        data-i18n="{{ 'home.item_singular' if section.total_count == 1 else 'home.item_plural' }}"
-        data-i18n-prefix="{{ section.total_count }} "
-      >{{ section.total_count }} {{ t('home.item_singular') if section.total_count == 1 else t('home.item_plural') }}</span>
+        data-i18n="{{ 'home.item_singular' if cat_count == 1 else 'home.item_plural' }}"
+        data-i18n-prefix="{{ cat_count }} "
+      >{{ cat_count }} {{ t('home.item_singular') if cat_count == 1 else t('home.item_plural') }}</div>
     </a>
     {% endfor %}
   </div>
 </section>
 {% else %}
-<div class="empty-state">
+<div class="empty-state" style="margin-bottom:24px;">
   <h2 data-i18n="home.coming_soon">{{ t('home.coming_soon') }}</h2>
-  <p data-i18n="home.coming_soon_desc">{{ t('home.coming_soon_desc') }}</p>
+  <p style="color:var(--text-muted);" data-i18n="home.coming_soon_desc">{{ t('home.coming_soon_desc') }}</p>
 </div>
 {% endif %}
+
+{% if own_brand_products %}
+<section class="ai-section" id="own-brand-showcase">
+  <div class="ai-section-head">
+    <div>
+      <h2 data-i18n="ai.own_brand_heading">{{ t('ai.own_brand_heading') }}</h2>
+      <p class="section-subtext">First-party Apna Market engineered AI devices backed by serial warranty protection.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="/our-brand" class="btn btn-outline btn-sm" data-i18n="ai.nav_our_brand">{{ t('ai.nav_our_brand') }}</a>
+      <a href="/catalog?product_origin=own_brand" class="btn btn-primary btn-sm">View Own-Brand →</a>
+    </div>
+  </div>
+  <div class="ai-gadget-grid">
+    {% for item in own_brand_products[:4] %}
+    {% include "customer/_product_card_ai.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if featured_products %}
+<section class="ai-section" id="featured-ai-products">
+  <div class="ai-section-head">
+    <div>
+      <h2 data-i18n="ai.featured_heading">{{ t('ai.featured_heading') }}</h2>
+      <p class="section-subtext">Handpicked intelligent devices ready to upgrade study, home, and productivity.</p>
+    </div>
+    <a href="/catalog" class="btn btn-outline btn-sm" data-i18n="ai.shop_now">{{ t('ai.shop_now') }}</a>
+  </div>
+  <div class="ai-gadget-grid">
+    {% for item in featured_products[:4] %}
+    {% include "customer/_product_card_ai.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if third_party_products %}
+<section class="ai-section" id="third-party-showcase">
+  <div class="ai-section-head">
+    <div>
+      <h2 data-i18n="ai.third_party_heading">{{ t('ai.third_party_heading') }}</h2>
+      <p class="section-subtext">Certified third-party AI gadgets offered by approved marketplace vendors.</p>
+    </div>
+    <a href="/catalog?product_origin=third_party" class="btn btn-outline btn-sm">Explore Partner Brands →</a>
+  </div>
+  <div class="ai-gadget-grid">
+    {% for item in third_party_products[:4] %}
+    {% include "customer/_product_card_ai.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if best_sellers %}
+<section class="ai-section" id="best-sellers-showcase">
+  <div class="ai-section-head">
+    <div>
+      <h2 data-i18n="ai.best_sellers_heading">{{ t('ai.best_sellers_heading') }}</h2>
+      <p class="section-subtext">Top-performing smart hardware chosen by Apna Market buyers.</p>
+    </div>
+    <a href="/catalog?best_sellers=true" class="btn btn-outline btn-sm">See Best Sellers →</a>
+  </div>
+  <div class="ai-gadget-grid">
+    {% for item in best_sellers[:4] %}
+    {% include "customer/_product_card_ai.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if new_arrivals %}
+<section class="ai-section" id="new-arrivals-showcase">
+  <div class="ai-section-head">
+    <div>
+      <h2 data-i18n="ai.new_arrivals_heading">{{ t('ai.new_arrivals_heading') }}</h2>
+      <p class="section-subtext">Freshly launched AI gadgets and hardware drops.</p>
+    </div>
+    <a href="/catalog?new_arrivals=true" class="btn btn-outline btn-sm">Browse New Drops →</a>
+  </div>
+  <div class="ai-gadget-grid">
+    {% for item in new_arrivals[:4] %}
+    {% include "customer/_product_card_ai.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if deals_products %}
+<section class="ai-section" id="deals-showcase">
+  <div class="ai-section-head">
+    <div>
+      <h2 data-i18n="ai.deals_heading">{{ t('ai.deals_heading') }}</h2>
+      <p class="section-subtext">Limited-time savings on genuine smart electronics.</p>
+    </div>
+    <a href="/catalog?deals=true" class="btn btn-accent btn-sm">All Active Deals →</a>
+  </div>
+  <div class="ai-gadget-grid">
+    {% for item in deals_products[:4] %}
+    {% include "customer/_product_card_ai.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if upcoming_launches %}
+<section class="ai-section ai-section-dark" id="innovation-lab-preview">
+  <div class="ai-section-head">
+    <div>
+      <h2 style="color:#fff;" data-i18n="ai.upcoming_lab_heading">{{ t('ai.upcoming_lab_heading') }}</h2>
+      <p class="section-subtext">Prototype pipeline and upcoming AI releases. Register for launch alerts (non-purchasable concepts).</p>
+    </div>
+    <a href="/innovation-lab" class="btn ai-btn-glow btn-sm" data-i18n="ai.explore_innovation">{{ t('ai.explore_innovation') }}</a>
+  </div>
+  <div class="launch-grid">
+    {% for launch in upcoming_launches[:3] %}
+    <article class="launch-card">
+      <div class="launch-card-media">
+        <img src="{{ launch.display_image_url }}" alt="{{ launch.name }}" loading="lazy" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
+        <span class="launch-status-pill">{{ launch.launch_status|replace('_', ' ') }}</span>
+      </div>
+      <div class="launch-card-body">
+        <h3>{{ launch.name }}</h3>
+        {% if launch.tagline %}<p>{{ launch.tagline }}</p>{% endif %}
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:8px;">
+          <span style="font-size:0.82rem;color:#7dd3fc;">
+            {% if launch.estimated_price %}Est. {{ format_inr(launch.estimated_price) }}{% else %}Upcoming R&amp;D{% endif %}
+          </span>
+          <a href="/innovation-lab#launch-{{ launch.id }}" class="btn ai-btn-glass btn-sm" data-i18n="ai.notify_me">{{ t('ai.notify_me') }}</a>
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="ai-section" id="tools-and-trust">
+  <div class="ai-section-head">
+    <div>
+      <h2 data-i18n="ai.why_choose_heading">{{ t('ai.why_choose_heading') }}</h2>
+      <p class="section-subtext" data-i18n="ai.warranty_support_heading">{{ t('ai.warranty_support_heading') }}</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="/compare" class="btn btn-outline btn-sm" data-i18n="ai.nav_compare">{{ t('ai.nav_compare') }}</a>
+      <a href="/ai-assistant" class="btn btn-primary btn-sm" data-i18n="ai.ask_ai">{{ t('ai.ask_ai') }}</a>
+      <a href="/warranty" class="btn btn-outline btn-sm" data-i18n="ai.register_warranty">{{ t('ai.register_warranty') }}</a>
+    </div>
+  </div>
+  <div class="why-grid">
+    <div class="why-card">
+      <h3>Own-Brand &amp; Certified Partners</h3>
+      <p class="section-subtext">Clear distinction between first-party Apna Market engineering and approved partner brands.</p>
+    </div>
+    <div class="why-card">
+      <h3>Serial Registration &amp; Claims</h3>
+      <p class="section-subtext">Verify hardware authenticity, track warranty coverage expiry, and manage device claims online.</p>
+    </div>
+    <div class="why-card">
+      <h3>Knowledge Base &amp; Smart Search</h3>
+      <p class="section-subtext">Browse troubleshooting manuals, compare up to 4 gadgets, or query the grounded AI advisor.</p>
+    </div>
+  </div>
+</section>
+
+{% if brands %}
+<section class="ai-section" id="brands-showcase">
+  <div class="ai-section-head">
+    <div>
+      <h2 data-i18n="ai.nav_brands">{{ t('ai.nav_brands') }}</h2>
+      <p class="section-subtext">Browse products directly by own brand and trusted hardware makers.</p>
+    </div>
+    <a href="/brands" class="btn btn-outline btn-sm">All Brands →</a>
+  </div>
+  <div class="brand-showcase-grid">
+    {% for brand in brands[:6] %}
+    <a href="/brands/{{ brand.slug }}" class="brand-card">
+      <img src="{{ brand.display_logo_url }}" alt="{{ brand.name }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
+      <div>
+        <strong style="display:block;">{{ brand.name }}</strong>
+        <span style="font-size:0.78rem;color:var(--text-muted);">
+          {{ 'Own Brand' if brand.is_own_brand else 'Partner Brand' }} · {{ brand_counts.get(brand.id, 0) }} items
+        </span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if recent_reviews %}
+<section class="ai-section" id="customer-reviews">
+  <div class="ai-section-head">
+    <div>
+      <h2 data-i18n="ai.reviews_heading">{{ t('ai.reviews_heading') }}</h2>
+      <p class="section-subtext">Authentic product feedback submitted by customers on Apna Market.</p>
+    </div>
+  </div>
+  <div class="reviews-grid">
+    {% for rev in recent_reviews[:3] %}
+    <article class="review-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <strong>{{ rev.user.full_name if rev.user else 'Customer' }}</strong>
+        <span class="ai-rating-chip">★ {{ rev.rating }}/5</span>
+      </div>
+      {% if rev.title %}<strong style="display:block;font-size:0.9rem;margin-bottom:4px;">{{ rev.title }}</strong>{% endif %}
+      <p style="margin:0 0 6px;font-size:0.86rem;color:var(--text-muted);">{{ rev.comment }}</p>
+      {% if rev.product %}
+      <a href="/products/{{ rev.product_id }}" style="font-size:0.8rem;font-weight:700;">{{ rev.product.name }} →</a>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if recently_viewed %}
+<section class="ai-section" id="recently-viewed-showcase">
+  <div class="ai-section-head">
+    <div>
+      <h2 data-i18n="ai.recently_viewed_heading">{{ t('ai.recently_viewed_heading') }}</h2>
+    </div>
+  </div>
+  <div class="ai-gadget-grid">
+    {% for item in recently_viewed[:4] %}
+    {% include "customer/_product_card_ai.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if personalized_products %}
+<section class="ai-section" id="personalized-showcase">
+  <div class="ai-section-head">
+    <div>
+      <h2 data-i18n="ai.personalized_heading">{{ t('ai.personalized_heading') }}</h2>
+      <p class="section-subtext">Based on your browsing history and high-interest catalog items.</p>
+    </div>
+  </div>
+  <div class="ai-gadget-grid">
+    {% for item in personalized_products[:4] %}
+    {% include "customer/_product_card_ai.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="ai-section ai-section-dark" id="newsletter-section">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+    <div>
+      <h2 style="margin:0 0 4px;color:#fff;" data-i18n="ai.newsletter_heading">{{ t('ai.newsletter_heading') }}</h2>
+      <p class="section-subtext">Subscribe for new own-brand AI hardware releases and firmware notes.</p>
+    </div>
+    <form id="newsletter-form" style="display:flex;gap:8px;flex-wrap:wrap;min-width:min(100%, 400px);">
+      <input type="email" id="newsletter-email" class="form-control" required placeholder="Enter your email address" style="flex:1;min-width:200px;">
+      <button type="submit" class="btn btn-accent">Subscribe</button>
+    </form>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  const form = document.getElementById("newsletter-form");
+  if (!form) return;
+  form.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const emailEl = document.getElementById("newsletter-email");
+    try {
+      const res = await window.ApnaMarket.apiFetch("/api/newsletter/subscribe", {
+        method: "POST",
+        body: JSON.stringify({ email: emailEl.value.trim() }),
+      });
+      window.ApnaMarket.showToast(res.message || "Subscribed!", "success");
+      emailEl.value = "";
+    } catch (err) {
+      window.ApnaMarket.showToast(err.message, "error");
+    }
+  });
+})();
+</script>
 {% endblock %}

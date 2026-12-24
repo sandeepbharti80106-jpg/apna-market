@@ -99,6 +99,9 @@
             <span class="return-item-hint" data-i18n="returns.window_expired_hint">{{ t('returns.window_expired_hint') }}</span>
             {% endif %}
             {% endif %}
+            {% if order.order_status == 'delivered' and item.product and item.product.warranty_months %}
+            <a href="/warranty?order_item_id={{ item.id }}" class="btn btn-outline btn-sm" style="margin-top:4px;font-size:0.74rem;padding:4px 8px;">Register / Warranty</a>
+            {% endif %}
           </div>
         </div>
         {% else %}

@@ -69,15 +69,41 @@ a { color: inherit; text-decoration: none; }
 }
 
 .admin-brand-badge {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  background: var(--admin-primary);
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 48%, #7c3aed 100%);
   color: #fff;
   font-weight: 800;
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  border: 1px solid rgba(196, 181, 253, 0.35);
+  box-shadow: 0 6px 16px -4px rgba(109, 40, 217, 0.45);
+}
+
+.admin-brand-badge svg {
+  width: 21px;
+  height: 21px;
+  display: block;
+}
+
+.nexora-brand-title-dark {
+  display: block;
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #ffffff;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.nexora-brand-title-light {
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #0f172a;
+  text-transform: uppercase;
+  line-height: 1.1;
 }
 
 .admin-sidebar-close {

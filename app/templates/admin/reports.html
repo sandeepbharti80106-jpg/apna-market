@@ -3,6 +3,36 @@
 {% block page_heading %}Sales Reports &amp; Analytics{% endblock %}
 
 {% block content %}
+<section class="panel" style="margin-bottom:20px;">
+  <form method="get" action="/admin/reports" class="admin-filter-form">
+    <select name="days" class="form-control admin-filter-select">
+      <option value="7" {% if days == 7 %}selected{% endif %}>Last 7 Days</option>
+      <option value="30" {% if days == 30 %}selected{% endif %}>Last 30 Days</option>
+      <option value="90" {% if days == 90 %}selected{% endif %}>Last 90 Days</option>
+      <option value="365" {% if days == 365 %}selected{% endif %}>Last 365 Days</option>
+    </select>
+    <select name="product_origin" class="form-control admin-filter-select">
+      <option value="">All Origins</option>
+      <option value="own_brand" {% if selected_origin == 'own_brand' %}selected{% endif %}>Own Brand Only</option>
+      <option value="third_party" {% if selected_origin == 'third_party' %}selected{% endif %}>Third-Party Only</option>
+    </select>
+    <select name="brand_id" class="form-control admin-filter-select">
+      <option value="">All Brands</option>
+      {% for b in brands %}
+      <option value="{{ b.id }}" {% if selected_brand_id == b.id %}selected{% endif %}>{{ b.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="category_id" class="form-control admin-filter-select">
+      <option value="">All Categories</option>
+      {% for cat in categories %}
+      <option value="{{ cat.id }}" {% if selected_category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Apply Filters</button>
+    <a href="/admin/reports" class="btn btn-outline btn-sm">Reset</a>
+  </form>
+</section>
+
 <div class="kpi-grid">
   <div class="kpi-card">
     <div class="kpi-label">Total Revenue</div>
@@ -10,9 +40,14 @@
     <div class="kpi-sub">Products + Shipping collected</div>
   </div>
   <div class="kpi-card">
+    <div class="kpi-label">Own-Brand Sales</div>
+    <div class="kpi-value" style="color:var(--admin-primary);">{{ format_inr(report.own_brand_revenue) }}</div>
+    <div class="kpi-sub">Partner: {{ format_inr(report.third_party_revenue) }}</div>
+  </div>
+  <div class="kpi-card">
     <div class="kpi-label">Product Revenue</div>
     <div class="kpi-value">{{ format_inr(report.product_revenue) }}</div>
-    <div class="kpi-sub">Order subtotals</div>
+    <div class="kpi-sub">Filtered: {{ format_inr(report.filtered_product_revenue) }}</div>
   </div>
   <div class="kpi-card kpi-card-shipping">
     <div class="kpi-label">Total Shipping Charges</div>
@@ -20,12 +55,13 @@
     <div class="kpi-sub">Shipping collected</div>
   </div>
   <div class="kpi-card">
-    <div class="kpi-label">Total Orders</div>
-    <div class="kpi-value">{{ report.total_orders }}</div>
+    <div class="kpi-label">Orders / Cancelled</div>
+    <div class="kpi-value">{{ report.total_orders }} / {{ report.cancelled_orders }}</div>
   </div>
   <div class="kpi-card">
-    <div class="kpi-label">Cancelled Orders</div>
-    <div class="kpi-value">{{ report.cancelled_orders }}</div>
+    <div class="kpi-label">Returns / Warranty Claims</div>
+    <div class="kpi-value">{{ report.total_returns }} / {{ report.total_warranty_claims }}</div>
+    <div class="kpi-sub">Refunded: {{ format_inr(report.refunded_total) }}</div>
   </div>
   <div class="kpi-card">
     <div class="kpi-label">Active / Verified Customers</div>
@@ -94,6 +130,40 @@
     </table>
   </div>
 </section>
+
+<div class="form-grid-2">
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:12px;">Brand-Wise Sales</h2>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead><tr><th>Brand</th><th>Units</th><th>Revenue</th></tr></thead>
+        <tbody>
+          {% for b in report.brand_sales %}
+          <tr><td><strong>{{ b.brand_name }}</strong></td><td>{{ b.units_sold }}</td><td>{{ format_inr(b.revenue) }}</td></tr>
+          {% else %}
+          <tr><td colspan="3" style="color:var(--admin-muted);">No brand sales in this filter range.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:12px;">Category-Wise Sales</h2>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead><tr><th>Category</th><th>Units</th><th>Revenue</th></tr></thead>
+        <tbody>
+          {% for c in report.category_sales %}
+          <tr><td><strong>{{ c.category_name }}</strong></td><td>{{ c.units_sold }}</td><td>{{ format_inr(c.revenue) }}</td></tr>
+          {% else %}
+          <tr><td colspan="3" style="color:var(--admin-muted);">No category sales in this filter range.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
 
 <section class="panel">
   <div class="panel-header">

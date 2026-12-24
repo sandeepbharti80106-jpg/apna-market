@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Shopkeeper Portal — Apna Market{% endblock %}</title>
-  <link rel="stylesheet" href="/static/admin/css/admin.css?v=20261219">
+  <title>{% block title %}Shopkeeper Portal — NEXORA{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/customer/images/nexora-mark.svg">
+  <link rel="stylesheet" href="/static/admin/css/admin.css?v=20261224n">
 </head>
 <body
   data-auth-role="{{ auth_page_role or 'protected' }}"
@@ -18,9 +19,14 @@
     <aside id="admin-sidebar" class="admin-sidebar" aria-label="Shopkeeper Navigation">
       <div class="admin-brand">
         <div class="admin-brand-info">
-          <span class="admin-brand-badge">AM</span>
+          <span class="admin-brand-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M5.5 19V5H9L15 14.3V5H18.5V19H15L9 9.7V19H5.5Z" fill="#FFFFFF"/>
+              <circle cx="17.2" cy="4.8" r="1.4" fill="#67E8F9"/>
+            </svg>
+          </span>
           <div>
-            <strong style="display:block;font-size:1rem;">Apna Market</strong>
+            <strong class="nexora-brand-title-dark">NEXORA</strong>
             <span style="font-size:0.75rem;color:#94a3b8;">Shopkeeper Seller Hub</span>
           </div>
         </div>

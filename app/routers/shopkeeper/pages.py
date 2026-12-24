@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.dependencies.auth import get_current_customer_optional, get_current_shopkeeper_optional
+from app.models.brand import Brand
 from app.models.category import Category
 from app.models.shopkeeper import Shopkeeper
 from app.models.user import User
@@ -326,6 +327,16 @@ def shopkeeper_add_product_page(
         .order_by(Category.display_order.asc(), Category.id.asc())
         .all()
     )
+    brands = (
+        db.query(Brand)
+        .filter(
+            Brand.is_active.is_(True),
+            Brand.is_deleted.is_(False),
+            Brand.is_own_brand.is_(False),
+        )
+        .order_by(Brand.name.asc())
+        .all()
+    )
     return _render_shopkeeper_page(
         request,
         "shopkeeper/add_product.html",
@@ -336,6 +347,7 @@ def shopkeeper_add_product_page(
             "auth_page_role": "protected",
             "shops": shops,
             "categories": categories,
+            "brands": brands,
             "shopkeeper_orders_enabled": is_shopkeeper_orders_enabled(db),
             "max_upload_mb": settings.MAX_UPLOAD_SIZE_MB,
         },
@@ -361,6 +373,16 @@ def shopkeeper_edit_product_page(
         .order_by(Category.display_order.asc(), Category.id.asc())
         .all()
     )
+    brands = (
+        db.query(Brand)
+        .filter(
+            Brand.is_active.is_(True),
+            Brand.is_deleted.is_(False),
+            Brand.is_own_brand.is_(False),
+        )
+        .order_by(Brand.name.asc())
+        .all()
+    )
     return _render_shopkeeper_page(
         request,
         "shopkeeper/edit_product.html",
@@ -372,6 +394,7 @@ def shopkeeper_edit_product_page(
             "product": product,
             "shops": shops,
             "categories": categories,
+            "brands": brands,
             "shopkeeper_orders_enabled": is_shopkeeper_orders_enabled(db),
             "max_upload_mb": settings.MAX_UPLOAD_SIZE_MB,
         },

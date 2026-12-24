@@ -13,12 +13,12 @@
   <div class="kpi-card">
     <div class="kpi-label">Total Revenue</div>
     <div class="kpi-value">{{ format_inr(metrics.total_revenue) }}</div>
-    <div class="kpi-sub">Products: {{ format_inr(metrics.product_revenue) }}</div>
+    <div class="kpi-sub">Own Brand: {{ format_inr(metrics.own_brand_revenue) }} · Partner: {{ format_inr(metrics.third_party_revenue) }}</div>
   </div>
   <div class="kpi-card kpi-card-shipping">
     <div class="kpi-label">Total Shipping Charges</div>
     <div class="kpi-value" style="color:var(--admin-primary);">{{ format_inr(metrics.total_shipping_charges) }}</div>
-    <div class="kpi-sub">Collected on active orders</div>
+    <div class="kpi-sub">Products: {{ format_inr(metrics.product_revenue) }}</div>
   </div>
   <div class="kpi-card">
     <div class="kpi-label">Total Orders</div>
@@ -27,6 +27,11 @@
   <div class="kpi-card">
     <div class="kpi-label">Pending Orders</div>
     <div class="kpi-value" style="color:var(--admin-warning);">{{ metrics.pending_orders }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Open Returns / Warranties</div>
+    <div class="kpi-value" style="color:var(--admin-primary);">{{ metrics.open_returns_count }} / {{ metrics.open_warranty_claims_count }}</div>
+    <div class="kpi-sub"><a href="/admin/warranties">Review Warranties →</a></div>
   </div>
   <div class="kpi-card">
     <div class="kpi-label">Total Products</div>

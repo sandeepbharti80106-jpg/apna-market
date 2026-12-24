@@ -31,6 +31,7 @@ class StoreSetting(Base, TimestampMixin):
         CheckConstraint("shipping_tier4_min >= 0", name="ck_store_settings_t4_min_nonneg"),
         CheckConstraint("shipping_tier4_charge >= 0", name="ck_store_settings_t4_chg_nonneg"),
         CheckConstraint("return_window_days >= 0", name="ck_store_settings_return_window_nonneg"),
+        CheckConstraint("ai_daily_limit_per_user >= 1", name="ck_store_settings_ai_limit_pos"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
@@ -90,4 +91,22 @@ class StoreSetting(Base, TimestampMixin):
         nullable=False,
         default=7,
         server_default="7",
+    )
+    ai_assistant_enabled: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=true(),
+    )
+    ai_chatbot_enabled: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=true(),
+    )
+    ai_daily_limit_per_user: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=50,
+        server_default="50",
     )

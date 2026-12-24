@@ -302,6 +302,57 @@
   </div>
 </div>
 
+<section class="panel" id="ai-settings-panel" style="margin-bottom:20px;">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title">AI Assistant, Chatbot &amp; Usage Limits</h2>
+      <div style="font-size:0.84rem;color:var(--admin-muted);margin-top:2px;">
+        Configure customer-facing AI Recommendation Assistant &amp; Chatbot behavior.
+        LLM Status:
+        {% if store_settings.ai_configured %}
+        <strong style="color:var(--admin-success);">Configured ({{ store_settings.ai_provider }})</strong>
+        {% else %}
+        <strong>Rule-Based Catalog Fallback Active</strong>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div id="ai-settings-alert" class="alert" style="display:none;" role="status"></div>
+  <form id="ai-settings-form">
+    <div class="form-grid-3" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:12px;">
+      <label class="admin-checkbox-label"><input id="setting-ai-assistant" type="checkbox" {% if store_settings.ai_assistant_enabled %}checked{% endif %}> Enable AI Recommendation Assistant</label>
+      <label class="admin-checkbox-label"><input id="setting-ai-chatbot" type="checkbox" {% if store_settings.ai_chatbot_enabled %}checked{% endif %}> Enable Floating AI Chatbot Drawer</label>
+      <div class="form-field" style="margin:0;">
+        <label for="setting-ai-daily-limit">Daily AI Requests / User</label>
+        <input id="setting-ai-daily-limit" type="number" class="form-control" min="1" max="5000" value="{{ store_settings.ai_daily_limit_per_user or 50 }}" required>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary">Save AI Settings</button>
+  </form>
+
+  {% if ai_logs %}
+  <div style="margin-top:16px;">
+    <h3 style="margin:0 0 8px;font-size:0.95rem;">Recent AI Interaction &amp; Fallback Audit Logs</h3>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead><tr><th>Feature</th><th>Query</th><th>LLM</th><th>Status</th><th>Time</th></tr></thead>
+        <tbody>
+          {% for lg in ai_logs[:10] %}
+          <tr>
+            <td><span class="pill pill-blue">{{ lg.feature }}</span></td>
+            <td>{{ lg.query_text|truncate(80, True) }}</td>
+            <td>{{ 'Yes' if lg.used_llm else 'Fallback' }}</td>
+            <td>{{ lg.status }}</td>
+            <td>{{ lg.created_at.strftime('%d %b, %I:%M %p') if lg.created_at else '' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</section>
+
 <section class="panel danger-zone-panel" id="sales-reset-panel">
   <div class="panel-header">
     <div>
@@ -691,6 +742,29 @@ function closeSalesResetModal() {
   document.getElementById("sales-reset-alert").style.display = "none";
   document.getElementById("reset-confirm-input").value = "";
 }
+
+document.getElementById("ai-settings-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const box = document.getElementById("ai-settings-alert");
+  box.style.display = "none";
+  try {
+    await window.AdminApp.adminFetch("/api/admin/settings", {
+      method: "PUT",
+      body: JSON.stringify({
+        ai_assistant_enabled: document.getElementById("setting-ai-assistant").checked,
+        ai_chatbot_enabled: document.getElementById("setting-ai-chatbot").checked,
+        ai_daily_limit_per_user: Number(document.getElementById("setting-ai-daily-limit").value || 50)
+      })
+    });
+    box.className = "alert alert-success";
+    box.textContent = "AI settings updated successfully!";
+    box.style.display = "block";
+  } catch (err) {
+    box.className = "alert alert-error";
+    box.textContent = err.message;
+    box.style.display = "block";
+  }
+});
 
 document.getElementById("open-sales-reset-modal-btn").addEventListener("click", function () {
   document.getElementById("sales-reset-alert").style.display = "none";

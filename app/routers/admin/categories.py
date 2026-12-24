@@ -157,3 +157,53 @@ def admin_delete_category(
     cat.deleted_at = datetime.now(timezone.utc)
     db.commit()
     return {"message": "Category deleted."}
+
+
+AI_STANDARD_CATEGORIES = [
+    ("AI Gadgets", "Voice hubs, neural translators & edge AI companions", 10),
+    ("Smart Home Devices", "Automated lighting, security sensors & climate AI", 11),
+    ("AI Wearables", "Smart rings, neural bands & HUD audio glasses", 12),
+    ("AI Robotics", "Desktop companion bots & autonomous home rovers", 13),
+    ("AI Accessories", "Dock stations, smart tags & fast GaN power hubs", 14),
+    ("AI Educational Devices", "Interactive STEM robotics & coding kits", 15),
+    ("Smart Audio Devices", "Adaptive ANC earbuds & smart desk speakers", 16),
+    ("AI Productivity Gadgets", "Voice note recorders, smart pens & focus displays", 17),
+    ("Our Own AI Products", "Apna Market first-party engineered smart hardware", 18),
+    ("Other Brands", "Curated third-party AI gadgets from trusted partners", 19),
+]
+
+
+@router.post("/seed-ai")
+def admin_seed_ai_categories(
+    db: Session = Depends(get_db),
+    _admin: AdminUser = Depends(require_admin),
+) -> dict:
+    """Create missing AI & Smart Gadget categories idempotently without removing existing ones."""
+    created = 0
+    for name, desc, order in AI_STANDARD_CATEGORIES:
+        slug = slugify(name)
+        existing = (
+            db.query(Category)
+            .filter((Category.name == name) | (Category.slug == slug))
+            .first()
+        )
+        if existing:
+            if existing.is_deleted:
+                existing.is_deleted = False
+                existing.is_active = True
+                existing.deleted_at = None
+                existing.description = desc
+                created += 1
+            continue
+        db.add(
+            Category(
+                name=name,
+                slug=slug,
+                description=desc,
+                display_order=order,
+                is_active=True,
+            )
+        )
+        created += 1
+    db.commit()
+    return {"message": f"Added {created} AI category entries.", "created": created}

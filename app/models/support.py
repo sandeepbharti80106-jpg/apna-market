@@ -11,6 +11,7 @@ from app.models.base import TimestampMixin
 
 if TYPE_CHECKING:
     from app.models.order import Order
+    from app.models.product import Product
     from app.models.user import AdminUser, User
 
 SUPPORT_CATEGORIES = (
@@ -45,6 +46,9 @@ class SupportTicket(Base, TimestampMixin):
     order_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("orders.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    product_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("products.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     category: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     subject: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
@@ -55,6 +59,7 @@ class SupportTicket(Base, TimestampMixin):
 
     user: Mapped["User"] = relationship("User")
     order: Mapped["Order | None"] = relationship("Order")
+    product: Mapped["Product | None"] = relationship("Product")
     messages: Mapped[list["SupportMessage"]] = relationship(
         "SupportMessage",
         back_populates="ticket",

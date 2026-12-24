@@ -18,6 +18,23 @@
         </select>
       </div>
       <div class="form-field">
+        <label>Brand (Partner Brands Only)</label>
+        <select id="skep-brand" class="form-control">
+          <option value="">-- Generic / Unbranded Partner Device --</option>
+          {% for b in brands %}
+          <option value="{{ b.id }}" {% if product.brand_id == b.id %}selected{% endif %}>{{ b.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Product Type</label>
+        <input id="skep-type" class="form-control" value="{{ product.product_type or '' }}">
+      </div>
+      <div class="form-field">
+        <label>Warranty Duration (Months)</label>
+        <input id="skep-warranty" type="number" min="0" max="120" class="form-control" value="{{ product.warranty_months or 0 }}">
+      </div>
+      <div class="form-field">
         <label>Category *</label>
         <select id="skep-cat" class="form-control" required>
           {% for cat in categories %}
@@ -42,6 +59,12 @@
       </div>
       <div class="form-field"><label>Short Description</label><input id="skep-short" class="form-control" value="{{ product.short_description or '' }}"></div>
       <div class="form-field"><label>Full Description</label><textarea id="skep-desc" class="form-control" rows="4">{{ product.description or '' }}</textarea></div>
+      <div class="form-grid-2">
+        <div class="form-field"><label>AI Capabilities</label><textarea id="skep-ai-cap" class="form-control" rows="2">{{ product.ai_capabilities or '' }}</textarea></div>
+        <div class="form-field"><label>Connectivity</label><input id="skep-conn" class="form-control" value="{{ product.connectivity or '' }}"></div>
+        <div class="form-field"><label>Compatibility</label><input id="skep-compat" class="form-control" value="{{ product.compatibility or '' }}"></div>
+        <div class="form-field"><label>Battery Details</label><input id="skep-battery" class="form-control" value="{{ product.battery_details or '' }}"></div>
+      </div>
       <div class="form-field">
         <label class="admin-checkbox-label"><input id="skep-active" type="checkbox" {% if product.is_active %}checked{% endif %}> Active on Storefront</label>
       </div>
@@ -112,12 +135,19 @@ document.getElementById("sk-edit-product-form").addEventListener("submit", async
         name: document.getElementById("skep-name").value,
         shop_id: Number(document.getElementById("skep-shop").value),
         category_id: Number(document.getElementById("skep-cat").value),
+        brand_id: document.getElementById("skep-brand").value ? Number(document.getElementById("skep-brand").value) : null,
+        product_type: document.getElementById("skep-type").value || null,
+        warranty_months: Number(document.getElementById("skep-warranty").value || 0),
         original_price: document.getElementById("skep-orig").value,
         discounted_price: document.getElementById("skep-disc").value,
         stock_quantity: Number(document.getElementById("skep-stock").value),
         low_stock_threshold: Number(document.getElementById("skep-low").value),
         short_description: document.getElementById("skep-short").value || null,
         description: document.getElementById("skep-desc").value || null,
+        ai_capabilities: document.getElementById("skep-ai-cap").value || null,
+        connectivity: document.getElementById("skep-conn").value || null,
+        compatibility: document.getElementById("skep-compat").value || null,
+        battery_details: document.getElementById("skep-battery").value || null,
         return_policy: document.getElementById("skep-return-policy").value,
         is_active: document.getElementById("skep-active").checked
       })

@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Admin Console — Apna Market{% endblock %}</title>
-  <link rel="stylesheet" href="/static/admin/css/admin.css?v=20261218b">
+  <title>{% block title %}Admin Console — NEXORA{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/customer/images/nexora-mark.svg">
+  <link rel="stylesheet" href="/static/admin/css/admin.css?v=20261224n">
 </head>
 <body data-portal-session="/api/admin/auth/session" data-portal-login="/admin/login" data-portal-home="/admin/dashboard" data-auth-role="protected">
   <div class="admin-shell">
@@ -13,9 +14,14 @@
     <aside id="admin-sidebar" class="admin-sidebar" aria-label="Admin Navigation">
       <div class="admin-brand">
         <div class="admin-brand-info">
-          <span class="admin-brand-badge">AM</span>
+          <span class="admin-brand-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M5.5 19V5H9L15 14.3V5H18.5V19H15L9 9.7V19H5.5Z" fill="#FFFFFF"/>
+              <circle cx="17.2" cy="4.8" r="1.4" fill="#67E8F9"/>
+            </svg>
+          </span>
           <div>
-            <strong style="display:block;font-size:1rem;">Apna Market</strong>
+            <strong class="nexora-brand-title-dark">NEXORA</strong>
             <span style="font-size:0.75rem;color:#94a3b8;">Owner Admin Console</span>
           </div>
         </div>
@@ -32,11 +38,15 @@
         <a href="/admin/dashboard" class="{% if active_page == 'dashboard' %}active{% endif %}">Dashboard</a>
         <a href="/admin/products" class="{% if active_page == 'products' %}active{% endif %}">Products &amp; Stock</a>
         <a href="/admin/products/add" class="{% if active_page == 'add_product' %}active{% endif %}">+ Add Product</a>
+        <a href="/admin/brands" class="{% if active_page == 'brands' %}active{% endif %}">Brands (Own / Partner)</a>
         <a href="/admin/categories" class="{% if active_page == 'categories' %}active{% endif %}">Categories</a>
         <a href="/admin/shops" class="{% if active_page == 'shops' %}active{% endif %}">Manage Shops</a>
         <a href="/admin/shopkeepers" class="{% if active_page == 'shopkeepers' %}active{% endif %}">Shopkeepers</a>
+        <a href="/admin/launches" class="{% if active_page == 'launches' %}active{% endif %}">Innovation Lab</a>
         <a href="/admin/orders" class="{% if active_page == 'orders' %}active{% endif %}">Orders</a>
         <a href="/admin/returns" class="{% if active_page == 'returns' %}active{% endif %}">Returns &amp; Refunds</a>
+        <a href="/admin/warranties" class="{% if active_page == 'warranties' %}active{% endif %}">Warranties &amp; Devices</a>
+        <a href="/admin/knowledge-base" class="{% if active_page == 'knowledge_base' %}active{% endif %}">Knowledge Base FAQs</a>
         <a href="/admin/customers" class="{% if active_page == 'customers' %}active{% endif %}">Customers</a>
         <a href="/admin/support" class="{% if active_page == 'support' %}active{% endif %}">Customer Support</a>
         <a href="/admin/banners" class="{% if active_page == 'banners' %}active{% endif %}">Banners</a>

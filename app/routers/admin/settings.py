@@ -1,10 +1,11 @@
 """Admin Store Settings, Dynamic Shipping & Sales Reset API (/api/admin/settings)."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies.permissions import require_admin
+from app.models.ai_catalog import AIInteractionLog
 from app.models.user import AdminUser
 from app.schemas.settings import (
     AdminShippingSettingsRequest,
@@ -64,6 +65,9 @@ def admin_update_settings(
         online_payment_enabled=payload.online_payment_enabled,
         shopkeeper_orders_enabled=payload.shopkeeper_orders_enabled,
         return_window_days=payload.return_window_days,
+        ai_assistant_enabled=payload.ai_assistant_enabled,
+        ai_chatbot_enabled=payload.ai_chatbot_enabled,
+        ai_daily_limit_per_user=payload.ai_daily_limit_per_user,
         shipping_fields=shipping_fields,
     )
     return build_admin_settings_payload(row)
@@ -105,3 +109,31 @@ def admin_reset_sales_data(
         admin_email=admin.email,
         confirmation_phrase=payload.confirmation_phrase,
     )
+
+
+@router.get("/ai-logs")
+def admin_list_ai_interaction_logs(
+    limit: int = Query(default=30, ge=1, le=200),
+    db: Session = Depends(get_db),
+    _admin: AdminUser = Depends(require_admin),
+) -> list[dict]:
+    """Return recent AI interaction & fallback audit logs without exposing customer secrets."""
+    logs = (
+        db.query(AIInteractionLog)
+        .order_by(AIInteractionLog.created_at.desc(), AIInteractionLog.id.desc())
+        .limit(limit)
+        .all()
+    )
+    return [
+        {
+            "id": log.id,
+            "user_id": log.user_id,
+            "feature": log.feature,
+            "query_text": log.query_text,
+            "used_llm": bool(log.used_llm),
+            "status": log.status,
+            "error_message": log.error_message,
+            "created_at": log.created_at.isoformat() if log.created_at else None,
+        }
+        for log in logs
+    ]

@@ -20,6 +20,30 @@
         </select>
       </div>
       <div class="form-field">
+        <label>Brand (Optional)</label>
+        <select id="p-brand" class="form-control">
+          <option value="">-- Unbranded / Generic --</option>
+          {% for b in brands %}
+          <option value="{{ b.id }}">{{ b.name }}{% if b.is_own_brand %} (Own Brand){% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Product Origin *</label>
+        <select id="p-origin" class="form-control">
+          <option value="third_party">Third-Party / Partner Brand</option>
+          <option value="own_brand">Apna Market Own Brand</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Product Type</label>
+        <input id="p-type" class="form-control" placeholder="Voice Hub / Smart Wearable / Robotics">
+      </div>
+      <div class="form-field">
+        <label>Warranty Duration (Months)</label>
+        <input id="p-warranty" type="number" min="0" max="120" value="12" class="form-control">
+      </div>
+      <div class="form-field">
         <label>Assigned Shop / Store (Optional)</label>
         <select id="p-shop" class="form-control">
           <option value="">-- No Specific Shop --</option>
@@ -61,6 +85,30 @@
       <label>Full Description</label>
       <textarea id="p-desc" class="form-control" rows="4"></textarea>
     </div>
+
+    <div class="form-grid-2">
+      <div class="form-field"><label>AI Capabilities</label><textarea id="p-ai-cap" class="form-control" rows="2" placeholder="Offline voice commands, smart scheduling..."></textarea></div>
+      <div class="form-field"><label>Use Cases</label><textarea id="p-use-cases" class="form-control" rows="2" placeholder="Study desk, bedside automation..."></textarea></div>
+      <div class="form-field"><label>Connectivity</label><input id="p-conn" class="form-control" placeholder="Wi-Fi 6, Bluetooth 5.3, USB-C"></div>
+      <div class="form-field"><label>Compatibility</label><input id="p-compat" class="form-control" placeholder="Android, iOS, Matter, Web"></div>
+      <div class="form-field"><label>Battery Details</label><input id="p-battery" class="form-control" placeholder="4000mAh / 18h backup"></div>
+      <div class="form-field"><label>Shipping Details</label><input id="p-ship-info" class="form-control" placeholder="Insured tech box packaging"></div>
+      <div class="form-field"><label>Product Demo Video URL</label><input id="p-video" type="url" class="form-control"></div>
+      <div class="form-field"><label>Manual / Datasheet URL</label><input id="p-manual" type="url" class="form-control"></div>
+    </div>
+    <div class="form-field"><label>Setup Guide / Quick Start Instructions</label><textarea id="p-setup" class="form-control" rows="3"></textarea></div>
+    <div class="form-grid-2">
+      <div class="form-field"><label>SEO Meta Title</label><input id="p-seo-title" class="form-control" maxlength="200"></div>
+      <div class="form-field"><label>SEO Meta Description</label><input id="p-seo-desc" class="form-control" maxlength="500"></div>
+    </div>
+
+    <div class="form-field">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <label style="margin:0;">Structured Technical Specifications</label>
+        <button type="button" class="btn btn-outline btn-sm" onclick="addSpecRow()">+ Add Spec Row</button>
+      </div>
+      <div id="spec-rows-container" style="display:grid;gap:8px;"></div>
+    </div>
     <div class="form-field">
       <label>Product Image (JPEG/PNG/WebP — Max {{ max_upload_mb or 5 }} MB)</label>
       <div class="image-upload-widget" id="add-image-widget">
@@ -88,6 +136,8 @@
     <div class="form-field admin-checkbox-row">
       <label class="admin-checkbox-label"><input id="p-active" type="checkbox" checked> Active on Storefront</label>
       <label class="admin-checkbox-label"><input id="p-featured" type="checkbox"> Featured Product</label>
+      <label class="admin-checkbox-label"><input id="p-best" type="checkbox"> Best Seller</label>
+      <label class="admin-checkbox-label"><input id="p-new" type="checkbox" checked> New Arrival</label>
     </div>
     <div class="admin-form-actions">
       <button type="submit" id="add-prod-submit" class="btn btn-primary">Create Product</button>
@@ -100,6 +150,36 @@
 {% block extra_scripts %}
 <script>
 let createdProductId = null;
+
+function addSpecRow(grp, key, val) {
+  const wrap = document.getElementById("spec-rows-container");
+  const row = document.createElement("div");
+  row.className = "spec-builder-row";
+  row.style.cssText = "display:grid;grid-template-columns:1fr 1fr 1.5fr auto;gap:8px;";
+  row.innerHTML =
+    '<input type="text" class="form-control spec-grp" placeholder="Group (e.g. Hardware)" value="' + (grp || '') + '">' +
+    '<input type="text" class="form-control spec-key" placeholder="Key (e.g. Processor)" value="' + (key || '') + '">' +
+    '<input type="text" class="form-control spec-val" placeholder="Value (e.g. Dual-core NPU)" value="' + (val || '') + '">' +
+    '<button type="button" class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">×</button>';
+  wrap.appendChild(row);
+}
+
+function collectSpecRows() {
+  const specs = [];
+  document.querySelectorAll("#spec-rows-container .spec-builder-row").forEach(function (r, idx) {
+    const k = r.querySelector(".spec-key").value.trim();
+    const v = r.querySelector(".spec-val").value.trim();
+    if (k && v) {
+      specs.push({
+        spec_group: r.querySelector(".spec-grp").value.trim() || null,
+        spec_key: k,
+        spec_value: v,
+        display_order: idx
+      });
+    }
+  });
+  return specs;
+}
 
 const addUploader = window.AdminApp.initImageUploader({
   galleryInputId: "p-image",
@@ -130,15 +210,33 @@ document.getElementById("add-product-form").addEventListener("submit", async fun
           name: document.getElementById("p-name").value,
           category_id: Number(document.getElementById("p-cat").value),
           shop_id: document.getElementById("p-shop").value ? Number(document.getElementById("p-shop").value) : null,
+          brand_id: document.getElementById("p-brand").value ? Number(document.getElementById("p-brand").value) : null,
+          product_origin: document.getElementById("p-origin").value,
+          product_type: document.getElementById("p-type").value || null,
+          warranty_months: Number(document.getElementById("p-warranty").value || 0),
           original_price: document.getElementById("p-orig").value,
           discounted_price: document.getElementById("p-disc").value,
           stock_quantity: Number(document.getElementById("p-stock").value),
           sku: document.getElementById("p-sku").value || null,
           short_description: document.getElementById("p-short").value || null,
           description: document.getElementById("p-desc").value || null,
+          ai_capabilities: document.getElementById("p-ai-cap").value || null,
+          use_cases: document.getElementById("p-use-cases").value || null,
+          connectivity: document.getElementById("p-conn").value || null,
+          compatibility: document.getElementById("p-compat").value || null,
+          battery_details: document.getElementById("p-battery").value || null,
+          shipping_details: document.getElementById("p-ship-info").value || null,
+          video_url: document.getElementById("p-video").value || null,
+          manual_url: document.getElementById("p-manual").value || null,
+          setup_guide: document.getElementById("p-setup").value || null,
+          seo_title: document.getElementById("p-seo-title").value || null,
+          seo_description: document.getElementById("p-seo-desc").value || null,
+          specifications: collectSpecRows(),
           return_policy: document.getElementById("p-return-policy").value,
           is_active: document.getElementById("p-active").checked,
-          is_featured: document.getElementById("p-featured").checked
+          is_featured: document.getElementById("p-featured").checked,
+          is_best_seller: document.getElementById("p-best").checked,
+          is_new_arrival: document.getElementById("p-new").checked
         })
       });
       createdProductId = product.id;

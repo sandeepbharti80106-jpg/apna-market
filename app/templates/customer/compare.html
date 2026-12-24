@@ -1,0 +1,149 @@
+{% extends "customer/base.html" %}
+{% block title %}Compare AI Products Side-by-Side — Apna Market{% endblock %}
+
+{% block content %}
+<div class="catalog-header">
+  <div>
+    <h1 style="margin:0;font-size:1.75rem;">Compare AI Products (2–4 Devices)</h1>
+    <p style="margin:4px 0 0;color:var(--text-muted);">Side-by-side comparison powered strictly by verified catalog specifications and warranty records.</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+    <select id="compare-add-select" class="form-control" style="max-width:260px;">
+      <option value="">+ Select a gadget to compare...</option>
+      {% for ch in catalog_choices %}
+      <option value="{{ ch.id }}" {% if ch.id in selected_ids %}disabled{% endif %}>{{ ch.name }} ({{ format_inr(ch.discounted_price) }})</option>
+      {% endfor %}
+    </select>
+    <button type="button" id="compare-add-btn" class="btn btn-primary btn-sm">Add to Table</button>
+    <a href="/compare" class="btn btn-outline btn-sm">Clear Table</a>
+  </div>
+</div>
+
+{% if compare_products %}
+<div class="compare-table-wrap">
+  <table class="compare-table">
+    <thead>
+      <tr>
+        <th>Attribute</th>
+        {% for p in compare_products %}
+        <th>
+          <div style="display:grid;gap:8px;">
+            <img src="{{ p.primary_image_url }}" alt="{{ p.name }}" style="width:72px;height:72px;object-fit:cover;border-radius:10px;background:#fff;" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
+            <a href="/products/{{ p.id }}" style="color:#7dd3fc;">{{ p.name }}</a>
+            <button type="button" class="btn btn-outline btn-sm" style="color:#fca5a5;border-color:#7f1d1d;" onclick="removeCompareId({{ p.id }})">Remove</button>
+          </div>
+        </th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th>Origin / Brand</th>
+        {% for p in compare_products %}
+        <td>
+          <strong>{{ p.display_brand_name }}</strong><br>
+          <small>{{ 'Own Brand' if p.is_own_brand else 'Partner Brand' }}</small>
+        </td>
+        {% endfor %}
+      </tr>
+      <tr>
+        <th>Price</th>
+        {% for p in compare_products %}
+        <td>
+          <strong style="color:var(--primary);">{{ format_inr(p.discounted_price) }}</strong>
+          {% if p.discounted_price < p.original_price %}<br><small style="text-decoration:line-through;color:var(--text-light);">{{ format_inr(p.original_price) }}</small>{% endif %}
+        </td>
+        {% endfor %}
+      </tr>
+      <tr>
+        <th>Availability</th>
+        {% for p in compare_products %}
+        <td>{{ 'In Stock (' ~ p.stock_quantity ~ ')' if p.stock_quantity > 0 else 'Out of Stock' }}</td>
+        {% endfor %}
+      </tr>
+      <tr>
+        <th>AI Capabilities</th>
+        {% for p in compare_products %}
+        <td>{{ p.ai_capabilities or '—' }}</td>
+        {% endfor %}
+      </tr>
+      <tr>
+        <th>Connectivity</th>
+        {% for p in compare_products %}
+        <td>{{ p.connectivity or '—' }}</td>
+        {% endfor %}
+      </tr>
+      <tr>
+        <th>Compatibility</th>
+        {% for p in compare_products %}
+        <td>{{ p.compatibility or '—' }}</td>
+        {% endfor %}
+      </tr>
+      <tr>
+        <th>Battery Details</th>
+        {% for p in compare_products %}
+        <td>{{ p.battery_details or '—' }}</td>
+        {% endfor %}
+      </tr>
+      <tr>
+        <th>Warranty</th>
+        {% for p in compare_products %}
+        <td>{{ (p.warranty_months ~ ' Months') if p.warranty_months else 'No Warranty' }}</td>
+        {% endfor %}
+      </tr>
+      <tr>
+        <th>Return Policy</th>
+        {% for p in compare_products %}
+        <td>{{ 'Returnable' if p.return_policy == 'returnable' else 'Non-Returnable' }}</td>
+        {% endfor %}
+      </tr>
+      {% for skey in spec_keys %}
+      <tr>
+        <th>{{ skey }}</th>
+        {% for p in compare_products %}
+        {% set ns = namespace(val='—') %}
+        {% for sp in p.specifications %}
+          {% if sp.spec_key == skey %}{% set ns.val = sp.spec_value %}{% endif %}
+        {% endfor %}
+        <td>{{ ns.val }}</td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state">
+  <h2>Select 2 to 4 Gadgets to Compare</h2>
+  <p style="color:var(--text-muted);">Use the "+ Compare" button on any product card or choose gadgets from the selector above.</p>
+  <a href="/catalog" class="btn btn-primary btn-sm">Browse AI Catalog →</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const currentIds = {{ selected_ids|tojson }};
+function removeCompareId(pid) {
+  const next = currentIds.filter((x) => Number(x) !== Number(pid));
+  window.location.href = next.length ? "/compare?ids=" + next.join(",") : "/compare";
+}
+(function () {
+  const addBtn = document.getElementById("compare-add-btn");
+  const select = document.getElementById("compare-add-select");
+  if (addBtn && select) {
+    addBtn.addEventListener("click", function () {
+      const val = Number(select.value);
+      if (!val) return;
+      if (currentIds.includes(val)) return;
+      if (currentIds.length >= 4) {
+        window.ApnaMarket.showToast("Maximum 4 products can be compared.", "error");
+        return;
+      }
+      const next = currentIds.concat([val]);
+      window.location.href = "/compare?ids=" + next.join(",");
+    });
+  }
+})();
+</script>
+{% endblock %}

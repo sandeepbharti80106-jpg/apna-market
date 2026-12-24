@@ -1,0 +1,116 @@
+{% extends "admin/base.html" %}
+{% block title %}AI Innovation Lab — Apna Market Admin{% endblock %}
+{% block page_heading %}AI Innovation Lab &amp; Upcoming Launches{% endblock %}
+
+{% block content %}
+<div class="form-grid-2">
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:14px;">Add Upcoming Innovation Concept</h2>
+    <div id="launch-alert" class="alert" style="display:none;"></div>
+    <form id="launch-form">
+      <div class="form-field"><label>Concept / Device Name *</label><input id="ln-name" class="form-control" required></div>
+      <div class="form-field"><label>Tagline</label><input id="ln-tagline" class="form-control" placeholder="On-device offline neural home companion"></div>
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label>Launch Status</label>
+          <select id="ln-status" class="form-control">
+            <option value="concept">Concept</option>
+            <option value="prototype">Prototype</option>
+            <option value="coming_soon" selected>Coming Soon</option>
+            <option value="launched">Launched</option>
+          </select>
+        </div>
+        <div class="form-field"><label>Expected Date</label><input id="ln-date" type="date" class="form-control"></div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label>Brand (Optional)</label>
+          <select id="ln-brand" class="form-control">
+            <option value="">Apna Market Lab</option>
+            {% for b in brands %}
+            <option value="{{ b.id }}">{{ b.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field"><label>Estimated Price (₹, optional)</label><input id="ln-price" type="number" step="0.01" class="form-control"></div>
+      </div>
+      <div class="form-field"><label>AI Highlights</label><textarea id="ln-highlights" class="form-control" rows="2"></textarea></div>
+      <div class="form-field"><label>Concept Description</label><textarea id="ln-desc" class="form-control" rows="3"></textarea></div>
+      <div class="form-field"><label>Prototype Image (Optional)</label><input id="ln-img" type="file" accept="image/jpeg,image/png,image/webp" class="form-control"></div>
+      <div class="form-field admin-checkbox-row">
+        <label class="admin-checkbox-label"><input id="ln-own" type="checkbox" checked> Own Innovation</label>
+        <label class="admin-checkbox-label"><input id="ln-active" type="checkbox" checked> Visible in Lab</label>
+      </div>
+      <button type="submit" class="btn btn-primary">Publish Launch Concept</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:14px;">Innovation Pipeline ({{ launches|length }})</h2>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Image</th><th>Concept</th><th>Status</th><th>Est. Price</th><th>Notify Me</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          {% for l in launches %}
+          <tr>
+            <td><img src="{{ l.display_image_url }}" alt="{{ l.name }}" style="width:46px;height:46px;object-fit:cover;border-radius:8px;"></td>
+            <td><strong>{{ l.name }}</strong><br><small style="color:var(--admin-muted);">{{ l.tagline or '' }}</small></td>
+            <td><span class="pill pill-blue">{{ l.launch_status|replace('_', ' ')|title }}</span></td>
+            <td>{{ format_inr(l.estimated_price) if l.estimated_price else 'TBA' }}</td>
+            <td><strong>{{ launch_counts.get(l.id, 0) }}</strong> subscriber(s)</td>
+            <td><button type="button" class="btn btn-danger btn-sm" onclick="deleteLaunch({{ l.id }})">Delete</button></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" style="color:var(--admin-muted);">No innovation concepts created yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById("launch-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const box = document.getElementById("launch-alert");
+  try {
+    const launch = await window.AdminApp.adminFetch("/api/admin/launches", {
+      method: "POST",
+      body: JSON.stringify({
+        name: document.getElementById("ln-name").value,
+        tagline: document.getElementById("ln-tagline").value || null,
+        launch_status: document.getElementById("ln-status").value,
+        expected_launch_date: document.getElementById("ln-date").value || null,
+        brand_id: document.getElementById("ln-brand").value ? Number(document.getElementById("ln-brand").value) : null,
+        estimated_price: document.getElementById("ln-price").value || null,
+        ai_highlights: document.getElementById("ln-highlights").value || null,
+        concept_description: document.getElementById("ln-desc").value || null,
+        is_own_innovation: document.getElementById("ln-own").checked,
+        is_active: document.getElementById("ln-active").checked
+      })
+    });
+    const img = document.getElementById("ln-img").files[0];
+    if (img) {
+      const fd = new FormData();
+      fd.append("file", img);
+      await window.AdminApp.adminFetch("/api/admin/launches/" + launch.id + "/image", { method: "POST", body: fd });
+    }
+    window.location.reload();
+  } catch (err) {
+    box.className = "alert alert-error";
+    box.textContent = err.message;
+    box.style.display = "block";
+  }
+});
+
+async function deleteLaunch(id) {
+  if (!confirm("Delete this launch concept?")) return;
+  await window.AdminApp.adminFetch("/api/admin/launches/" + id, { method: "DELETE" });
+  window.location.reload();
+}
+</script>
+{% endblock %}

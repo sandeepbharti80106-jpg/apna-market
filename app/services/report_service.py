@@ -6,11 +6,15 @@ from decimal import Decimal
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
+from app.models.brand import Brand
+from app.models.category import Category
 from app.models.order import Order, OrderItem
 from app.models.product import Product
+from app.models.returns import ReturnRequest
 from app.models.shop import Shop
 from app.models.shopkeeper import Shopkeeper
 from app.models.user import User
+from app.models.warranty import WarrantyClaim
 
 
 def _revenue_order_filters() -> tuple:
@@ -74,6 +78,40 @@ def get_dashboard_metrics(db: Session) -> dict:
     total_collected = (product_revenue + total_shipping_charges).quantize(Decimal("0.01"))
     total_revenue = total_collected
 
+    origin_rows = (
+        db.query(
+            Product.product_origin,
+            func.coalesce(func.sum(OrderItem.line_total), Decimal("0.00")).label("revenue"),
+            func.coalesce(func.sum(OrderItem.quantity), 0).label("units"),
+        )
+        .join(Product, OrderItem.product_id == Product.id)
+        .join(Order, OrderItem.order_id == Order.id)
+        .filter(OrderItem.item_status != "cancelled", *_revenue_order_filters())
+        .group_by(Product.product_origin)
+        .all()
+    )
+    own_brand_revenue = Decimal("0.00")
+    third_party_revenue = Decimal("0.00")
+    for orig, rev_raw, _ in origin_rows:
+        amt = Decimal(str(rev_raw or "0.00")).quantize(Decimal("0.01"))
+        if orig == "own_brand":
+            own_brand_revenue += amt
+        else:
+            third_party_revenue += amt
+
+    open_returns_count = (
+        db.query(func.count(ReturnRequest.id))
+        .filter(~ReturnRequest.status.in_(["closed", "rejected", "refunded"]))
+        .scalar()
+        or 0
+    )
+    open_warranty_claims_count = (
+        db.query(func.count(WarrantyClaim.id))
+        .filter(~WarrantyClaim.status.in_(["closed", "rejected", "repaired"]))
+        .scalar()
+        or 0
+    )
+
     low_stock_products = (
         db.query(Product)
         .filter(
@@ -126,9 +164,13 @@ def get_dashboard_metrics(db: Session) -> dict:
         "total_orders": total_orders,
         "pending_orders": pending_orders,
         "product_revenue": product_revenue,
+        "own_brand_revenue": own_brand_revenue,
+        "third_party_revenue": third_party_revenue,
         "total_shipping_charges": total_shipping_charges,
         "total_collected": total_collected,
         "total_revenue": total_revenue,
+        "open_returns_count": open_returns_count,
+        "open_warranty_claims_count": open_warranty_claims_count,
         "low_stock_count": len(low_stock_products),
         "low_stock_products": low_stock_products,
         "recent_orders": recent_orders,
@@ -202,17 +244,20 @@ def get_shop_wise_sales_report(db: Session) -> list[dict]:
     return sorted(rows, key=lambda r: (r["revenue"], r["product_count"]), reverse=True)
 
 
-def get_sales_reports(db: Session, *, days: int = 30) -> dict:
-    """Compute daily sales, monthly sales, top products, shipping revenue, and customer statistics."""
+def get_sales_reports(
+    db: Session,
+    *,
+    days: int = 30,
+    brand_id: int | None = None,
+    category_id: int | None = None,
+    product_origin: str | None = None,
+) -> dict:
+    """Compute daily sales, monthly sales, top products, brand/category breakdown, shipping revenue & returns/warranty stats."""
     now = datetime.now(timezone.utc)
     cutoff = now - timedelta(days=days)
 
-    orders = (
-        db.query(Order)
-        .filter(Order.created_at >= cutoff, *_revenue_order_filters())
-        .order_by(Order.created_at.asc())
-        .all()
-    )
+    orders_q = db.query(Order).filter(Order.created_at >= cutoff, *_revenue_order_filters())
+    orders = orders_q.order_by(Order.created_at.asc()).all()
 
     daily_map: dict[str, dict] = {}
     monthly_map: dict[str, dict] = {}
@@ -277,16 +322,97 @@ def get_sales_reports(db: Session, *, days: int = 30) -> dict:
     metrics = get_dashboard_metrics(db)
     shop_sales = get_shop_wise_sales_report(db)
 
+    filtered_items_q = (
+        db.query(
+            Product.id,
+            Product.name,
+            Product.product_origin,
+            Brand.name.label("brand_name"),
+            Category.name.label("category_name"),
+            func.coalesce(func.sum(OrderItem.quantity), 0).label("units_sold"),
+            func.coalesce(func.sum(OrderItem.line_total), Decimal("0.00")).label("revenue"),
+        )
+        .select_from(OrderItem)
+        .join(Order, OrderItem.order_id == Order.id)
+        .join(Product, OrderItem.product_id == Product.id)
+        .join(Category, Product.category_id == Category.id)
+        .outerjoin(Brand, Product.brand_id == Brand.id)
+        .filter(
+            Order.created_at >= cutoff,
+            OrderItem.item_status != "cancelled",
+            *_revenue_order_filters(),
+        )
+    )
+    if brand_id is not None:
+        filtered_items_q = filtered_items_q.filter(Product.brand_id == brand_id)
+    if category_id is not None:
+        filtered_items_q = filtered_items_q.filter(Product.category_id == category_id)
+    if product_origin in {"own_brand", "third_party"}:
+        filtered_items_q = filtered_items_q.filter(Product.product_origin == product_origin)
+
+    product_sales_rows = (
+        filtered_items_q.group_by(Product.id, Product.name, Product.product_origin, Brand.name, Category.name)
+        .order_by(func.sum(OrderItem.line_total).desc())
+        .all()
+    )
+    product_sales = [
+        {
+            "product_id": r.id,
+            "product_name": r.name,
+            "product_origin": r.product_origin,
+            "brand_name": r.brand_name or ("Apna Market" if r.product_origin == "own_brand" else "-"),
+            "category_name": r.category_name,
+            "units_sold": int(r.units_sold or 0),
+            "revenue": Decimal(str(r.revenue or "0.00")).quantize(Decimal("0.01")),
+        }
+        for r in product_sales_rows
+    ]
+
+    brand_sales_map: dict[str, dict] = {}
+    category_sales_map: dict[str, dict] = {}
+    filtered_product_revenue = Decimal("0.00")
+    for ps in product_sales:
+        filtered_product_revenue += ps["revenue"]
+        b_key = ps["brand_name"]
+        if b_key not in brand_sales_map:
+            brand_sales_map[b_key] = {"brand_name": b_key, "units_sold": 0, "revenue": Decimal("0.00")}
+        brand_sales_map[b_key]["units_sold"] += ps["units_sold"]
+        brand_sales_map[b_key]["revenue"] += ps["revenue"]
+
+        c_key = ps["category_name"]
+        if c_key not in category_sales_map:
+            category_sales_map[c_key] = {"category_name": c_key, "units_sold": 0, "revenue": Decimal("0.00")}
+        category_sales_map[c_key]["units_sold"] += ps["units_sold"]
+        category_sales_map[c_key]["revenue"] += ps["revenue"]
+
+    total_returns = db.query(func.count(ReturnRequest.id)).scalar() or 0
+    refunded_total_raw = (
+        db.query(func.coalesce(func.sum(ReturnRequest.refund_amount), Decimal("0.00")))
+        .filter(ReturnRequest.refund_status == "completed")
+        .scalar()
+    )
+    refunded_total = Decimal(str(refunded_total_raw or "0.00")).quantize(Decimal("0.01"))
+    total_warranty_claims = db.query(func.count(WarrantyClaim.id)).scalar() or 0
+
     return {
         "product_revenue": metrics["product_revenue"],
+        "own_brand_revenue": metrics["own_brand_revenue"],
+        "third_party_revenue": metrics["third_party_revenue"],
+        "filtered_product_revenue": filtered_product_revenue.quantize(Decimal("0.01")),
         "total_shipping_charges": metrics["total_shipping_charges"],
         "total_collected": metrics["total_collected"],
         "total_revenue": metrics["total_revenue"],
         "total_orders": total_orders,
         "cancelled_orders": cancelled_orders,
+        "total_returns": total_returns,
+        "refunded_total": refunded_total,
+        "total_warranty_claims": total_warranty_claims,
         "daily_sales": list(daily_map.values()),
         "monthly_sales": list(monthly_map.values()),
         "best_sellers": metrics["best_sellers"],
+        "product_sales": product_sales,
+        "brand_sales": sorted(brand_sales_map.values(), key=lambda x: x["revenue"], reverse=True),
+        "category_sales": sorted(category_sales_map.values(), key=lambda x: x["revenue"], reverse=True),
         "shop_sales": shop_sales,
         "active_shops": metrics["active_shops"],
         "pending_shopkeepers": metrics["pending_shopkeepers"],

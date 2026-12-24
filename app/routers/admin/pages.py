@@ -11,18 +11,28 @@ from sqlalchemy.orm import Session, joinedload
 from app.config import settings
 from app.database import get_db
 from app.dependencies.auth import get_current_admin_optional
+from app.models.ai_catalog import AIInteractionLog
 from app.models.banner import Banner
+from app.models.brand import Brand
 from app.models.category import Category
 from app.models.order import Order
 from app.models.product import Product
 from app.models.shop import Shop
 from app.models.user import AdminUser, User
+from app.models.warranty import WARRANTY_CLAIM_STATUSES
+from app.services.brand_service import admin_list_brands
+from app.services.knowledge_base_service import admin_list_faqs
+from app.services.launch_service import list_admin_launches
 from app.services.report_service import get_dashboard_metrics, get_sales_reports
 from app.services.return_service import list_admin_returns
 from app.services.settings_service import build_admin_settings_payload, get_store_settings
 from app.services.shop_service import admin_list_shops
 from app.services.shopkeeper_service import admin_list_shopkeepers
 from app.services.support_service import admin_list_support_tickets
+from app.services.warranty_service import (
+    admin_list_registrations,
+    admin_list_warranty_claims,
+)
 from app.utils.helpers import format_inr
 from app.utils.security import (
     ADMIN_COOKIE_NAME,
@@ -122,6 +132,8 @@ def admin_products_page(
     q: str | None = Query(default=None),
     category_id: str | None = Query(default=None),
     shop_id: str | None = Query(default=None),
+    brand_id: str | None = Query(default=None),
+    product_origin: str | None = Query(default=None),
     low_stock: str | None = Query(default=None),
     db: Session = Depends(get_db),
     admin: AdminUser | None = Depends(get_current_admin_optional),
@@ -132,11 +144,19 @@ def admin_products_page(
 
     parsed_cat = int(category_id) if category_id and category_id.isdigit() else None
     parsed_shop = int(shop_id) if shop_id and shop_id.isdigit() else None
+    parsed_brand = int(brand_id) if brand_id and brand_id.isdigit() else None
+    parsed_origin = product_origin if product_origin in ("own_brand", "third_party") else None
     is_low = low_stock == "1"
 
     query = (
         db.query(Product)
-        .options(joinedload(Product.images), joinedload(Product.category), joinedload(Product.shop))
+        .options(
+            joinedload(Product.images),
+            joinedload(Product.category),
+            joinedload(Product.shop),
+            joinedload(Product.brand),
+            joinedload(Product.specifications),
+        )
         .filter(Product.is_deleted.is_(False))
     )
     if q and q.strip():
@@ -146,6 +166,10 @@ def admin_products_page(
         query = query.filter(Product.category_id == parsed_cat)
     if parsed_shop:
         query = query.filter(Product.shop_id == parsed_shop)
+    if parsed_brand:
+        query = query.filter(Product.brand_id == parsed_brand)
+    if parsed_origin:
+        query = query.filter(Product.product_origin == parsed_origin)
     if is_low:
         query = query.filter(Product.stock_quantity <= Product.low_stock_threshold)
 
@@ -163,6 +187,12 @@ def admin_products_page(
         .order_by(Shop.name.asc())
         .all()
     )
+    brands = (
+        db.query(Brand)
+        .filter(Brand.is_deleted.is_(False))
+        .order_by(Brand.is_own_brand.desc(), Brand.name.asc())
+        .all()
+    )
     return templates.TemplateResponse(
         request,
         "admin/products.html",
@@ -173,9 +203,12 @@ def admin_products_page(
             "products": products,
             "categories": categories,
             "shops": shops,
+            "brands": brands,
             "q": q,
             "selected_category_id": parsed_cat,
             "selected_shop_id": parsed_shop,
+            "selected_brand_id": parsed_brand,
+            "selected_origin": parsed_origin or "",
             "low_stock": is_low,
             "format_inr": format_inr,
         },
@@ -204,6 +237,12 @@ def admin_add_product_page(
         .order_by(Shop.name.asc())
         .all()
     )
+    brands = (
+        db.query(Brand)
+        .filter(Brand.is_deleted.is_(False))
+        .order_by(Brand.is_own_brand.desc(), Brand.name.asc())
+        .all()
+    )
     return templates.TemplateResponse(
         request,
         "admin/add_product.html",
@@ -213,6 +252,7 @@ def admin_add_product_page(
             "active_page": "add_product",
             "categories": categories,
             "shops": shops,
+            "brands": brands,
             "max_upload_mb": settings.MAX_UPLOAD_SIZE_MB,
         },
     )
@@ -230,7 +270,12 @@ def admin_edit_product_page(
         return guard
     product = (
         db.query(Product)
-        .options(joinedload(Product.images), joinedload(Product.shop))
+        .options(
+            joinedload(Product.images),
+            joinedload(Product.shop),
+            joinedload(Product.brand),
+            joinedload(Product.specifications),
+        )
         .filter(Product.id == product_id, Product.is_deleted.is_(False))
         .first()
     )
@@ -249,6 +294,12 @@ def admin_edit_product_page(
         .order_by(Shop.name.asc())
         .all()
     )
+    brands = (
+        db.query(Brand)
+        .filter(Brand.is_deleted.is_(False))
+        .order_by(Brand.is_own_brand.desc(), Brand.name.asc())
+        .all()
+    )
     return templates.TemplateResponse(
         request,
         "admin/edit_product.html",
@@ -259,6 +310,7 @@ def admin_edit_product_page(
             "product": product,
             "categories": categories,
             "shops": shops,
+            "brands": brands,
             "max_upload_mb": settings.MAX_UPLOAD_SIZE_MB,
         },
     )
@@ -425,13 +477,38 @@ def admin_banners_page(
 @router.get("/reports", response_class=HTMLResponse)
 def admin_reports_page(
     request: Request,
+    days: int = Query(default=30, ge=1, le=365),
+    brand_id: str | None = Query(default=None),
+    category_id: str | None = Query(default=None),
+    product_origin: str | None = Query(default=None),
     db: Session = Depends(get_db),
     admin: AdminUser | None = Depends(get_current_admin_optional),
 ):
     guard = _require_admin_page(request, admin)
     if isinstance(guard, RedirectResponse):
         return guard
-    report = get_sales_reports(db, days=30)
+    parsed_brand = int(brand_id) if brand_id and brand_id.isdigit() else None
+    parsed_cat = int(category_id) if category_id and category_id.isdigit() else None
+    parsed_origin = product_origin if product_origin in ("own_brand", "third_party") else None
+    report = get_sales_reports(
+        db,
+        days=days,
+        brand_id=parsed_brand,
+        category_id=parsed_cat,
+        product_origin=parsed_origin,
+    )
+    brands = (
+        db.query(Brand)
+        .filter(Brand.is_deleted.is_(False))
+        .order_by(Brand.is_own_brand.desc(), Brand.name.asc())
+        .all()
+    )
+    categories = (
+        db.query(Category)
+        .filter(Category.is_deleted.is_(False))
+        .order_by(Category.display_order.asc())
+        .all()
+    )
     return templates.TemplateResponse(
         request,
         "admin/reports.html",
@@ -440,6 +517,12 @@ def admin_reports_page(
             "current_admin": guard,
             "active_page": "reports",
             "report": report,
+            "brands": brands,
+            "categories": categories,
+            "days": days,
+            "selected_brand_id": parsed_brand,
+            "selected_category_id": parsed_cat,
+            "selected_origin": parsed_origin or "",
             "format_inr": format_inr,
         },
     )
@@ -487,6 +570,12 @@ def admin_settings_page(
         return guard
     row = get_store_settings(db)
     store_settings = build_admin_settings_payload(row)
+    ai_logs = (
+        db.query(AIInteractionLog)
+        .order_by(AIInteractionLog.created_at.desc(), AIInteractionLog.id.desc())
+        .limit(25)
+        .all()
+    )
     return templates.TemplateResponse(
         request,
         "admin/settings.html",
@@ -495,6 +584,7 @@ def admin_settings_page(
             "current_admin": guard,
             "active_page": "settings",
             "store_settings": store_settings,
+            "ai_logs": ai_logs,
             "format_inr": format_inr,
         },
     )
@@ -547,5 +637,124 @@ def admin_returns_page(
             "q": q or "",
             "selected_status": return_status or "",
             "format_inr": format_inr,
+        },
+    )
+
+
+@router.get("/brands", response_class=HTMLResponse)
+def admin_brands_page(
+    request: Request,
+    q: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    admin: AdminUser | None = Depends(get_current_admin_optional),
+):
+    guard = _require_admin_page(request, admin)
+    if isinstance(guard, RedirectResponse):
+        return guard
+    brands, brand_counts = admin_list_brands(db, q=q)
+    return templates.TemplateResponse(
+        request,
+        "admin/brands.html",
+        {
+            "request": request,
+            "current_admin": guard,
+            "active_page": "brands",
+            "brands": brands,
+            "brand_counts": brand_counts,
+            "q": q or "",
+        },
+    )
+
+
+@router.get("/launches", response_class=HTMLResponse)
+def admin_launches_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: AdminUser | None = Depends(get_current_admin_optional),
+):
+    guard = _require_admin_page(request, admin)
+    if isinstance(guard, RedirectResponse):
+        return guard
+    launches, launch_counts = list_admin_launches(db)
+    categories = (
+        db.query(Category)
+        .filter(Category.is_deleted.is_(False))
+        .order_by(Category.display_order.asc())
+        .all()
+    )
+    brands = (
+        db.query(Brand)
+        .filter(Brand.is_deleted.is_(False))
+        .order_by(Brand.is_own_brand.desc(), Brand.name.asc())
+        .all()
+    )
+    return templates.TemplateResponse(
+        request,
+        "admin/launches.html",
+        {
+            "request": request,
+            "current_admin": guard,
+            "active_page": "launches",
+            "launches": launches,
+            "launch_counts": launch_counts,
+            "categories": categories,
+            "brands": brands,
+            "format_inr": format_inr,
+        },
+    )
+
+
+@router.get("/warranties", response_class=HTMLResponse)
+def admin_warranties_page(
+    request: Request,
+    claim_status: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    admin: AdminUser | None = Depends(get_current_admin_optional),
+):
+    guard = _require_admin_page(request, admin)
+    if isinstance(guard, RedirectResponse):
+        return guard
+    registrations = admin_list_registrations(db)
+    claims = admin_list_warranty_claims(db, status_filter=claim_status)
+    return templates.TemplateResponse(
+        request,
+        "admin/warranties.html",
+        {
+            "request": request,
+            "current_admin": guard,
+            "active_page": "warranties",
+            "registrations": registrations,
+            "claims": claims,
+            "claim_statuses": WARRANTY_CLAIM_STATUSES,
+            "selected_claim_status": claim_status or "",
+        },
+    )
+
+
+@router.get("/knowledge-base", response_class=HTMLResponse)
+def admin_knowledge_base_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: AdminUser | None = Depends(get_current_admin_optional),
+):
+    guard = _require_admin_page(request, admin)
+    if isinstance(guard, RedirectResponse):
+        return guard
+    faqs = admin_list_faqs(db)
+    products = (
+        db.query(Product)
+        .filter(Product.is_deleted.is_(False))
+        .order_by(Product.name.asc())
+        .all()
+    )
+    return templates.TemplateResponse(
+        request,
+        "admin/knowledge_base.html",
+        {
+            "request": request,
+            "current_admin": guard,
+            "active_page": "knowledge_base",
+            "faqs": faqs,
+            "products": products,
         },
     )

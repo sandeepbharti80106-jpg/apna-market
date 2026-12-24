@@ -1,0 +1,63 @@
+{% extends "customer/base.html" %}
+{% block title %}Knowledge Base, Manuals &amp; Troubleshooting — Apna Market{% endblock %}
+
+{% block content %}
+<div class="catalog-header">
+  <div>
+    <h1 style="margin:0;font-size:1.75rem;">Product Manuals, Setup &amp; Troubleshooting</h1>
+    <p style="margin:4px 0 0;color:var(--text-muted);">Official setup documentation and FAQs linked directly to Apna Market smart hardware.</p>
+  </div>
+  <a href="/support" class="btn btn-primary btn-sm">Create Support Ticket →</a>
+</div>
+
+<section class="ai-section">
+  <form method="get" action="/support/knowledge-base" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+    <input type="search" name="q" value="{{ kb_query }}" class="form-control" placeholder="Search troubleshooting topics, pairing, firmware..." style="flex:1;min-width:220px;">
+    <select name="product_id" class="form-control" style="max-width:280px;">
+      <option value="">All Products</option>
+      {% for p in kb_products %}
+      <option value="{{ p.id }}" {% if selected_product_id == p.id %}selected{% endif %}>{{ p.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Filter Guides</button>
+    <a href="/support/knowledge-base" class="btn btn-outline btn-sm">Reset</a>
+  </form>
+</section>
+
+{% if manuals_products %}
+<section class="ai-section">
+  <h2 style="margin:0 0 12px;">Product Setup Guides &amp; Manuals</h2>
+  <div class="reviews-grid">
+    {% for mp in manuals_products %}
+    <article class="why-card">
+      <h3><a href="/products/{{ mp.id }}">{{ mp.name }}</a></h3>
+      {% if mp.setup_guide %}<p style="font-size:0.86rem;color:var(--text-muted);">{{ mp.setup_guide|truncate(160, True) }}</p>{% endif %}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+        {% if mp.manual_url %}<a href="{{ mp.manual_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Manual ↗</a>{% endif %}
+        <a href="/support?product_id={{ mp.id }}" class="btn btn-outline btn-sm">Need Support?</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="ai-section">
+  <h2 style="margin:0 0 12px;">Troubleshooting FAQs ({{ faqs|length }})</h2>
+  {% if faqs %}
+  <div style="display:grid;gap:10px;">
+    {% for faq in faqs %}
+    <details class="ai-detail-info-box" open>
+      <summary style="cursor:pointer;font-weight:700;">
+        {{ faq.question }}
+        {% if faq.product %}<span class="ai-brand-chip" style="margin-left:6px;">{{ faq.product.name }}</span>{% endif %}
+      </summary>
+      <p style="margin-top:8px;white-space:pre-line;">{{ faq.answer }}</p>
+    </details>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p style="margin:0;color:var(--text-muted);">No FAQ entries matched your query. Try opening a product support ticket for tailored help.</p>
+  {% endif %}
+</section>
+{% endblock %}

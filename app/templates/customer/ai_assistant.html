@@ -1,0 +1,122 @@
+{% extends "customer/base.html" %}
+{% block title %}AI Gadget Recommendation Assistant — Apna Market{% endblock %}
+
+{% block content %}
+<section class="ai-hero-stage">
+  <div class="ai-hero-content">
+    <span class="ai-hero-pill">AI ADVISOR • REAL CATALOG GROUNDED</span>
+    <h1>AI Gadget Recommendation Assistant</h1>
+    <p class="ai-hero-subtitle">Describe your goal, room setup, voice-control need, or maximum budget in ₹ — recommendations are grounded strictly in real stock, prices, and verified product specifications.</p>
+  </div>
+  <div class="ai-hero-visual">
+    <div style="display:grid;gap:8px;">
+      <button type="button" class="btn ai-btn-glass btn-sm quick-ai-prompt" data-prompt="Suggest an AI gadget for students under ₹5000">Suggest an AI gadget for students under ₹5000</button>
+      <button type="button" class="btn ai-btn-glass btn-sm quick-ai-prompt" data-prompt="I need a smart device with voice control for my home">Smart home device with voice control</button>
+      <button type="button" class="btn ai-btn-glass btn-sm quick-ai-prompt" data-prompt="Which AI gadget is best for productivity?">Best AI gadget for productivity</button>
+    </div>
+  </div>
+</section>
+
+<section class="ai-section">
+  <form id="ai-recommend-form" style="display:grid;gap:14px;">
+    <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;">
+      <div class="form-field" style="margin:0;">
+        <label for="ai-query">What are you looking for?</label>
+        <input id="ai-query" type="text" class="form-control" minlength="2" maxlength="400" required value="{{ initial_query }}" placeholder="e.g. Suggest an AI gadget for students under ₹5000 with Wi-Fi">
+      </div>
+      <div class="form-field" style="margin:0;">
+        <label for="ai-budget">Max Budget (₹, optional)</label>
+        <input id="ai-budget" type="number" min="1" class="form-control" placeholder="5000">
+      </div>
+      <div class="form-field" style="margin:0;">
+        <label for="ai-category">Category (optional)</label>
+        <select id="ai-category" class="form-control">
+          <option value="">Any AI Category</option>
+          {% for c in categories %}
+          <option value="{{ c.id }}">{{ tc(c.name) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="ai-own-only"> Prefer Apna Market Own Brand</label>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="ai-stock-only" checked> In Stock Only</label>
+      <button type="submit" id="ai-submit-btn" class="btn btn-primary">Find Best AI Gadgets →</button>
+    </div>
+  </form>
+</section>
+
+<section class="ai-section" id="ai-results-section" style="display:none;">
+  <div id="ai-summary-box" class="alert alert-info" style="margin-bottom:16px;"></div>
+  <div id="ai-recommendations-grid" class="reviews-grid"></div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  const form = document.getElementById("ai-recommend-form");
+  const qInput = document.getElementById("ai-query");
+  const resultsSec = document.getElementById("ai-results-section");
+  const summaryBox = document.getElementById("ai-summary-box");
+  const grid = document.getElementById("ai-recommendations-grid");
+
+  document.querySelectorAll(".quick-ai-prompt").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      qInput.value = btn.getAttribute("data-prompt");
+      form.dispatchEvent(new Event("submit", { cancelable: true }));
+    });
+  });
+
+  if (form) {
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const budgetVal = document.getElementById("ai-budget").value;
+      const catVal = document.getElementById("ai-category").value;
+      const btn = document.getElementById("ai-submit-btn");
+      btn.disabled = true;
+      try {
+        const res = await window.ApnaMarket.apiFetch("/api/ai/recommend", {
+          method: "POST",
+          body: JSON.stringify({
+            query: qInput.value.trim(),
+            max_budget: budgetVal ? Number(budgetVal) : null,
+            category_id: catVal ? Number(catVal) : null,
+            prefer_own_brand: document.getElementById("ai-own-only").checked,
+            in_stock_only: document.getElementById("ai-stock-only").checked,
+          }),
+        });
+        resultsSec.style.display = "block";
+        summaryBox.textContent = (res.summary || "") + " (" + (res.provider || "rule-based-catalog") + ")";
+        grid.innerHTML = "";
+        (res.recommendations || []).forEach(function (item) {
+          const card = document.createElement("article");
+          card.className = "why-card";
+          card.innerHTML =
+            '<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">' +
+              '<img src="' + item.primary_image_url + '" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:10px;" onerror="this.src=\'/static/customer/images/product-placeholder.svg\'">' +
+              '<div><strong>' + item.name + '</strong><br><small style="color:var(--primary);font-weight:700;">' + (String(item.price).startsWith("₹") ? item.price : "₹" + item.price) + '</small> · <small>' + (item.brand_name || "") + '</small></div>' +
+            '</div>' +
+            '<p style="font-size:0.84rem;color:var(--text-muted);margin:0 0 10px;">' + item.reason + '</p>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+              '<a href="' + item.url + '" class="btn btn-primary btn-sm">View Details</a>' +
+              '<button type="button" class="btn btn-outline btn-sm" data-add-cart="' + item.id + '">Add to Cart</button>' +
+            '</div>';
+          grid.appendChild(card);
+        });
+        if (!res.recommendations || res.recommendations.length === 0) {
+          grid.innerHTML = '<p style="color:var(--text-muted);">No matching in-stock gadgets found under those constraints.</p>';
+        }
+      } catch (err) {
+        window.ApnaMarket.showToast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    if (qInput.value.trim().length >= 2) {
+      form.dispatchEvent(new Event("submit", { cancelable: true }));
+    }
+  }
+})();
+</script>
+{% endblock %}

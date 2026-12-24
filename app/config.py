@@ -92,6 +92,13 @@ class Settings(BaseSettings):
     SMS_WEBHOOK_URL: str = ""
     SMS_API_KEY: str = ""
 
+    # Optional External AI / LLM API (server-side only; falls back cleanly to rule engine)
+    AI_PROVIDER: str = ""  # "", "openai_compatible", "gemini"
+    AI_API_KEY: str = ""
+    AI_MODEL: str = "gpt-4o-mini"
+    AI_BASE_URL: str = ""
+    AI_TIMEOUT_SECONDS: int = 12
+
     # Admin Bootstrap (CLI-only, never exposed publicly)
     BOOTSTRAP_ADMIN_NAME: str = "Apna Market Admin"
     BOOTSTRAP_ADMIN_EMAIL: str = ""
@@ -190,6 +197,18 @@ class Settings(BaseSettings):
                 self.CLOUDINARY_API_KEY,
                 self.CLOUDINARY_API_SECRET,
             )
+        )
+
+    @property
+    def is_ai_configured(self) -> bool:
+        key = (self.AI_API_KEY or "").strip()
+        if not key:
+            return False
+        lowered = key.lower()
+        return not (
+            lowered.startswith("replace")
+            or lowered.startswith("your_")
+            or lowered in {"changeme", "placeholder", "none"}
         )
 
     @property

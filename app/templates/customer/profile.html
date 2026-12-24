@@ -3,7 +3,15 @@
 {% block i18n_title_key %}profile.title{% endblock %}
 
 {% block content %}
-<h1 style="margin:0 0 18px;" data-i18n="profile.heading">{{ t('profile.heading') }}</h1>
+<h1 style="margin:0 0 12px;" data-i18n="profile.heading">{{ t('profile.heading') }}</h1>
+<div class="card-box" style="margin-bottom:18px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+  <a href="/my-orders" class="btn btn-outline btn-sm" data-i18n="nav.my_orders">{{ t('nav.my_orders') }}</a>
+  <a href="/wishlist" class="btn btn-outline btn-sm" data-i18n="nav.saved_wishlist">{{ t('nav.saved_wishlist') }}</a>
+  <a href="/warranty" class="btn btn-primary btn-sm" data-i18n="ai.register_warranty">{{ t('ai.register_warranty') }}</a>
+  <a href="/support" class="btn btn-outline btn-sm" data-i18n="nav.customer_support">{{ t('nav.customer_support') }}</a>
+  <a href="/support/knowledge-base" class="btn btn-outline btn-sm" data-i18n="ai.nav_kb">{{ t('ai.nav_kb') }}</a>
+  <a href="/compare" class="btn btn-outline btn-sm" data-i18n="ai.nav_compare">{{ t('ai.nav_compare') }}</a>
+</div>
 
 <div class="two-col-layout">
   <div style="display:flex;flex-direction:column;gap:20px;">

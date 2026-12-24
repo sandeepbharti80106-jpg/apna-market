@@ -1,0 +1,131 @@
+{% extends "customer/base.html" %}
+{% block title %}{{ seo_title or 'AI Catalog — Apna Market' }}{% endblock %}
+
+{% block content %}
+<div class="catalog-header">
+  <div>
+    <h1 style="margin:0;font-size:1.75rem;">AI Products &amp; Smart Gadgets Catalog</h1>
+    <p style="margin:4px 0 0;color:var(--text-muted);">{{ total }} verified gadget(s) matching your criteria</p>
+  </div>
+  {% if ai_assistant_enabled %}
+  <a href="/ai-assistant{% if search_query %}?q={{ search_query }}{% endif %}" class="btn btn-primary btn-sm">Ask AI Recommendation Assistant →</a>
+  {% endif %}
+</div>
+
+<div class="catalog-ai-layout">
+  <aside class="catalog-ai-filters" aria-label="Catalog Filters">
+    <form method="get" action="/catalog" style="display:grid;gap:12px;">
+      <div class="form-field" style="margin:0;">
+        <label for="cat-q">Smart Keyword / AI Need</label>
+        <input id="cat-q" type="search" name="q" value="{{ search_query or '' }}" class="form-control" placeholder="Voice control, battery, study, BLE...">
+      </div>
+
+      <div class="form-field" style="margin:0;">
+        <label for="cat-origin">Product Origin</label>
+        <select id="cat-origin" name="product_origin" class="form-control">
+          <option value="">All Origins (Own + Partner)</option>
+          <option value="own_brand" {% if selected_origin == 'own_brand' %}selected{% endif %}>Our Own AI Brand</option>
+          <option value="third_party" {% if selected_origin == 'third_party' %}selected{% endif %}>Partner &amp; Third-Party Brands</option>
+        </select>
+      </div>
+
+      <div class="form-field" style="margin:0;">
+        <label for="cat-category">Category</label>
+        <select id="cat-category" name="category_id" class="form-control">
+          <option value="">All Categories</option>
+          {% for cat in nav_categories %}
+          <option value="{{ cat.id }}" {% if selected_category_id == cat.id %}selected{% endif %}>{{ tc(cat.name) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      {% if brands %}
+      <div class="form-field" style="margin:0;">
+        <label for="cat-brand">Brand</label>
+        <select id="cat-brand" name="brand_id" class="form-control">
+          <option value="">All Brands</option>
+          {% for b in brands %}
+          <option value="{{ b.id }}" {% if selected_brand_id == b.id %}selected{% endif %}>{{ b.name }}{% if b.is_own_brand %} (Own Brand){% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+
+      {% if filter_shops %}
+      <div class="form-field" style="margin:0;">
+        <label for="cat-shop">Vendor Store</label>
+        <select id="cat-shop" name="shop_id" class="form-control">
+          <option value="">All Approved Stores</option>
+          {% for sh in filter_shops %}
+          <option value="{{ sh.id }}" {% if selected_shop_id == sh.id %}selected{% endif %}>{{ sh.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="form-field" style="margin:0;">
+          <label for="cat-min">Min ₹</label>
+          <input id="cat-min" type="number" min="0" name="min_price" value="{{ min_price }}" class="form-control">
+        </div>
+        <div class="form-field" style="margin:0;">
+          <label for="cat-max">Max ₹</label>
+          <input id="cat-max" type="number" min="0" name="max_price" value="{{ max_price }}" class="form-control">
+        </div>
+      </div>
+
+      <div class="form-field" style="margin:0;">
+        <label for="cat-sort">Sort Order</label>
+        <select id="cat-sort" name="sort" class="form-control">
+          <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest First</option>
+          <option value="best_seller" {% if sort == 'best_seller' %}selected{% endif %}>Best Sellers</option>
+          <option value="price_asc" {% if sort == 'price_asc' %}selected{% endif %}>Price: Low to High</option>
+          <option value="price_desc" {% if sort == 'price_desc' %}selected{% endif %}>Price: High to Low</option>
+          <option value="name_asc" {% if sort == 'name_asc' %}selected{% endif %}>Name: A to Z</option>
+        </select>
+      </div>
+
+      <label style="display:flex;align-items:center;gap:8px;font-size:0.86rem;cursor:pointer;">
+        <input type="checkbox" name="in_stock_only" value="true" {% if in_stock_only %}checked{% endif %}> In Stock Only
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:0.86rem;cursor:pointer;">
+        <input type="checkbox" name="best_sellers" value="true" {% if best_sellers %}checked{% endif %}> Best Sellers
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:0.86rem;cursor:pointer;">
+        <input type="checkbox" name="new_arrivals" value="true" {% if new_arrivals %}checked{% endif %}> New Arrivals
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:0.86rem;cursor:pointer;">
+        <input type="checkbox" name="deals" value="true" {% if deals_only %}checked{% endif %}> Active Discounts
+      </label>
+
+      <div style="display:flex;gap:8px;">
+        <button type="submit" class="btn btn-primary btn-sm" style="flex:1;">Apply</button>
+        <a href="/catalog" class="btn btn-outline btn-sm">Reset</a>
+      </div>
+    </form>
+  </aside>
+
+  <div>
+    {% if products %}
+    <div class="ai-gadget-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+      {% for item in products %}
+      {% include "customer/_product_card_ai.html" %}
+      {% endfor %}
+    </div>
+    {% if total_pages > 1 %}
+    <div class="catalog-pagination" style="margin-top:18px;">
+      {% for p in range(1, total_pages + 1) %}
+      <a href="/catalog?page={{ p }}{% if search_query %}&q={{ search_query }}{% endif %}{% if selected_category_id %}&category_id={{ selected_category_id }}{% endif %}{% if selected_brand_id %}&brand_id={{ selected_brand_id }}{% endif %}{% if selected_origin %}&product_origin={{ selected_origin }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}" class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-outline{% endif %}">{{ p }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="empty-state">
+      <h2>No Matching Gadgets Found</h2>
+      <p style="color:var(--text-muted);">Try widening your budget range, clearing origin filters, or asking our AI Assistant.</p>
+      <a href="/catalog" class="btn btn-primary btn-sm">View Full Catalog</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

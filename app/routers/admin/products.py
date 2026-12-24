@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
 from app.dependencies.permissions import require_admin
+from app.models.brand import Brand
 from app.models.category import Category
 from app.models.product import Product, ProductImage
 from app.models.shop import Shop
@@ -21,6 +22,7 @@ from app.schemas.product import (
     StockAdjustRequest,
 )
 from app.services.inventory_service import adjust_product_stock
+from app.services.product_service import sync_product_specifications
 from app.utils.helpers import generate_sku, slugify
 from app.utils.images import delete_uploaded_image, validate_and_save_image
 
@@ -45,13 +47,20 @@ def admin_list_products(
     q: str | None = Query(default=None),
     category_id: int | None = Query(default=None),
     shop_id: int | None = Query(default=None),
+    brand_id: int | None = Query(default=None),
+    product_origin: str | None = Query(default=None),
     low_stock_only: bool = Query(default=False),
     db: Session = Depends(get_db),
     _admin: AdminUser = Depends(require_admin),
 ) -> list[Product]:
     query = (
         db.query(Product)
-        .options(joinedload(Product.images), joinedload(Product.shop))
+        .options(
+            joinedload(Product.images),
+            joinedload(Product.shop),
+            joinedload(Product.brand),
+            joinedload(Product.specifications),
+        )
         .filter(Product.is_deleted.is_(False))
     )
     if q and q.strip():
@@ -61,6 +70,10 @@ def admin_list_products(
         query = query.filter(Product.category_id == category_id)
     if shop_id:
         query = query.filter(Product.shop_id == shop_id)
+    if brand_id:
+        query = query.filter(Product.brand_id == brand_id)
+    if product_origin in ("own_brand", "third_party"):
+        query = query.filter(Product.product_origin == product_origin)
     if low_stock_only:
         query = query.filter(Product.stock_quantity <= Product.low_stock_threshold)
     return query.order_by(Product.id.desc()).all()
@@ -89,6 +102,18 @@ def admin_create_product(
         if not shop:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shop not found.")
 
+    effective_origin = payload.product_origin
+    if payload.brand_id is not None:
+        brand = (
+            db.query(Brand)
+            .filter(Brand.id == payload.brand_id, Brand.is_deleted.is_(False))
+            .first()
+        )
+        if not brand:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Brand not found.")
+        if brand.is_own_brand:
+            effective_origin = "own_brand"
+
     base_slug = slugify(payload.slug or payload.name)
     slug = _unique_product_slug(db, base_slug)
     sku = (payload.sku or generate_sku(category.name[:3])).strip().upper()
@@ -98,21 +123,43 @@ def admin_create_product(
     product = Product(
         category_id=payload.category_id,
         shop_id=payload.shop_id,
+        brand_id=payload.brand_id,
+        product_origin=effective_origin,
+        product_type=payload.product_type,
         name=payload.name.strip(),
         slug=slug,
         sku=sku,
         short_description=payload.short_description,
         description=payload.description,
+        ai_capabilities=payload.ai_capabilities,
+        use_cases=payload.use_cases,
+        compatibility=payload.compatibility,
+        connectivity=payload.connectivity,
+        battery_details=payload.battery_details,
+        warranty_months=payload.warranty_months,
+        shipping_details=payload.shipping_details,
+        video_url=payload.video_url,
+        manual_url=payload.manual_url,
+        setup_guide=payload.setup_guide,
         original_price=payload.original_price,
         discounted_price=payload.discounted_price,
         stock_quantity=0,
         low_stock_threshold=payload.low_stock_threshold,
         is_active=payload.is_active,
         is_featured=payload.is_featured,
+        is_best_seller=payload.is_best_seller,
+        is_new_arrival=payload.is_new_arrival,
         return_policy=payload.return_policy,
+        seo_title=payload.seo_title,
+        seo_description=payload.seo_description,
     )
     db.add(product)
     db.flush()
+
+    if payload.specifications:
+        sync_product_specifications(
+            db, product, [s.model_dump() for s in payload.specifications]
+        )
 
     if payload.stock_quantity > 0:
         adjust_product_stock(
@@ -125,8 +172,17 @@ def admin_create_product(
         )
 
     db.commit()
-    db.refresh(product)
-    return product
+    return (
+        db.query(Product)
+        .options(
+            joinedload(Product.images),
+            joinedload(Product.shop),
+            joinedload(Product.brand),
+            joinedload(Product.specifications),
+        )
+        .filter(Product.id == product.id)
+        .first()
+    )  # type: ignore[return-value]
 
 
 @router.put("/{product_id}", response_model=ProductResponse)
@@ -138,7 +194,12 @@ def admin_update_product(
 ) -> Product:
     product = (
         db.query(Product)
-        .options(joinedload(Product.images), joinedload(Product.shop))
+        .options(
+            joinedload(Product.images),
+            joinedload(Product.shop),
+            joinedload(Product.brand),
+            joinedload(Product.specifications),
+        )
         .filter(Product.id == product_id, Product.is_deleted.is_(False))
         .first()
     )
@@ -146,6 +207,8 @@ def admin_update_product(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found.")
 
     data = payload.model_dump(exclude_unset=True)
+    specs_payload = data.pop("specifications", None)
+
     if "category_id" in data:
         cat = (
             db.query(Category)
@@ -163,6 +226,17 @@ def admin_update_product(
         )
         if not shop:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shop not found.")
+
+    if "brand_id" in data and data["brand_id"] is not None:
+        brand = (
+            db.query(Brand)
+            .filter(Brand.id == data["brand_id"], Brand.is_deleted.is_(False))
+            .first()
+        )
+        if not brand:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Brand not found.")
+        if brand.is_own_brand and "product_origin" not in data:
+            data["product_origin"] = "own_brand"
 
     new_orig = data.get("original_price", product.original_price)
     new_disc = data.get("discounted_price", product.discounted_price)
@@ -191,9 +265,21 @@ def admin_update_product(
     for key, val in data.items():
         setattr(product, key, val)
 
+    if specs_payload is not None:
+        sync_product_specifications(db, product, specs_payload)
+
     db.commit()
-    db.refresh(product)
-    return product
+    return (
+        db.query(Product)
+        .options(
+            joinedload(Product.images),
+            joinedload(Product.shop),
+            joinedload(Product.brand),
+            joinedload(Product.specifications),
+        )
+        .filter(Product.id == product.id)
+        .first()
+    )  # type: ignore[return-value]
 
 
 @router.patch("/{product_id}/toggle", response_model=ProductResponse)

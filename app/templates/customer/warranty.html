@@ -1,0 +1,193 @@
+{% extends "customer/base.html" %}
+{% block title %}Product Registration &amp; Warranty Portal — Apna Market{% endblock %}
+
+{% block content %}
+<div class="catalog-header">
+  <div>
+    <h1 style="margin:0;font-size:1.75rem;">Product Registration &amp; Warranty Management</h1>
+    <p style="margin:4px 0 0;color:var(--text-muted);">Register delivered devices with their serial number to track warranty expiry and raise warranty claims.</p>
+  </div>
+  <a href="/my-orders" class="btn btn-outline btn-sm">My Orders →</a>
+</div>
+
+<div class="two-col-layout">
+  <section class="card-box">
+    <h2 style="margin:0 0 12px;font-size:1.15rem;">1. Register a Delivered Device</h2>
+    {% if eligible_items %}
+    <form id="register-warranty-form" style="display:grid;gap:12px;">
+      <div class="form-field" style="margin:0;">
+        <label for="reg-item-select">Select Purchased Device</label>
+        <select id="reg-item-select" class="form-control" required>
+          {% for it in eligible_items %}
+          <option value="{{ it.order_item_id }}" data-order-id="{{ it.order_id }}" {% if selected_order_item_id == it.order_item_id %}selected{% endif %}>
+            {{ it.product_name }} — Order #{{ it.order_number }} ({{ it.warranty_months }}m Warranty)
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field" style="margin:0;">
+        <label for="reg-serial">Device Serial Number / Hardware Code</label>
+        <input id="reg-serial" type="text" class="form-control" minlength="4" maxlength="80" required placeholder="e.g. AM-HUB-2026-9941">
+      </div>
+      <button type="submit" class="btn btn-primary">Register Device &amp; Activate Warranty</button>
+    </form>
+    {% else %}
+    <p style="margin:0;color:var(--text-muted);">No eligible delivered order items awaiting registration. Only delivered items with warranty coverage can be registered.</p>
+    {% endif %}
+  </section>
+
+  <section class="card-box">
+    <h2 style="margin:0 0 12px;font-size:1.15rem;">2. Submit a Warranty Claim</h2>
+    {% if registrations %}
+    <form id="warranty-claim-form" style="display:grid;gap:12px;">
+      <div class="form-field" style="margin:0;">
+        <label for="claim-reg-select">Registered Device</label>
+        <select id="claim-reg-select" class="form-control" required>
+          {% for reg in registrations %}
+          <option value="{{ reg.id }}">{{ reg.registration_number }} — {{ reg.product.name if reg.product else ('Product #' ~ reg.product_id) }} (••••{{ reg.serial_last4 }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field" style="margin:0;">
+        <label for="claim-title">Issue Summary</label>
+        <input id="claim-title" type="text" class="form-control" minlength="4" maxlength="200" required placeholder="e.g. Microphone array unresponsive after update">
+      </div>
+      <div class="form-field" style="margin:0;">
+        <label for="claim-desc">Detailed Description</label>
+        <textarea id="claim-desc" class="form-control" rows="3" minlength="10" maxlength="3000" required placeholder="Describe symptoms and troubleshooting steps tried..."></textarea>
+      </div>
+      <div class="form-field" style="margin:0;">
+        <label for="claim-files">Supporting Photos (Optional, up to 3)</label>
+        <input id="claim-files" type="file" class="form-control" accept="image/*" multiple>
+      </div>
+      <button type="submit" class="btn btn-accent">Submit Warranty Claim</button>
+    </form>
+    {% else %}
+    <p style="margin:0;color:var(--text-muted);">Register an eligible device first before submitting a warranty claim.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="ai-section" style="margin-top:24px;">
+  <h2 style="margin:0 0 12px;">Registered Devices ({{ registrations|length }})</h2>
+  {% if registrations %}
+  <div class="specs-table-wrap">
+    <table class="specs-table">
+      <thead>
+        <tr>
+          <th>Registration #</th>
+          <th>Product</th>
+          <th>Serial (Masked)</th>
+          <th>Purchase Date</th>
+          <th>Warranty Expiry</th>
+          <th>Verification</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in registrations %}
+        <tr>
+          <td><strong>{{ r.registration_number }}</strong></td>
+          <td>{{ r.product.name if r.product else ('Product #' ~ r.product_id) }}</td>
+          <td>••••{{ r.serial_last4 }}</td>
+          <td>{{ r.purchase_date.strftime('%d %b %Y') }}</td>
+          <td>
+            {{ r.warranty_expires_at.strftime('%d %b %Y') }}
+            <span class="status-badge {{ 'status-delivered' if r.is_warranty_active else 'status-cancelled' }}">{{ 'Active' if r.is_warranty_active else 'Expired' }}</span>
+          </td>
+          <td><span class="status-badge status-confirmed">{{ r.verification_status|title }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p style="margin:0;color:var(--text-muted);">No devices registered yet.</p>
+  {% endif %}
+</section>
+
+<section class="ai-section">
+  <h2 style="margin:0 0 12px;">Warranty Claims ({{ claims|length }})</h2>
+  {% if claims %}
+  <div class="specs-table-wrap">
+    <table class="specs-table">
+      <thead>
+        <tr>
+          <th>Claim #</th>
+          <th>Product</th>
+          <th>Issue</th>
+          <th>Status</th>
+          <th>Admin Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in claims %}
+        <tr>
+          <td><strong>{{ c.claim_number }}</strong></td>
+          <td>{{ c.product.name if c.product else ('Product #' ~ c.product_id) }}</td>
+          <td><strong>{{ c.issue_title }}</strong><br><small style="color:var(--text-muted);">{{ c.issue_description }}</small></td>
+          <td><span class="status-badge status-pending">{{ c.status|replace('_', ' ')|title }}</span></td>
+          <td>{{ c.admin_notes or 'Pending technician review' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p style="margin:0;color:var(--text-muted);">No warranty claims submitted.</p>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  const regForm = document.getElementById("register-warranty-form");
+  if (regForm) {
+    regForm.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const sel = document.getElementById("reg-item-select");
+      const opt = sel.options[sel.selectedIndex];
+      try {
+        await window.ApnaMarket.apiFetch("/api/warranty/registrations", {
+          method: "POST",
+          body: JSON.stringify({
+            order_id: Number(opt.getAttribute("data-order-id")),
+            order_item_id: Number(sel.value),
+            serial_number: document.getElementById("reg-serial").value.trim(),
+          }),
+        });
+        window.ApnaMarket.showToast("Device registered successfully!", "success");
+        window.location.reload();
+      } catch (err) {
+        window.ApnaMarket.showToast(err.message, "error");
+      }
+    });
+  }
+
+  const claimForm = document.getElementById("warranty-claim-form");
+  if (claimForm) {
+    claimForm.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const fd = new FormData();
+      fd.append("registration_id", document.getElementById("claim-reg-select").value);
+      fd.append("issue_title", document.getElementById("claim-title").value.trim());
+      fd.append("issue_description", document.getElementById("claim-desc").value.trim());
+      const files = document.getElementById("claim-files").files;
+      for (let i = 0; i < Math.min(files.length, 3); i++) {
+        fd.append("evidence_images", files[i]);
+      }
+      try {
+        await window.ApnaMarket.apiFetch("/api/warranty/claims", {
+          method: "POST",
+          body: fd,
+        });
+        window.ApnaMarket.showToast("Warranty claim submitted!", "success");
+        window.location.reload();
+      } catch (err) {
+        window.ApnaMarket.showToast(err.message, "error");
+      }
+    });
+  }
+})();
+</script>
+{% endblock %}

@@ -99,6 +99,9 @@ class AdminStoreSettingsUpdateRequest(BaseModel):
         le=365,
         description="Number of days after delivery during which returnable products can be returned.",
     )
+    ai_assistant_enabled: bool | None = None
+    ai_chatbot_enabled: bool | None = None
+    ai_daily_limit_per_user: int | None = Field(default=None, ge=1, le=5000)
     shipping_tier1_min: Decimal | None = Field(default=None, ge=Decimal("0.00"), le=Decimal("100000.00"))
     shipping_tier1_max: Decimal | None = Field(default=None, ge=Decimal("0.00"), le=Decimal("100000.00"))
     shipping_tier1_charge: Decimal | None = Field(default=None, ge=Decimal("0.00"), le=Decimal("50000.00"))
@@ -132,6 +135,9 @@ class AdminStoreSettingsUpdateRequest(BaseModel):
             and self.online_payment_enabled is None
             and self.shopkeeper_orders_enabled is None
             and self.return_window_days is None
+            and self.ai_assistant_enabled is None
+            and self.ai_chatbot_enabled is None
+            and self.ai_daily_limit_per_user is None
             and not has_any_tier
         ):
             raise ValueError("Provide at least one setting to update.")
@@ -173,6 +179,11 @@ class AdminStoreSettingsResponse(BaseModel):
     online_payment_enabled: bool
     shopkeeper_orders_enabled: bool = True
     return_window_days: int = 7
+    ai_assistant_enabled: bool = True
+    ai_chatbot_enabled: bool = True
+    ai_daily_limit_per_user: int = 50
+    ai_configured: bool = False
+    ai_provider: str = ""
     razorpay_configured: bool
     razorpay_warning: str | None = None
     updated_at: datetime | None = None

@@ -3,17 +3,30 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}{{ t('home.title') }}{% endblock %}</title>
-  <link rel="stylesheet" href="/static/customer/css/storefront.css?v=20261220">
+  <title>{% block title %}{{ seo_title or t('home.title') }}{% endblock %}</title>
+  <meta name="description" content="{% block meta_description %}{{ seo_description or 'Apna Market — AI Products & Smart Gadgets Store' }}{% endblock %}">
+  <meta property="og:title" content="{% block og_title %}{{ seo_title or t('home.title') }}{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}{{ seo_description or 'Apna Market — Own-Brand & Partner AI Hardware Marketplace' }}{% endblock %}">
+  <meta property="og:type" content="website">
+  {% if canonical_url %}
+  <link rel="canonical" href="{{ canonical_url }}">
+  {% endif %}
+  <link rel="icon" type="image/svg+xml" href="/static/customer/images/nexora-mark.svg">
+  <link rel="stylesheet" href="/static/customer/css/storefront.css?v=20261224n">
   {% block extra_head %}{% endblock %}
 </head>
 <body data-i18n-page-title="{% block i18n_title_key %}home.title{% endblock %}" {% block body_attrs %}{% endblock %}>
   <header class="site-header">
     <div class="container">
       <nav class="navbar" aria-label="{{ t('nav.primary_nav') }}" data-i18n-aria-label="nav.primary_nav">
-        <a href="/" class="brand-logo">
-          <span class="brand-mark">AM</span>
-          <span class="brand-name">apna <span>Market</span></span>
+        <a href="/" class="brand-logo" aria-label="NEXORA Home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M5.5 19V5H9L15 14.3V5H18.5V19H15L9 9.7V19H5.5Z" fill="#FFFFFF"/>
+              <circle cx="17.2" cy="4.8" r="1.4" fill="#67E8F9"/>
+            </svg>
+          </span>
+          <span class="brand-name">NEXORA</span>
         </a>
 
         <form class="nav-search" action="/search" method="get" role="search">
@@ -103,8 +116,18 @@
         </div>
       </nav>
 
-      <div class="sub-nav">
+      <div class="sub-nav ai-subnav-links">
         <a href="/" class="{% if active_nav == 'home' %}active{% endif %}" data-i18n="nav.home">{{ t('nav.home') }}</a>
+        <a href="/catalog" class="{% if active_nav == 'catalog' %}active{% endif %}" data-i18n="ai.nav_catalog">{{ t('ai.nav_catalog') }}</a>
+        <a href="/our-brand" class="{% if active_nav == 'our_brand' %}active{% endif %}" data-i18n="ai.nav_our_brand">{{ t('ai.nav_our_brand') }}</a>
+        <a href="/brands" class="{% if active_nav == 'brands' %}active{% endif %}" data-i18n="ai.nav_brands">{{ t('ai.nav_brands') }}</a>
+        <a href="/innovation-lab" class="{% if active_nav == 'innovation_lab' %}active{% endif %}" data-i18n="ai.nav_innovation_lab">{{ t('ai.nav_innovation_lab') }}</a>
+        <a href="/compare" class="{% if active_nav == 'compare' %}active{% endif %}" data-i18n="ai.nav_compare">{{ t('ai.nav_compare') }}</a>
+        {% if ai_assistant_enabled %}
+        <a href="/ai-assistant" class="{% if active_nav == 'ai_assistant' %}active{% endif %}" data-i18n="ai.nav_assistant">{{ t('ai.nav_assistant') }}</a>
+        {% endif %}
+        <a href="/warranty" class="{% if active_nav == 'warranty' %}active{% endif %}" data-i18n="ai.nav_warranty">{{ t('ai.nav_warranty') }}</a>
+        <a href="/support/knowledge-base" class="{% if active_nav == 'knowledge_base' %}active{% endif %}" data-i18n="ai.nav_kb">{{ t('ai.nav_kb') }}</a>
         {% for cat in nav_categories %}
         <a href="/categories/{{ cat.id }}" class="{% if active_category_id == cat.id %}active{% endif %}" data-i18n-category="{{ cat.name }}">{{ tc(cat.name) }}</a>
         {% endfor %}
@@ -123,18 +146,43 @@
     </div>
   </main>
 
+  <div class="compare-tray" id="compare-tray" aria-live="polite">
+    <span><strong id="compare-tray-count">0</strong> <span data-i18n="ai.compare_selected">{{ t('ai.compare_selected') }}</span>: <span id="compare-tray-names"></span></span>
+    <a id="compare-tray-link" href="/compare" class="btn btn-accent btn-sm" data-i18n="ai.compare_now">{{ t('ai.compare_now') }}</a>
+    <button type="button" id="compare-tray-clear" class="btn btn-outline btn-sm" style="color:#f8fafc;border-color:#475569;" data-i18n="ai.compare_clear">{{ t('ai.compare_clear') }}</button>
+  </div>
+
+  {% if ai_chatbot_enabled %}
+  <button type="button" class="ai-chat-fab" id="ai-chat-fab" aria-label="{{ t('ai.chatbot_title') }}" data-i18n="ai.chatbot_btn">{{ t('ai.chatbot_btn') }}</button>
+  <aside class="ai-chat-drawer" id="ai-chat-drawer" aria-label="{{ t('ai.chatbot_title') }}">
+    <div class="ai-chat-drawer-head">
+      <strong data-i18n="ai.chatbot_title">{{ t('ai.chatbot_title') }}</strong>
+      <button type="button" id="ai-chat-close" class="btn btn-sm" style="background:transparent;color:#cbd5e1;border:none;font-size:1.1rem;" aria-label="Close">×</button>
+    </div>
+    <div class="ai-chat-messages" id="ai-chat-messages">
+      <div class="ai-chat-msg ai-chat-msg-bot" data-i18n="ai.chatbot_welcome">{{ t('ai.chatbot_welcome') }}</div>
+    </div>
+    <form class="ai-chat-form" id="ai-chat-form">
+      <input type="text" id="ai-chat-input" class="form-control" maxlength="500" placeholder="{{ t('ai.chatbot_placeholder') }}" data-i18n-placeholder="ai.chatbot_placeholder" required>
+      <button type="submit" class="btn btn-primary btn-sm" data-i18n="ai.send_btn">{{ t('ai.send_btn') }}</button>
+    </form>
+  </aside>
+  {% endif %}
+
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong>Apna Market</strong> — <span data-i18n="nav.brand_tagline">{{ t('nav.brand_tagline') }}</span>
+        <strong style="letter-spacing:0.08em;">NEXORA</strong> — <span data-i18n="ai.footer_tagline">{{ t('ai.footer_tagline') }}</span>
       </div>
       <div>
-        <a href="/#shop-by-category" data-i18n="nav.categories">{{ t('nav.categories') }}</a> ·
-        <a href="/cart" data-i18n="nav.cart_short">{{ t('nav.cart_short') }}</a> ·
-        <a href="/wishlist" data-i18n="nav.wishlist">{{ t('nav.wishlist') }}</a> ·
+        <a href="/catalog" data-i18n="ai.nav_catalog">{{ t('ai.nav_catalog') }}</a> ·
+        <a href="/our-brand" data-i18n="ai.nav_our_brand">{{ t('ai.nav_our_brand') }}</a> ·
+        <a href="/innovation-lab" data-i18n="ai.nav_innovation_lab">{{ t('ai.nav_innovation_lab') }}</a> ·
+        <a href="/warranty" data-i18n="ai.nav_warranty">{{ t('ai.nav_warranty') }}</a> ·
+        <a href="/support/knowledge-base" data-i18n="ai.nav_kb">{{ t('ai.nav_kb') }}</a> ·
+        <a href="/support" data-i18n="nav.customer_support">{{ t('nav.customer_support') }}</a> ·
         <a href="/my-orders" data-i18n="nav.track_orders">{{ t('nav.track_orders') }}</a> ·
-        <a href="/shopkeeper/login" data-i18n="nav.seller_portal">{{ t('nav.seller_portal') }}</a> ·
-        <a href="/shopkeeper/register" data-i18n="nav.sell_on_apna">{{ t('nav.sell_on_apna') }}</a>
+        <a href="/shopkeeper/login" data-i18n="nav.seller_portal">{{ t('nav.seller_portal') }}</a>
       </div>
     </div>
   </footer>
@@ -145,8 +193,8 @@
     window.APNA_IS_AUTHENTICATED = {{ is_customer_authenticated|tojson }};
     window.APNA_AUTH_PAGE_ROLE = {{ (auth_page_role or 'public')|tojson }};
   </script>
-  <script src="/static/customer/js/translations.js?v=20261220"></script>
-  <script src="/static/customer/js/storefront.js?v=20261220"></script>
+  <script src="/static/customer/js/translations.js?v=20261224"></script>
+  <script src="/static/customer/js/storefront.js?v=20261224"></script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

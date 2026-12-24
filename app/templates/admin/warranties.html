@@ -1,0 +1,105 @@
+{% extends "admin/base.html" %}
+{% block title %}Warranties &amp; Registrations — Apna Market Admin{% endblock %}
+{% block page_heading %}Product Registrations &amp; Warranty Claims{% endblock %}
+
+{% block content %}
+<section class="panel" style="margin-bottom:20px;">
+  <div class="panel-header">
+    <h2 class="panel-title">Warranty Claims ({{ claims|length }})</h2>
+    <form method="get" action="/admin/warranties" style="display:flex;gap:8px;">
+      <select name="claim_status" class="form-control" onchange="this.form.submit()">
+        <option value="">All Claim Statuses</option>
+        {% for st in claim_statuses %}
+        <option value="{{ st }}" {% if selected_claim_status == st %}selected{% endif %}>{{ st|replace('_', ' ')|title }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr><th>Claim #</th><th>Customer</th><th>Product</th><th>Issue</th><th>Status &amp; Notes</th><th>Update</th></tr>
+      </thead>
+      <tbody>
+        {% for c in claims %}
+        <tr>
+          <td><strong>{{ c.claim_number }}</strong><br><small>Reg #{{ c.registration_id }}</small></td>
+          <td>{{ c.user.full_name if c.user else 'User #' ~ c.user_id }}<br><small>{{ c.user.email if c.user else '' }}</small></td>
+          <td>{{ c.product.name if c.product else 'Product #' ~ c.product_id }}</td>
+          <td><strong>{{ c.issue_title }}</strong><br><small style="color:var(--admin-muted);">{{ c.issue_description }}</small></td>
+          <td>
+            <select id="cl-st-{{ c.id }}" class="form-control" style="margin-bottom:6px;">
+              {% for st in claim_statuses %}
+              <option value="{{ st }}" {% if c.status == st %}selected{% endif %}>{{ st|replace('_', ' ')|title }}</option>
+              {% endfor %}
+            </select>
+            <input id="cl-note-{{ c.id }}" class="form-control" value="{{ c.admin_notes or '' }}" placeholder="Technician/Admin note">
+          </td>
+          <td><button type="button" class="btn btn-primary btn-sm" onclick="updateClaim({{ c.id }})">Save</button></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="color:var(--admin-muted);">No warranty claims recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <h2 class="panel-title" style="margin-bottom:14px;">Registered Customer Devices ({{ registrations|length }})</h2>
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr><th>Reg #</th><th>Customer</th><th>Order</th><th>Product</th><th>Serial (Masked)</th><th>Warranty Expires</th><th>Verification</th></tr>
+      </thead>
+      <tbody>
+        {% for r in registrations %}
+        <tr>
+          <td><strong>{{ r.registration_number }}</strong></td>
+          <td>{{ r.user.full_name if r.user else 'User #' ~ r.user_id }}</td>
+          <td>#{{ r.order.order_number if r.order else r.order_id }}</td>
+          <td>{{ r.product.name if r.product else 'Product #' ~ r.product_id }}</td>
+          <td>••••{{ r.serial_last4 }}</td>
+          <td>{{ r.warranty_expires_at.strftime('%d %b %Y') }}</td>
+          <td style="display:flex;gap:6px;align-items:center;">
+            <select id="rg-st-{{ r.id }}" class="form-control">
+              <option value="pending" {% if r.verification_status == 'pending' %}selected{% endif %}>Pending</option>
+              <option value="verified" {% if r.verification_status == 'verified' %}selected{% endif %}>Verified</option>
+              <option value="rejected" {% if r.verification_status == 'rejected' %}selected{% endif %}>Rejected</option>
+            </select>
+            <button type="button" class="btn btn-outline btn-sm" onclick="verifyReg({{ r.id }})">Apply</button>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" style="color:var(--admin-muted);">No devices registered yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function updateClaim(id) {
+  await window.AdminApp.adminFetch("/api/admin/warranties/claims/" + id, {
+    method: "PATCH",
+    body: JSON.stringify({
+      status: document.getElementById("cl-st-" + id).value,
+      admin_notes: document.getElementById("cl-note-" + id).value || null
+    })
+  });
+  window.location.reload();
+}
+
+async function verifyReg(id) {
+  await window.AdminApp.adminFetch("/api/admin/warranties/registrations/" + id, {
+    method: "PATCH",
+    body: JSON.stringify({
+      verification_status: document.getElementById("rg-st-" + id).value
+    })
+  });
+  window.location.reload();
+}
+</script>
+{% endblock %}

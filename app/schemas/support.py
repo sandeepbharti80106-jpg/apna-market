@@ -12,6 +12,7 @@ class SupportTicketCreateRequest(BaseModel):
     subject: str = Field(min_length=3, max_length=200)
     description: str = Field(min_length=10, max_length=3000)
     order_id: int | None = Field(default=None, gt=0)
+    product_id: int | None = Field(default=None, gt=0)
 
     @field_validator("subject", "description")
     @classmethod
@@ -61,6 +62,8 @@ class SupportTicketResponse(BaseModel):
     user_id: int
     order_id: int | None = None
     order_number: str | None = None
+    product_id: int | None = None
+    product_name: str | None = None
     category: str
     subject: str
     description: str

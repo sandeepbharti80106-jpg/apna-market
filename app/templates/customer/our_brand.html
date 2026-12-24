@@ -1,0 +1,84 @@
+{% extends "customer/base.html" %}
+{% block title %}Our Own Brand — Apna Market AI Innovation{% endblock %}
+
+{% block content %}
+<section class="ai-hero-stage">
+  <div class="ai-hero-content">
+    <span class="ai-hero-pill">APNA MARKET • FIRST-PARTY HARDWARE</span>
+    <h1>Engineered for Intelligent Everyday Living</h1>
+    <p class="ai-hero-subtitle">Apna Market develops practical AI hardware designed around reliability, clear specifications, transparent repairability, and direct serial-verified warranty support.</p>
+    <div class="ai-hero-cta-row">
+      <a href="#own-brand-products" class="btn ai-btn-glow">Shop Own-Brand Series</a>
+      <a href="/innovation-lab" class="btn ai-btn-glass">View Prototype Roadmap →</a>
+    </div>
+  </div>
+  <div class="ai-hero-visual">
+    <div class="ai-hero-metrics">
+      <div class="ai-hero-metric-card">
+        <strong>Verified Architecture</strong>
+        <span>Real edge &amp; voice hardware benchmarks</span>
+      </div>
+      <div class="ai-hero-metric-card">
+        <strong>Direct Warranty</strong>
+        <span>Online serial registration &amp; claim flow</span>
+      </div>
+      <div class="ai-hero-metric-card">
+        <strong>Knowledge Base</strong>
+        <span>Dedicated manuals &amp; setup guides</span>
+      </div>
+      <div class="ai-hero-metric-card">
+        <strong>{{ own_total }} Active Devices</strong>
+        <span>Plus R&amp;D concepts in Innovation Lab</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ai-section" id="own-brand-products">
+  <div class="ai-section-head">
+    <div>
+      <h2>Our Own-Brand AI Products ({{ own_total }})</h2>
+      <p class="section-subtext">Commercially available devices developed under Apna Market's own brand.</p>
+    </div>
+    <a href="/catalog?product_origin=own_brand" class="btn btn-outline btn-sm">Filter in Catalog →</a>
+  </div>
+  {% if own_products %}
+  <div class="ai-gadget-grid">
+    {% for item in own_products %}
+    {% include "customer/_product_card_ai.html" %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p style="margin:0;color:var(--text-muted);">Own-brand products created in the Admin Console will appear here.</p>
+  </div>
+  {% endif %}
+</section>
+
+{% if own_launches %}
+<section class="ai-section ai-section-dark">
+  <div class="ai-section-head">
+    <div>
+      <h2 style="color:#fff;">Upcoming Own-Brand Innovations</h2>
+      <p class="section-subtext">Prototypes currently in development — register for release notifications in our Innovation Lab.</p>
+    </div>
+    <a href="/innovation-lab" class="btn ai-btn-glow btn-sm">Open Innovation Lab →</a>
+  </div>
+  <div class="launch-grid">
+    {% for launch in own_launches %}
+    <article class="launch-card">
+      <div class="launch-card-media">
+        <img src="{{ launch.display_image_url }}" alt="{{ launch.name }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
+        <span class="launch-status-pill">{{ launch.launch_status|replace('_', ' ') }}</span>
+      </div>
+      <div class="launch-card-body">
+        <h3>{{ launch.name }}</h3>
+        {% if launch.tagline %}<p>{{ launch.tagline }}</p>{% endif %}
+        <a href="/innovation-lab#launch-{{ launch.id }}" class="btn ai-btn-glass btn-sm" style="margin-top:auto;">Notify Me →</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -6,6 +6,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.models.store_setting import StoreSetting
 from app.schemas.settings import _validate_shipping_tiers_consistency
 from app.services.payment_service import is_razorpay_configured
@@ -25,6 +26,9 @@ DEFAULT_SHIPPING_TIER4_CHARGE = Decimal("39.00")
 DEFAULT_ONLINE_PAYMENT_ENABLED = True
 DEFAULT_SHOPKEEPER_ORDERS_ENABLED = True
 DEFAULT_RETURN_WINDOW_DAYS = 7
+DEFAULT_AI_ASSISTANT_ENABLED = True
+DEFAULT_AI_CHATBOT_ENABLED = True
+DEFAULT_AI_DAILY_LIMIT = 50
 
 RAZORPAY_MISSING_CREDENTIALS_WARNING = (
     "Razorpay Online Payment is enabled, but RAZORPAY_KEY_ID or RAZORPAY_KEY_SECRET "
@@ -59,6 +63,9 @@ def get_store_settings(db: Session) -> StoreSetting:
         online_payment_enabled=DEFAULT_ONLINE_PAYMENT_ENABLED,
         shopkeeper_orders_enabled=DEFAULT_SHOPKEEPER_ORDERS_ENABLED,
         return_window_days=DEFAULT_RETURN_WINDOW_DAYS,
+        ai_assistant_enabled=DEFAULT_AI_ASSISTANT_ENABLED,
+        ai_chatbot_enabled=DEFAULT_AI_CHATBOT_ENABLED,
+        ai_daily_limit_per_user=DEFAULT_AI_DAILY_LIMIT,
     )
     db.add(row)
     try:
@@ -131,6 +138,9 @@ def update_store_settings(
     online_payment_enabled: bool | None = None,
     shopkeeper_orders_enabled: bool | None = None,
     return_window_days: int | None = None,
+    ai_assistant_enabled: bool | None = None,
+    ai_chatbot_enabled: bool | None = None,
+    ai_daily_limit_per_user: int | None = None,
     shipping_fields: dict[str, Decimal] | None = None,
 ) -> StoreSetting:
     """Validate and persist updated order, shipping, and/or payment settings in PostgreSQL."""
@@ -186,6 +196,20 @@ def update_store_settings(
             )
         row.return_window_days = int(return_window_days)
 
+    if ai_assistant_enabled is not None:
+        row.ai_assistant_enabled = bool(ai_assistant_enabled)
+
+    if ai_chatbot_enabled is not None:
+        row.ai_chatbot_enabled = bool(ai_chatbot_enabled)
+
+    if ai_daily_limit_per_user is not None:
+        if ai_daily_limit_per_user < 1 or ai_daily_limit_per_user > 5000:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="AI daily limit must be between 1 and 5000 requests.",
+            )
+        row.ai_daily_limit_per_user = int(ai_daily_limit_per_user)
+
     db.commit()
     db.refresh(row)
     return row
@@ -236,6 +260,11 @@ def build_admin_settings_payload(row: StoreSetting) -> dict:
         "online_payment_enabled": bool(row.online_payment_enabled),
         "shopkeeper_orders_enabled": bool(row.shopkeeper_orders_enabled),
         "return_window_days": int(row.return_window_days),
+        "ai_assistant_enabled": bool(row.ai_assistant_enabled),
+        "ai_chatbot_enabled": bool(row.ai_chatbot_enabled),
+        "ai_daily_limit_per_user": int(row.ai_daily_limit_per_user),
+        "ai_configured": settings.is_ai_configured,
+        "ai_provider": settings.AI_PROVIDER.strip() if settings.is_ai_configured else "",
         "razorpay_configured": rzp_ready,
         "razorpay_warning": warning,
         "updated_at": row.updated_at,

@@ -1,0 +1,63 @@
+{% extends "customer/base.html" %}
+{% block title %}{{ seo_title or 'Brands — Apna Market AI Store' }}{% endblock %}
+
+{% block content %}
+<div class="catalog-header">
+  <div>
+    <h1 style="margin:0;font-size:1.8rem;">AI &amp; Smart Hardware Brands</h1>
+    <p style="margin:4px 0 0;color:var(--text-muted);">Explore first-party Apna Market brands and certified third-party technology makers.</p>
+  </div>
+  <a href="/our-brand" class="btn btn-primary btn-sm">Explore Our Own Brand →</a>
+</div>
+
+{% if own_brands %}
+<section class="ai-section">
+  <div class="ai-section-head">
+    <div>
+      <h2>Apna Market Own-Brand Hardware</h2>
+      <p class="section-subtext">Direct first-party AI devices backed by Apna Market warranty &amp; firmware support.</p>
+    </div>
+  </div>
+  <div class="brand-showcase-grid">
+    {% for brand in own_brands %}
+    <a href="/brands/{{ brand.slug }}" class="brand-card" style="border-color:rgba(2,132,199,0.45);background:#f0f9ff;">
+      <img src="{{ brand.display_logo_url }}" alt="{{ brand.name }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
+      <div>
+        <span class="status-badge status-confirmed" style="font-size:0.68rem;margin-bottom:4px;">OWN BRAND</span>
+        <strong style="display:block;font-size:1.02rem;">{{ brand.name }}</strong>
+        <span style="font-size:0.8rem;color:var(--text-muted);">{{ brand_counts.get(brand.id, 0) }} active gadget(s)</span>
+        {% if brand.description %}<p style="margin:4px 0 0;font-size:0.82rem;color:var(--text-muted);">{{ brand.description|truncate(90, True) }}</p>{% endif %}
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="ai-section">
+  <div class="ai-section-head">
+    <div>
+      <h2>Certified Partner &amp; Third-Party Brands</h2>
+      <p class="section-subtext">Multi-vendor partner AI electronics curated from verified stores.</p>
+    </div>
+  </div>
+  {% if partner_brands %}
+  <div class="brand-showcase-grid">
+    {% for brand in partner_brands %}
+    <a href="/brands/{{ brand.slug }}" class="brand-card">
+      <img src="{{ brand.display_logo_url }}" alt="{{ brand.name }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
+      <div>
+        <strong style="display:block;font-size:1.02rem;">{{ brand.name }}</strong>
+        <span style="font-size:0.8rem;color:var(--text-muted);">{{ brand_counts.get(brand.id, 0) }} active gadget(s)</span>
+        {% if brand.description %}<p style="margin:4px 0 0;font-size:0.82rem;color:var(--text-muted);">{{ brand.description|truncate(90, True) }}</p>{% endif %}
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p style="margin:0;color:var(--text-muted);">Partner brands added by Admin will appear here.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

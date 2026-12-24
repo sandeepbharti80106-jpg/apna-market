@@ -1,0 +1,84 @@
+{% extends "customer/base.html" %}
+{% block title %}AI Innovation Lab — Upcoming Launches | Apna Market{% endblock %}
+
+{% block content %}
+<section class="ai-hero-stage">
+  <div class="ai-hero-content">
+    <span class="ai-hero-pill">INNOVATION LAB • RESEARCH &amp; PROTOTYPES</span>
+    <h1>Future AI Hardware in Development</h1>
+    <p class="ai-hero-subtitle">Explore upcoming prototypes and concept devices. Note: Prototype and Coming Soon items are not commercially available for order yet — register interest to be notified at launch.</p>
+  </div>
+  <div class="ai-hero-visual">
+    <div class="ai-hero-metric-card">
+      <strong>{{ launches|length }} Upcoming Projects</strong>
+      <span>Transparent status badges: Concept, Prototype, Coming Soon</span>
+    </div>
+  </div>
+</section>
+
+{% if launches %}
+<div class="launch-grid">
+  {% for launch in launches %}
+  <article class="launch-card" id="launch-{{ launch.id }}">
+    <div class="launch-card-media">
+      <img src="{{ launch.display_image_url }}" alt="{{ launch.name }}" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
+      <span class="launch-status-pill">{{ launch.launch_status|replace('_', ' ') }}</span>
+    </div>
+    <div class="launch-card-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:0.75rem;color:#7dd3fc;font-weight:700;">{{ 'OWN INNOVATION' if launch.is_own_innovation else 'PARTNER PREVIEW' }}</span>
+        <span style="font-size:0.75rem;color:#cbd5e1;" id="launch-count-{{ launch.id }}">{{ launch_counts.get(launch.id, 0) }} interested</span>
+      </div>
+      <h3>{{ launch.name }}</h3>
+      {% if launch.tagline %}<p style="font-weight:600;color:#e2e8f0;">{{ launch.tagline }}</p>{% endif %}
+      {% if launch.concept_description %}<p>{{ launch.concept_description }}</p>{% endif %}
+      {% if launch.ai_highlights %}
+      <div style="background:rgba(2,6,23,0.55);border:1px solid rgba(56,189,248,0.25);border-radius:8px;padding:10px;font-size:0.82rem;color:#bae6fd;">
+        <strong>AI Highlights:</strong> {{ launch.ai_highlights }}
+      </div>
+      {% endif %}
+      <div style="font-size:0.8rem;color:#94a3b8;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+        <span>{% if launch.expected_launch_date %}Target: {{ launch.expected_launch_date }}{% else %}Target: TBA{% endif %}</span>
+        <span>{% if launch.estimated_price %}Est. {{ format_inr(launch.estimated_price) }}{% endif %}</span>
+      </div>
+
+      <form class="launch-notify-form" data-launch-id="{{ launch.id }}" style="margin-top:auto;padding-top:10px;border-top:1px solid rgba(148,163,184,0.2);display:grid;gap:8px;">
+        <input type="email" class="form-control notify-email" required placeholder="Your email for launch alert" value="{{ current_customer.email if current_customer else '' }}" style="background:#020617;color:#f8fafc;border-color:#334155;">
+        <input type="text" class="form-control notify-name" placeholder="Your name (optional)" value="{{ current_customer.full_name if current_customer else '' }}" style="background:#020617;color:#f8fafc;border-color:#334155;">
+        <button type="submit" class="btn btn-accent btn-sm">Notify Me Before Launch</button>
+      </form>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <h2>No Upcoming Launches Listed</h2>
+  <p style="color:var(--text-muted);">Upcoming AI prototypes created in Admin Innovation Lab will appear here.</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  document.querySelectorAll(".launch-notify-form").forEach(function (form) {
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const lid = form.getAttribute("data-launch-id");
+      const email = form.querySelector(".notify-email").value.trim();
+      const name = form.querySelector(".notify-name").value.trim();
+      try {
+        const res = await window.ApnaMarket.apiFetch("/api/launches/" + lid + "/notify", {
+          method: "POST",
+          body: JSON.stringify({ email: email, name: name || null }),
+        });
+        window.ApnaMarket.showToast(res.message || "Launch alert registered!", "success");
+      } catch (err) {
+        window.ApnaMarket.showToast(err.message, "error");
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}

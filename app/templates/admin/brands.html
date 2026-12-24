@@ -1,0 +1,105 @@
+{% extends "admin/base.html" %}
+{% block title %}Brand Management — Apna Market Admin{% endblock %}
+{% block page_heading %}Brands (Own Brand &amp; Third-Party Partners){% endblock %}
+
+{% block content %}
+<div class="form-grid-2">
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:14px;">Add Brand</h2>
+    <div id="brand-alert" class="alert" style="display:none;"></div>
+    <form id="brand-form">
+      <div class="form-field"><label>Brand Name *</label><input id="br-name" class="form-control" required></div>
+      <div class="form-field"><label>Website URL (Optional)</label><input id="br-web" type="url" class="form-control" placeholder="https://example.com"></div>
+      <div class="form-field"><label>Description</label><textarea id="br-desc" class="form-control" rows="3"></textarea></div>
+      <div class="form-field"><label>Logo Image (Optional)</label><input id="br-logo" type="file" accept="image/jpeg,image/png,image/webp" class="form-control"></div>
+      <div class="form-field admin-checkbox-row">
+        <label class="admin-checkbox-label"><input id="br-own" type="checkbox"> Our Own Brand (Apna Market First-Party)</label>
+        <label class="admin-checkbox-label"><input id="br-active" type="checkbox" checked> Active</label>
+      </div>
+      <button type="submit" class="btn btn-primary">Create Brand</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">All Brands ({{ brands|length }})</h2>
+      <form method="get" action="/admin/brands" style="display:flex;gap:8px;">
+        <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search brands...">
+        <button type="submit" class="btn btn-outline btn-sm">Filter</button>
+      </form>
+    </div>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Logo</th><th>Brand</th><th>Origin</th><th>Products</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for b in brands %}
+          <tr>
+            <td><img src="{{ b.display_logo_url }}" alt="{{ b.name }}" style="width:42px;height:42px;object-fit:cover;border-radius:8px;"></td>
+            <td><strong>{{ b.name }}</strong><br><small style="color:var(--admin-muted);">{{ b.slug }}</small></td>
+            <td><span class="pill {{ 'pill-blue' if b.is_own_brand else 'pill-gray' }}">{{ 'Own Brand' if b.is_own_brand else 'Third-Party' }}</span></td>
+            <td>{{ brand_counts.get(b.id, 0) }}</td>
+            <td><span class="pill {{ 'pill-green' if b.is_active else 'pill-red' }}">{{ 'Active' if b.is_active else 'Inactive' }}</span></td>
+            <td>
+              <button type="button" class="btn btn-outline btn-sm" onclick="toggleBrand({{ b.id }}, {{ 'false' if b.is_active else 'true' }})">{{ 'Deactivate' if b.is_active else 'Activate' }}</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="deleteBrand({{ b.id }})">Delete</button>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" style="color:var(--admin-muted);">No brands added yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById("brand-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const box = document.getElementById("brand-alert");
+  try {
+    const brand = await window.AdminApp.adminFetch("/api/admin/brands", {
+      method: "POST",
+      body: JSON.stringify({
+        name: document.getElementById("br-name").value,
+        website_url: document.getElementById("br-web").value || null,
+        description: document.getElementById("br-desc").value || null,
+        is_own_brand: document.getElementById("br-own").checked,
+        is_active: document.getElementById("br-active").checked
+      })
+    });
+    const logoFile = document.getElementById("br-logo").files[0];
+    if (logoFile) {
+      const fd = new FormData();
+      fd.append("file", logoFile);
+      await window.AdminApp.adminFetch("/api/admin/brands/" + brand.id + "/logo", { method: "POST", body: fd });
+    }
+    window.location.reload();
+  } catch (err) {
+    box.className = "alert alert-error";
+    box.textContent = err.message;
+    box.style.display = "block";
+  }
+});
+
+async function toggleBrand(id, nextState) {
+  await window.AdminApp.adminFetch("/api/admin/brands/" + id, {
+    method: "PUT",
+    body: JSON.stringify({ is_active: nextState })
+  });
+  window.location.reload();
+}
+
+async function deleteBrand(id) {
+  if (!confirm("Delete this brand?")) return;
+  try {
+    await window.AdminApp.adminFetch("/api/admin/brands/" + id, { method: "DELETE" });
+    window.location.reload();
+  } catch (err) { alert(err.message); }
+}
+</script>
+{% endblock %}

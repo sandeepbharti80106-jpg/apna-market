@@ -1,0 +1,89 @@
+{% extends "admin/base.html" %}
+{% block title %}Knowledge Base &amp; FAQs — Apna Market Admin{% endblock %}
+{% block page_heading %}Product Knowledge Base &amp; Troubleshooting FAQs{% endblock %}
+
+{% block content %}
+<div class="form-grid-2">
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:14px;">Add Knowledge Base Entry</h2>
+    <div id="kb-alert" class="alert" style="display:none;"></div>
+    <form id="kb-form">
+      <div class="form-field">
+        <label>Linked Product (Optional)</label>
+        <select id="kb-prod" class="form-control">
+          <option value="">General Store / Hardware FAQ</option>
+          {% for p in products %}
+          <option value="{{ p.id }}">{{ p.name }} ({{ p.sku }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Topic Tag</label>
+        <select id="kb-tag" class="form-control">
+          <option value="setup">Setup &amp; Pairing</option>
+          <option value="troubleshooting">Troubleshooting</option>
+          <option value="warranty">Warranty &amp; Care</option>
+          <option value="firmware">Firmware &amp; Updates</option>
+        </select>
+      </div>
+      <div class="form-field"><label>Question *</label><input id="kb-q" class="form-control" minlength="5" required></div>
+      <div class="form-field"><label>Answer / Steps *</label><textarea id="kb-a" class="form-control" rows="4" minlength="5" required></textarea></div>
+      <button type="submit" class="btn btn-primary">Publish FAQ</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2 class="panel-title" style="margin-bottom:14px;">Published Knowledge Base FAQs ({{ faqs|length }})</h2>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Product</th><th>Tag</th><th>Question &amp; Answer</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          {% for f in faqs %}
+          <tr>
+            <td>{{ f.product.name if f.product else 'General' }}</td>
+            <td><span class="pill pill-blue">{{ f.category_tag }}</span></td>
+            <td><strong>{{ f.question }}</strong><br><small style="color:var(--admin-muted);">{{ f.answer|truncate(120, True) }}</small></td>
+            <td><button type="button" class="btn btn-danger btn-sm" onclick="deleteFaq({{ f.id }})">Delete</button></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="color:var(--admin-muted);">No FAQ entries published yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById("kb-form").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  const box = document.getElementById("kb-alert");
+  try {
+    await window.AdminApp.adminFetch("/api/admin/faqs", {
+      method: "POST",
+      body: JSON.stringify({
+        product_id: document.getElementById("kb-prod").value ? Number(document.getElementById("kb-prod").value) : null,
+        category_tag: document.getElementById("kb-tag").value,
+        question: document.getElementById("kb-q").value,
+        answer: document.getElementById("kb-a").value
+      })
+    });
+    window.location.reload();
+  } catch (err) {
+    box.className = "alert alert-error";
+    box.textContent = err.message;
+    box.style.display = "block";
+  }
+});
+
+async function deleteFaq(id) {
+  if (!confirm("Delete this FAQ entry?")) return;
+  await window.AdminApp.adminFetch("/api/admin/faqs/" + id, { method: "DELETE" });
+  window.location.reload();
+}
+</script>
+{% endblock %}

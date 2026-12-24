@@ -7,6 +7,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.order import Order
+from app.models.product import Product
 from app.models.support import SUPPORT_STATUSES, SupportMessage, SupportTicket
 from app.models.user import AdminUser, User
 from app.schemas.support import SupportTicketCreateRequest
@@ -30,6 +31,8 @@ def serialize_support_ticket(ticket: SupportTicket) -> dict:
         "user_id": ticket.user_id,
         "order_id": ticket.order_id,
         "order_number": ticket.order.order_number if ticket.order else None,
+        "product_id": ticket.product_id,
+        "product_name": ticket.product.name if ticket.product else None,
         "category": ticket.category,
         "subject": ticket.subject,
         "description": ticket.description,
@@ -55,7 +58,7 @@ def list_customer_tickets(db: Session, customer: User) -> list[SupportTicket]:
     """List support tickets strictly owned by customer."""
     return (
         db.query(SupportTicket)
-        .options(joinedload(SupportTicket.messages), joinedload(SupportTicket.order))
+        .options(joinedload(SupportTicket.messages), joinedload(SupportTicket.order), joinedload(SupportTicket.product))
         .filter(SupportTicket.user_id == customer.id)
         .order_by(SupportTicket.created_at.desc(), SupportTicket.id.desc())
         .all()
@@ -66,7 +69,7 @@ def get_customer_ticket(db: Session, customer: User, ticket_id: int) -> SupportT
     """Fetch a single support ticket verifying customer ownership (prevents IDOR)."""
     ticket = (
         db.query(SupportTicket)
-        .options(joinedload(SupportTicket.messages), joinedload(SupportTicket.order))
+        .options(joinedload(SupportTicket.messages), joinedload(SupportTicket.order), joinedload(SupportTicket.product))
         .filter(SupportTicket.id == ticket_id, SupportTicket.user_id == customer.id)
         .execution_options(populate_existing=True)
         .first()
@@ -96,11 +99,25 @@ def create_customer_ticket(
                 detail="Selected order was not found in your account.",
             )
 
+    linked_product: Product | None = None
+    if payload.product_id is not None:
+        linked_product = (
+            db.query(Product)
+            .filter(Product.id == payload.product_id, Product.is_deleted.is_(False))
+            .first()
+        )
+        if not linked_product:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Product not found.",
+            )
+
     now = datetime.now(timezone.utc)
     ticket = SupportTicket(
         ticket_number=_generate_ticket_number(db),
         user_id=customer.id,
         order_id=linked_order.id if linked_order else None,
+        product_id=linked_product.id if linked_product else None,
         category=payload.category,
         subject=payload.subject,
         description=payload.description,
@@ -159,6 +176,7 @@ def admin_list_support_tickets(
     query = db.query(SupportTicket).options(
         joinedload(SupportTicket.messages),
         joinedload(SupportTicket.order),
+        joinedload(SupportTicket.product),
         joinedload(SupportTicket.user),
     )
     if status_filter and status_filter in SUPPORT_STATUSES:
@@ -172,6 +190,7 @@ def admin_get_support_ticket(db: Session, ticket_id: int) -> SupportTicket:
         .options(
             joinedload(SupportTicket.messages),
             joinedload(SupportTicket.order),
+            joinedload(SupportTicket.product),
             joinedload(SupportTicket.user),
         )
         .filter(SupportTicket.id == ticket_id)

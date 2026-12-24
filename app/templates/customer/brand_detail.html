@@ -1,0 +1,41 @@
+{% extends "customer/base.html" %}
+{% block title %}{{ brand.name }} — Apna Market{% endblock %}
+
+{% block content %}
+<section class="ai-section">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+    <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
+      <img src="{{ brand.display_logo_url }}" alt="{{ brand.name }}" style="width:76px;height:76px;border-radius:16px;object-fit:cover;border:1px solid var(--border);" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
+      <div>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px;">
+          {% if brand.is_own_brand %}
+          <span class="status-badge status-confirmed">APNA MARKET OWN BRAND</span>
+          {% else %}
+          <span class="status-badge status-pending">PARTNER BRAND</span>
+          {% endif %}
+          <span style="font-size:0.84rem;color:var(--text-muted);">{{ total }} active product(s)</span>
+        </div>
+        <h1 style="margin:0;font-size:1.7rem;">{{ brand.name }}</h1>
+        {% if brand.description %}<p style="margin:6px 0 0;color:var(--text-muted);max-width:680px;">{{ brand.description }}</p>{% endif %}
+      </div>
+    </div>
+    {% if brand.website_url %}
+    <a href="{{ brand.website_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Official Brand Website ↗</a>
+    {% endif %}
+  </div>
+</section>
+
+{% if products %}
+<div class="ai-gadget-grid">
+  {% for item in products %}
+  {% include "customer/_product_card_ai.html" %}
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <h2>No Active Products Listed Yet</h2>
+  <p style="color:var(--text-muted);">Check back soon for new smart gadgets from {{ brand.name }}.</p>
+  <a href="/catalog" class="btn btn-primary btn-sm">Browse All AI Products</a>
+</div>
+{% endif %}
+{% endblock %}

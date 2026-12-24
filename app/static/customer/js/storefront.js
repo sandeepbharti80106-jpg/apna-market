@@ -396,7 +396,167 @@
     initProfileMenu();
     initBannerCarousel();
     initGlobalButtons();
+    initCompareTray();
+    initAiChatbotDrawer();
+    initDetailGalleryZoom();
   });
+
+  /* ==================== AI COMPARISON TRAY (LOCALSTORAGE) ==================== */
+  const COMPARE_KEY = "apna_market_compare_ids";
+
+  function getCompareList() {
+    try {
+      const parsed = JSON.parse(window.localStorage.getItem(COMPARE_KEY) || "[]");
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter((x) => x && x.id).slice(0, 4);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveCompareList(items) {
+    try {
+      window.localStorage.setItem(COMPARE_KEY, JSON.stringify(items.slice(0, 4)));
+    } catch (_) {}
+  }
+
+  function renderCompareTray() {
+    const tray = document.getElementById("compare-tray");
+    const list = getCompareList();
+    document.querySelectorAll(".compare-toggle-btn").forEach(function (btn) {
+      const pid = Number(btn.getAttribute("data-compare-id"));
+      const active = list.some((x) => Number(x.id) === pid);
+      btn.classList.toggle("active", active);
+      btn.classList.toggle("btn-accent", active);
+      btn.classList.toggle("btn-outline", !active);
+      const key = active ? "ai.compare_added" : "ai.compare_add";
+      btn.setAttribute("data-i18n", key);
+      btn.textContent = tr(key, active ? "In Compare ✓" : "+ Compare");
+    });
+    if (!tray) return;
+    const countEl = document.getElementById("compare-tray-count");
+    const namesEl = document.getElementById("compare-tray-names");
+    const linkEl = document.getElementById("compare-tray-link");
+    if (list.length === 0) {
+      tray.classList.remove("visible");
+      return;
+    }
+    tray.classList.add("visible");
+    if (countEl) countEl.textContent = String(list.length);
+    if (namesEl) namesEl.textContent = list.map((x) => x.name).join(" • ");
+    if (linkEl) {
+      linkEl.href = "/compare?ids=" + list.map((x) => x.id).join(",");
+    }
+  }
+
+  function initCompareTray() {
+    renderCompareTray();
+    document.addEventListener("click", function (e) {
+      const cmpBtn = e.target.closest(".compare-toggle-btn");
+      if (cmpBtn) {
+        e.preventDefault();
+        const pid = Number(cmpBtn.getAttribute("data-compare-id"));
+        const name = cmpBtn.getAttribute("data-compare-name") || "Product #" + pid;
+        let list = getCompareList();
+        const idx = list.findIndex((x) => Number(x.id) === pid);
+        if (idx >= 0) {
+          list.splice(idx, 1);
+        } else {
+          if (list.length >= 4) {
+            showToast(tr("ai.compare_max", "You can compare up to 4 products at once."), "error");
+            return;
+          }
+          list.push({ id: pid, name: name });
+        }
+        saveCompareList(list);
+        renderCompareTray();
+        return;
+      }
+      const clearBtn = e.target.closest("#compare-tray-clear");
+      if (clearBtn) {
+        saveCompareList([]);
+        renderCompareTray();
+      }
+    });
+  }
+
+  /* ==================== FLOATING AI SHOPPING ASSISTANT DRAWER ==================== */
+  function initAiChatbotDrawer() {
+    const fab = document.getElementById("ai-chat-fab");
+    const drawer = document.getElementById("ai-chat-drawer");
+    const closeBtn = document.getElementById("ai-chat-close");
+    const form = document.getElementById("ai-chat-form");
+    const input = document.getElementById("ai-chat-input");
+    const msgs = document.getElementById("ai-chat-messages");
+    if (!fab || !drawer) return;
+
+    fab.addEventListener("click", function () {
+      drawer.classList.toggle("open");
+      if (drawer.classList.contains("open") && input) input.focus();
+    });
+    if (closeBtn) {
+      closeBtn.addEventListener("click", function () {
+        drawer.classList.remove("open");
+      });
+    }
+    if (form && input && msgs) {
+      form.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        const userEl = document.createElement("div");
+        userEl.className = "ai-chat-msg ai-chat-msg-user";
+        userEl.textContent = text;
+        msgs.appendChild(userEl);
+        input.value = "";
+        msgs.scrollTop = msgs.scrollHeight;
+
+        const botEl = document.createElement("div");
+        botEl.className = "ai-chat-msg ai-chat-msg-bot";
+        botEl.textContent = tr("ai.thinking", "Analyzing catalog & verified specifications...");
+        msgs.appendChild(botEl);
+        msgs.scrollTop = msgs.scrollHeight;
+
+        try {
+          const data = await apiFetch("/api/ai/chat", {
+            method: "POST",
+            body: JSON.stringify({ message: text }),
+          });
+          botEl.innerHTML = "";
+          const replyP = document.createElement("p");
+          replyP.style.margin = "0 0 6px";
+          replyP.textContent = data.reply || "";
+          botEl.appendChild(replyP);
+          if (Array.isArray(data.related_products) && data.related_products.length > 0) {
+            const links = document.createElement("div");
+            links.style.display = "grid";
+            links.style.gap = "4px";
+            data.related_products.slice(0, 3).forEach(function (item) {
+              const a = document.createElement("a");
+              a.href = item.url || ("/products/" + item.id);
+              a.style.fontWeight = "700";
+              a.style.color = "#0284c7";
+              const priceTxt = String(item.price).startsWith("₹") ? item.price : "₹" + item.price;
+              a.textContent = item.name + " — " + priceTxt;
+              links.appendChild(a);
+            });
+            botEl.appendChild(links);
+          }
+        } catch (err) {
+          botEl.textContent = err.message || tr("js.request_failed", "Request failed");
+        }
+        msgs.scrollTop = msgs.scrollHeight;
+      });
+    }
+  }
+
+  function initDetailGalleryZoom() {
+    const box = document.getElementById("detail-gallery-main");
+    if (!box) return;
+    box.addEventListener("click", function () {
+      box.classList.toggle("zoomed");
+    });
+  }
 
   window.ApnaMarket = {
     t: tr,
@@ -408,5 +568,7 @@
     sanitizeRedirectPath: sanitizeRedirectPath,
     redirectAfterAuth: replaceHistoryAndNavigate,
     logout: logout,
+    getCompareList: getCompareList,
+    renderCompareTray: renderCompareTray,
   };
 })();

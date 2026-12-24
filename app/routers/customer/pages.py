@@ -25,15 +25,25 @@ from app.models.product import Product
 from app.models.shopkeeper import Shopkeeper
 from app.models.user import Address, AdminUser, User
 from app.models.wishlist import Wishlist
+from app.services.brand_service import get_public_brand_by_ref, list_public_brands
+from app.services.knowledge_base_service import list_public_faqs
+from app.services.launch_service import list_public_launches
 from app.services.product_service import (
     get_active_banners,
     get_active_categories,
+    get_compare_products,
+    get_frequently_bought_together,
     get_homepage_category_sections,
+    get_homepage_showcase_data,
     get_product_detail,
+    get_recently_viewed_products,
     get_related_products,
+    get_similar_products,
+    record_product_view,
     search_products,
 )
 from app.services.return_service import build_customer_item_return_eligibility
+from app.services.review_service import list_product_reviews
 from app.services.settings_service import get_store_settings
 from app.services.shop_service import (
     _active_product_counts_by_shop,
@@ -42,6 +52,11 @@ from app.services.shop_service import (
     get_shop_products,
 )
 from app.services.support_service import list_customer_tickets
+from app.services.warranty_service import (
+    get_eligible_order_items_for_registration,
+    list_customer_registrations,
+    list_customer_warranty_claims,
+)
 from app.utils.helpers import format_inr, get_category_visual
 from app.utils.i18n import (
     LANG_COOKIE_NAME,
@@ -109,6 +124,8 @@ def _base_context(
             wishlist_count = len(wishlist_product_ids)
 
     lang = get_request_language(request)
+    store_cfg = get_store_settings(db)
+    canonical_url = str(request.url).split("?")[0]
     return {
         "request": request,
         "current_customer": customer,
@@ -121,6 +138,14 @@ def _base_context(
         "active_nav": active_nav,
         "active_category_id": active_category_id,
         "search_query": search_query,
+        "ai_assistant_enabled": bool(getattr(store_cfg, "ai_assistant_enabled", True)),
+        "ai_chatbot_enabled": bool(getattr(store_cfg, "ai_chatbot_enabled", True)),
+        "seo_title": "Apna Market — AI Products & Smart Gadgets Store",
+        "seo_description": (
+            "Discover Apna Market own-brand AI innovations and partner smart gadgets "
+            "with verified specs, warranty registration, and smart search."
+        ),
+        "canonical_url": canonical_url,
         "format_inr": format_inr,
         "get_category_visual": get_category_visual,
         "current_lang": lang,
@@ -228,6 +253,7 @@ def customer_home_page(
     banners = get_active_banners(db)
     shops, shop_counts, shop_total = get_active_shops(db, page=1, page_size=2)
     sections = get_homepage_category_sections(db, per_category_limit=12)
+    showcase = get_homepage_showcase_data(db, customer=customer)
     ctx = _base_context(request, db, customer, active_nav="home")
     ctx.update(
         {
@@ -238,6 +264,7 @@ def customer_home_page(
             "category_sections": sections,
         }
     )
+    ctx.update(showcase)
     return _render_customer_page(request, "customer/home.html", ctx, customer=customer)
 
 
@@ -501,10 +528,313 @@ def customer_product_detail_page(
     product = get_product_detail(db, product_id)
     if not product:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found.")
+    if customer:
+        record_product_view(db, customer=customer, product_id=product.id)
     related = get_related_products(db, product=product, limit=8)
+    similar_products = get_similar_products(db, product=product, limit=4)
+    frequently_bought = get_frequently_bought_together(db, product=product, limit=4)
+    reviews = list_product_reviews(db, product.id)
+    faqs = list_public_faqs(db, product_id=product.id)
     ctx = _base_context(request, db, customer, active_category_id=product.category_id)
-    ctx.update({"product": product, "related_products": related})
+    ctx.update(
+        {
+            "product": product,
+            "related_products": related,
+            "similar_products": similar_products,
+            "frequently_bought": frequently_bought,
+            "reviews": reviews,
+            "product_faqs": faqs,
+            "seo_title": product.seo_title or f"{product.name} | Apna Market AI Store",
+            "seo_description": (
+                product.seo_description
+                or product.short_description
+                or (product.description[:155] if product.description else "Smart AI hardware at Apna Market")
+            ),
+        }
+    )
     return _render_customer_page(request, "customer/product_detail.html", ctx, customer=customer)
+
+
+@router.get("/catalog", response_class=HTMLResponse)
+def customer_catalog_page(
+    request: Request,
+    q: str | None = Query(default=None),
+    category_id: str | None = Query(default=None),
+    shop_id: str | None = Query(default=None),
+    brand_id: str | None = Query(default=None),
+    product_origin: str | None = Query(default=None),
+    best_sellers: bool = Query(default=False),
+    new_arrivals: bool = Query(default=False),
+    deals: bool = Query(default=False),
+    min_price: str | None = Query(default=None),
+    max_price: str | None = Query(default=None),
+    sort: str = Query(default="newest"),
+    in_stock_only: bool = Query(default=False),
+    page: int = Query(default=1, ge=1),
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    parsed_cat_id = int(category_id) if category_id and category_id.isdigit() else None
+    parsed_shop_id = int(shop_id) if shop_id and shop_id.isdigit() else None
+    parsed_brand_id = int(brand_id) if brand_id and brand_id.isdigit() else None
+    parsed_origin = (
+        product_origin if product_origin in ("own_brand", "third_party") else None
+    )
+    parsed_min = Decimal(min_price) if min_price and min_price.strip() else None
+    parsed_max = Decimal(max_price) if max_price and max_price.strip() else None
+    page_size = 24
+    products, total = search_products(
+        db,
+        q=q,
+        category_id=parsed_cat_id,
+        shop_id=parsed_shop_id,
+        brand_id=parsed_brand_id,
+        product_origin=parsed_origin,
+        is_best_seller=best_sellers,
+        is_new_arrival=new_arrivals,
+        deals_only=deals,
+        min_price=parsed_min,
+        max_price=parsed_max,
+        sort=sort,
+        in_stock_only=in_stock_only,
+        page=page,
+        page_size=page_size,
+    )
+    total_pages = max(1, math.ceil(total / page_size))
+    brands, _ = list_public_brands(db)
+    shops, _, _ = get_active_shops(db, category_id=parsed_cat_id, page_size=100)
+    ctx = _base_context(
+        request,
+        db,
+        customer,
+        active_nav="catalog",
+        active_category_id=parsed_cat_id,
+        search_query=q,
+    )
+    ctx.update(
+        {
+            "products": products,
+            "total": total,
+            "page": page,
+            "total_pages": total_pages,
+            "brands": brands,
+            "filter_shops": shops,
+            "selected_category_id": parsed_cat_id,
+            "selected_shop_id": parsed_shop_id,
+            "selected_brand_id": parsed_brand_id,
+            "selected_origin": parsed_origin or "",
+            "best_sellers": best_sellers,
+            "new_arrivals": new_arrivals,
+            "deals_only": deals,
+            "min_price": min_price or "",
+            "max_price": max_price or "",
+            "sort": sort,
+            "in_stock_only": in_stock_only,
+            "seo_title": "AI Catalog — Smart Gadgets & Hardware | Apna Market",
+        }
+    )
+    return _render_customer_page(request, "customer/catalog.html", ctx, customer=customer)
+
+
+@router.get("/brands", response_class=HTMLResponse)
+def customer_brands_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    brands, brand_counts = list_public_brands(db)
+    own_brands = [b for b in brands if b.is_own_brand]
+    partner_brands = [b for b in brands if not b.is_own_brand]
+    ctx = _base_context(request, db, customer, active_nav="brands")
+    ctx.update(
+        {
+            "brands": brands,
+            "own_brands": own_brands,
+            "partner_brands": partner_brands,
+            "brand_counts": brand_counts,
+            "seo_title": "Brands — Apna Market AI & Partner Hardware",
+        }
+    )
+    return _render_customer_page(request, "customer/brands.html", ctx, customer=customer)
+
+
+@router.get("/brands/{brand_ref}", response_class=HTMLResponse)
+def customer_brand_detail_page(
+    request: Request,
+    brand_ref: str,
+    sort: str = Query(default="newest"),
+    page: int = Query(default=1, ge=1),
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    brand = get_public_brand_by_ref(db, brand_ref)
+    if not brand:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Brand not found.")
+    page_size = 24
+    products, total = search_products(
+        db, brand_id=brand.id, sort=sort, page=page, page_size=page_size
+    )
+    total_pages = max(1, math.ceil(total / page_size))
+    ctx = _base_context(request, db, customer, active_nav="brands")
+    ctx.update(
+        {
+            "brand": brand,
+            "products": products,
+            "total": total,
+            "page": page,
+            "total_pages": total_pages,
+            "sort": sort,
+            "seo_title": f"{brand.name} AI Products | Apna Market",
+        }
+    )
+    return _render_customer_page(request, "customer/brand_detail.html", ctx, customer=customer)
+
+
+@router.get("/our-brand", response_class=HTMLResponse)
+def customer_our_brand_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    brands, brand_counts = list_public_brands(db, own_only=True)
+    own_products, own_total = search_products(db, product_origin="own_brand", page_size=24)
+    own_launches, launch_counts = list_public_launches(db, own_only=True, limit=12)
+    ctx = _base_context(request, db, customer, active_nav="our_brand")
+    ctx.update(
+        {
+            "own_brands": brands,
+            "brand_counts": brand_counts,
+            "own_products": own_products,
+            "own_total": own_total,
+            "own_launches": own_launches,
+            "launch_counts": launch_counts,
+            "seo_title": "Our Own AI Brand — Innovation & Hardware | Apna Market",
+        }
+    )
+    return _render_customer_page(request, "customer/our_brand.html", ctx, customer=customer)
+
+
+@router.get("/innovation-lab", response_class=HTMLResponse)
+def customer_innovation_lab_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    launches, launch_counts = list_public_launches(db, limit=50)
+    ctx = _base_context(request, db, customer, active_nav="innovation_lab")
+    ctx.update(
+        {
+            "launches": launches,
+            "launch_counts": launch_counts,
+            "seo_title": "AI Innovation Lab — Upcoming Gadgets & Prototypes | Apna Market",
+        }
+    )
+    return _render_customer_page(request, "customer/innovation_lab.html", ctx, customer=customer)
+
+
+@router.get("/compare", response_class=HTMLResponse)
+def customer_compare_page(
+    request: Request,
+    ids: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    parsed_ids: list[int] = []
+    if ids:
+        for tok in ids.split(","):
+            tok = tok.strip()
+            if tok.isdigit():
+                parsed_ids.append(int(tok))
+    compare_products = get_compare_products(db, parsed_ids)
+    spec_keys: list[str] = []
+    for prod in compare_products:
+        for sp in sorted(prod.specifications, key=lambda x: (x.display_order, x.id)):
+            if sp.spec_key not in spec_keys:
+                spec_keys.append(sp.spec_key)
+    catalog_choices, _ = search_products(db, page_size=40)
+    ctx = _base_context(request, db, customer, active_nav="compare")
+    ctx.update(
+        {
+            "compare_products": compare_products,
+            "spec_keys": spec_keys,
+            "selected_ids": [p.id for p in compare_products],
+            "catalog_choices": catalog_choices,
+            "seo_title": "Compare AI Gadgets Side-by-Side | Apna Market",
+        }
+    )
+    return _render_customer_page(request, "customer/compare.html", ctx, customer=customer)
+
+
+@router.get("/warranty", response_class=HTMLResponse)
+def customer_warranty_page(
+    request: Request,
+    order_item_id: int | None = Query(default=None),
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    if not customer:
+        return _login_redirect("/warranty", request=request)
+    eligible_items = get_eligible_order_items_for_registration(db, customer)
+    registrations = list_customer_registrations(db, customer)
+    claims = list_customer_warranty_claims(db, customer)
+    ctx = _base_context(request, db, customer, active_nav="warranty", auth_page_role="protected")
+    ctx.update(
+        {
+            "eligible_items": eligible_items,
+            "registrations": registrations,
+            "claims": claims,
+            "selected_order_item_id": order_item_id,
+            "seo_title": "Product Registration & Warranty Management | Apna Market",
+        }
+    )
+    return _render_customer_page(request, "customer/warranty.html", ctx, customer=customer)
+
+
+@router.get("/support/knowledge-base", response_class=HTMLResponse)
+def customer_knowledge_base_page(
+    request: Request,
+    product_id: str | None = Query(default=None),
+    q: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    parsed_pid = int(product_id) if product_id and product_id.isdigit() else None
+    faqs = list_public_faqs(db, product_id=parsed_pid, q=q)
+    kb_products, _ = search_products(db, page_size=50)
+    manuals_products = [p for p in kb_products if p.manual_url or p.setup_guide or p.ai_capabilities]
+    ctx = _base_context(request, db, customer, active_nav="knowledge_base")
+    ctx.update(
+        {
+            "faqs": faqs,
+            "kb_products": kb_products,
+            "manuals_products": manuals_products,
+            "selected_product_id": parsed_pid,
+            "kb_query": q or "",
+            "seo_title": "Product Knowledge Base, Manuals & Troubleshooting | Apna Market",
+        }
+    )
+    return _render_customer_page(request, "customer/knowledge_base.html", ctx, customer=customer)
+
+
+@router.get("/ai-assistant", response_class=HTMLResponse)
+def customer_ai_assistant_page(
+    request: Request,
+    q: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    customer: User | None = Depends(get_current_customer_optional),
+):
+    categories = get_active_categories(db)
+    brands, _ = list_public_brands(db)
+    ctx = _base_context(request, db, customer, active_nav="ai_assistant")
+    ctx.update(
+        {
+            "initial_query": q or "",
+            "categories": categories,
+            "brands": brands,
+            "seo_title": "AI Gadget Recommendation Assistant | Apna Market",
+        }
+    )
+    return _render_customer_page(request, "customer/ai_assistant.html", ctx, customer=customer)
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -707,6 +1037,7 @@ def customer_orders_page(
 @router.get("/support", response_class=HTMLResponse)
 def customer_support_page(
     request: Request,
+    product_id: int | None = Query(default=None),
     db: Session = Depends(get_db),
     customer: User | None = Depends(get_current_customer_optional),
 ):
@@ -720,6 +1051,14 @@ def customer_support_page(
         .limit(25)
         .all()
     )
+    products_list, _ = search_products(db, page_size=60)
     ctx = _base_context(request, db, customer, active_nav="support", auth_page_role="protected")
-    ctx.update({"tickets": tickets, "orders": orders})
+    ctx.update(
+        {
+            "tickets": tickets,
+            "orders": orders,
+            "products_list": products_list,
+            "selected_product_id": product_id,
+        }
+    )
     return _render_customer_page(request, "customer/support.html", ctx, customer=customer)

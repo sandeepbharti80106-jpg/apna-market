@@ -35,6 +35,18 @@
         </select>
       </div>
 
+      {% if products_list %}
+      <div class="form-field">
+        <label for="sup-product">Related Product / AI Device (Optional)</label>
+        <select id="sup-product" class="form-control">
+          <option value="">General Inquiry (No Specific Device)</option>
+          {% for pr in products_list %}
+          <option value="{{ pr.id }}" {% if selected_product_id == pr.id %}selected{% endif %}>{{ pr.name }} ({{ pr.sku }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+
       <div class="form-field">
         <label for="sup-subject" data-i18n="support.subject_label">{{ t('support.subject_label') }}</label>
         <input
@@ -162,6 +174,8 @@
       e.preventDefault();
       alertBox.style.display = "none";
       const orderVal = document.getElementById("sup-order").value;
+      const prodEl = document.getElementById("sup-product");
+      const prodVal = prodEl ? prodEl.value : "";
       submitBtn.disabled = true;
       submitBtn.textContent = window.ApnaMarket.t("support.submitting_btn", "Submitting...");
       try {
@@ -170,6 +184,7 @@
           body: JSON.stringify({
             category: document.getElementById("sup-category").value,
             order_id: orderVal ? Number(orderVal) : null,
+            product_id: prodVal ? Number(prodVal) : null,
             subject: document.getElementById("sup-subject").value,
             description: document.getElementById("sup-description").value
           })

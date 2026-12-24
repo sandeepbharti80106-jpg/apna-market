@@ -53,7 +53,10 @@
               <img src="{{ prod.primary_image_url }}" alt="{{ prod.name }}" style="width:42px;height:42px;border-radius:6px;object-fit:cover;border:1px solid var(--admin-border);" onerror="this.onerror=null;this.src='/static/customer/images/product-placeholder.svg';">
               <div>
                 <strong>{{ prod.name }}</strong>
-                <div style="font-size:0.76rem;color:var(--admin-muted);">MRP {{ format_inr(prod.original_price) }} ({{ prod.discount_percentage }}% off)</div>
+                <div style="font-size:0.76rem;color:var(--admin-muted);">
+                  MRP {{ format_inr(prod.original_price) }} ({{ prod.discount_percentage }}% off)
+                  {% if prod.brand %} · <span>{{ prod.brand.name }}</span>{% endif %}
+                </div>
               </div>
             </div>
           </td>

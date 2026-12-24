@@ -18,6 +18,25 @@
         </select>
       </div>
       <div class="form-field">
+        <label>Brand (Optional)</label>
+        <select id="ep-brand" class="form-control">
+          <option value="">-- Unbranded / Generic --</option>
+          {% for b in brands %}
+          <option value="{{ b.id }}" {% if product.brand_id == b.id %}selected{% endif %}>{{ b.name }}{% if b.is_own_brand %} (Own Brand){% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label>Product Origin</label>
+          <select id="ep-origin" class="form-control">
+            <option value="third_party" {% if product.product_origin != 'own_brand' %}selected{% endif %}>Third-Party Brand</option>
+            <option value="own_brand" {% if product.product_origin == 'own_brand' %}selected{% endif %}>Own Brand</option>
+          </select>
+        </div>
+        <div class="form-field"><label>Warranty (Months)</label><input id="ep-warranty" type="number" min="0" max="120" class="form-control" value="{{ product.warranty_months or 0 }}"></div>
+      </div>
+      <div class="form-field">
         <label>Assigned Shop / Store (Optional)</label>
         <select id="ep-shop" class="form-control">
           <option value="">-- No Specific Shop --</option>
@@ -43,9 +62,41 @@
       </div>
       <div class="form-field"><label>Short Description</label><input id="ep-short" class="form-control" value="{{ product.short_description or '' }}"></div>
       <div class="form-field"><label>Full Description</label><textarea id="ep-desc" class="form-control" rows="4">{{ product.description or '' }}</textarea></div>
+      <div class="form-field"><label>AI Capabilities</label><textarea id="ep-ai-cap" class="form-control" rows="2">{{ product.ai_capabilities or '' }}</textarea></div>
+      <div class="form-field"><label>Use Cases</label><textarea id="ep-use-cases" class="form-control" rows="2">{{ product.use_cases or '' }}</textarea></div>
+      <div class="form-grid-2">
+        <div class="form-field"><label>Product Type</label><input id="ep-type" class="form-control" value="{{ product.product_type or '' }}"></div>
+        <div class="form-field"><label>Connectivity</label><input id="ep-conn" class="form-control" value="{{ product.connectivity or '' }}"></div>
+        <div class="form-field"><label>Compatibility</label><input id="ep-compat" class="form-control" value="{{ product.compatibility or '' }}"></div>
+        <div class="form-field"><label>Battery Details</label><input id="ep-battery" class="form-control" value="{{ product.battery_details or '' }}"></div>
+        <div class="form-field"><label>Shipping Details</label><input id="ep-ship-info" class="form-control" value="{{ product.shipping_details or '' }}"></div>
+        <div class="form-field"><label>Video URL</label><input id="ep-video" class="form-control" value="{{ product.video_url or '' }}"></div>
+        <div class="form-field"><label>Manual URL</label><input id="ep-manual" class="form-control" value="{{ product.manual_url or '' }}"></div>
+        <div class="form-field"><label>SEO Title</label><input id="ep-seo-title" class="form-control" value="{{ product.seo_title or '' }}"></div>
+      </div>
+      <div class="form-field"><label>SEO Description</label><input id="ep-seo-desc" class="form-control" value="{{ product.seo_description or '' }}"></div>
+      <div class="form-field"><label>Setup Guide</label><textarea id="ep-setup" class="form-control" rows="3">{{ product.setup_guide or '' }}</textarea></div>
+      <div class="form-field">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <label style="margin:0;">Technical Specifications</label>
+          <button type="button" class="btn btn-outline btn-sm" onclick="addEditSpecRow()">+ Add Spec</button>
+        </div>
+        <div id="edit-spec-rows" style="display:grid;gap:8px;">
+          {% for sp in product.specifications|sort(attribute='display_order') %}
+          <div class="spec-builder-row" style="display:grid;grid-template-columns:1fr 1fr 1.5fr auto;gap:8px;">
+            <input type="text" class="form-control spec-grp" value="{{ sp.spec_group or '' }}" placeholder="Group">
+            <input type="text" class="form-control spec-key" value="{{ sp.spec_key }}" placeholder="Key">
+            <input type="text" class="form-control spec-val" value="{{ sp.spec_value }}" placeholder="Value">
+            <button type="button" class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">×</button>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
       <div class="form-field admin-checkbox-row">
         <label class="admin-checkbox-label"><input id="ep-active" type="checkbox" {% if product.is_active %}checked{% endif %}> Active</label>
         <label class="admin-checkbox-label"><input id="ep-featured" type="checkbox" {% if product.is_featured %}checked{% endif %}> Featured</label>
+        <label class="admin-checkbox-label"><input id="ep-best" type="checkbox" {% if product.is_best_seller %}checked{% endif %}> Best Seller</label>
+        <label class="admin-checkbox-label"><input id="ep-new" type="checkbox" {% if product.is_new_arrival %}checked{% endif %}> New Arrival</label>
       </div>
       <button type="submit" class="btn btn-primary">Save Changes</button>
     </form>
@@ -113,6 +164,34 @@
 
 {% block extra_scripts %}
 <script>
+function addEditSpecRow() {
+  const wrap = document.getElementById("edit-spec-rows");
+  const row = document.createElement("div");
+  row.className = "spec-builder-row";
+  row.style.cssText = "display:grid;grid-template-columns:1fr 1fr 1.5fr auto;gap:8px;";
+  row.innerHTML =
+    '<input type="text" class="form-control spec-grp" placeholder="Group">' +
+    '<input type="text" class="form-control spec-key" placeholder="Key">' +
+    '<input type="text" class="form-control spec-val" placeholder="Value">' +
+    '<button type="button" class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">×</button>';
+  wrap.appendChild(row);
+}
+function collectEditSpecRows() {
+  const specs = [];
+  document.querySelectorAll("#edit-spec-rows .spec-builder-row").forEach(function (r, idx) {
+    const k = r.querySelector(".spec-key").value.trim();
+    const v = r.querySelector(".spec-val").value.trim();
+    if (k && v) {
+      specs.push({
+        spec_group: r.querySelector(".spec-grp").value.trim() || null,
+        spec_key: k,
+        spec_value: v,
+        display_order: idx
+      });
+    }
+  });
+  return specs;
+}
 document.getElementById("edit-product-form").addEventListener("submit", async function (e) {
   e.preventDefault();
   const box = document.getElementById("edit-prod-alert");
@@ -123,15 +202,33 @@ document.getElementById("edit-product-form").addEventListener("submit", async fu
         name: document.getElementById("ep-name").value,
         category_id: Number(document.getElementById("ep-cat").value),
         shop_id: document.getElementById("ep-shop").value ? Number(document.getElementById("ep-shop").value) : null,
+        brand_id: document.getElementById("ep-brand").value ? Number(document.getElementById("ep-brand").value) : null,
+        product_origin: document.getElementById("ep-origin").value,
+        product_type: document.getElementById("ep-type").value || null,
+        warranty_months: Number(document.getElementById("ep-warranty").value || 0),
         original_price: document.getElementById("ep-orig").value,
         discounted_price: document.getElementById("ep-disc").value,
         stock_quantity: Number(document.getElementById("ep-stock").value),
         low_stock_threshold: Number(document.getElementById("ep-low").value),
         short_description: document.getElementById("ep-short").value || null,
         description: document.getElementById("ep-desc").value || null,
+        ai_capabilities: document.getElementById("ep-ai-cap").value || null,
+        use_cases: document.getElementById("ep-use-cases").value || null,
+        connectivity: document.getElementById("ep-conn").value || null,
+        compatibility: document.getElementById("ep-compat").value || null,
+        battery_details: document.getElementById("ep-battery").value || null,
+        shipping_details: document.getElementById("ep-ship-info").value || null,
+        video_url: document.getElementById("ep-video").value || null,
+        manual_url: document.getElementById("ep-manual").value || null,
+        setup_guide: document.getElementById("ep-setup").value || null,
+        seo_title: document.getElementById("ep-seo-title").value || null,
+        seo_description: document.getElementById("ep-seo-desc").value || null,
+        specifications: collectEditSpecRows(),
         return_policy: document.getElementById("ep-return-policy").value,
         is_active: document.getElementById("ep-active").checked,
-        is_featured: document.getElementById("ep-featured").checked
+        is_featured: document.getElementById("ep-featured").checked,
+        is_best_seller: document.getElementById("ep-best").checked,
+        is_new_arrival: document.getElementById("ep-new").checked
       })
     });
     box.className = "alert alert-success";

@@ -10,6 +10,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
+from app.models.brand import Brand
 from app.models.category import Category
 from app.models.order import Order, OrderItem
 from app.models.product import PRODUCT_RETURN_POLICIES, Product
@@ -21,6 +22,7 @@ from app.services.email_service import (
     send_shopkeeper_status_email,
 )
 from app.services.inventory_service import adjust_product_stock
+from app.services.product_service import sync_product_specifications
 from app.services.session_service import revoke_all_user_sessions
 from app.services.order_service import issue_delivery_otp, sync_parent_order_status_from_items, verify_delivery_otp_for_order
 from app.services.report_service import _revenue_order_filters
@@ -217,6 +219,33 @@ def toggle_shopkeeper_shop(db: Session, shopkeeper: Shopkeeper, shop_id: int) ->
     return shop
 
 
+def _validate_vendor_brand_and_origin(
+    db: Session,
+    *,
+    brand_id: int | None,
+    product_origin: str | None,
+) -> None:
+    """Ensure shopkeepers only publish third-party products and non-own brands."""
+    if product_origin == "own_brand":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Shopkeepers cannot publish own-brand platform products.",
+        )
+    if brand_id is not None:
+        brand = (
+            db.query(Brand)
+            .filter(Brand.id == brand_id, Brand.is_deleted.is_(False))
+            .first()
+        )
+        if not brand:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Brand not found.")
+        if brand.is_own_brand:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Shopkeepers cannot assign products to the platform own brand.",
+            )
+
+
 def get_owned_product_or_error(
     db: Session, shopkeeper: Shopkeeper, product_id: int
 ) -> Product:
@@ -226,6 +255,8 @@ def get_owned_product_or_error(
         .options(
             joinedload(Product.images),
             joinedload(Product.category),
+            joinedload(Product.brand),
+            joinedload(Product.specifications),
             joinedload(Product.shop).joinedload(Shop.category),
             joinedload(Product.shop).joinedload(Shop.shopkeeper).joinedload(Shopkeeper.user),
         )
@@ -234,6 +265,11 @@ def get_owned_product_or_error(
     )
     if not product:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found.")
+    if product.is_own_brand:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Shopkeepers cannot manage platform own-brand products.",
+        )
     owned_ids = set(get_shopkeeper_shop_ids(db, shopkeeper.id))
     if product.shop_id is None or product.shop_id not in owned_ids:
         raise HTTPException(
@@ -267,6 +303,8 @@ def list_shopkeeper_products(
         .options(
             joinedload(Product.images),
             joinedload(Product.category),
+            joinedload(Product.brand),
+            joinedload(Product.specifications),
             joinedload(Product.shop).joinedload(Shop.category),
             joinedload(Product.shop).joinedload(Shop.shopkeeper).joinedload(Shopkeeper.user),
         )
@@ -311,8 +349,28 @@ def create_shopkeeper_product(
     low_stock_threshold: int,
     is_active: bool,
     return_policy: str = "non_returnable",
+    brand_id: int | None = None,
+    product_origin: str = "third_party",
+    product_type: str | None = None,
+    ai_capabilities: str | None = None,
+    use_cases: str | None = None,
+    compatibility: str | None = None,
+    connectivity: str | None = None,
+    battery_details: str | None = None,
+    warranty_months: int = 0,
+    shipping_details: str | None = None,
+    video_url: str | None = None,
+    manual_url: str | None = None,
+    setup_guide: str | None = None,
+    is_new_arrival: bool = False,
+    seo_title: str | None = None,
+    seo_description: str | None = None,
+    specifications: list[dict] | None = None,
 ) -> Product:
     """Create a product inside an owned shop with initial stock audit trail."""
+    _validate_vendor_brand_and_origin(
+        db, brand_id=brand_id, product_origin=product_origin
+    )
     owned_shops, _ = list_shopkeeper_shops(db, shopkeeper)
     if not owned_shops:
         raise HTTPException(
@@ -340,21 +398,41 @@ def create_shopkeeper_product(
     product = Product(
         category_id=category.id,
         shop_id=target_shop.id,
+        brand_id=brand_id,
+        product_origin="third_party",
+        product_type=product_type,
         name=name.strip(),
         slug=final_slug,
         sku=final_sku,
         short_description=short_description,
         description=description,
+        ai_capabilities=ai_capabilities,
+        use_cases=use_cases,
+        compatibility=compatibility,
+        connectivity=connectivity,
+        battery_details=battery_details,
+        warranty_months=max(0, int(warranty_months or 0)),
+        shipping_details=shipping_details,
+        video_url=video_url,
+        manual_url=manual_url,
+        setup_guide=setup_guide,
         original_price=original_price,
         discounted_price=discounted_price,
         stock_quantity=0,
         low_stock_threshold=low_stock_threshold,
         is_active=bool(is_active),
         is_featured=False,
+        is_best_seller=False,
+        is_new_arrival=bool(is_new_arrival),
+        seo_title=seo_title,
+        seo_description=seo_description,
         return_policy=return_policy if return_policy in PRODUCT_RETURN_POLICIES else "non_returnable",
     )
     db.add(product)
     db.flush()
+
+    if specifications is not None:
+        sync_product_specifications(db, product, specifications)
 
     if stock_quantity > 0:
         adjust_product_stock(
@@ -396,8 +474,19 @@ def update_shopkeeper_product(
             )
         get_owned_shop_or_error(db, shopkeeper, updates["shop_id"])
 
-    # Never allow shopkeeper to mark homepage featured without admin curation
+    # Never allow shopkeeper to mark homepage featured or convert to own_brand
     updates.pop("is_featured", None)
+    updates.pop("is_best_seller", None)
+    if "product_origin" in updates or "brand_id" in updates:
+        _validate_vendor_brand_and_origin(
+            db,
+            brand_id=updates.get("brand_id"),
+            product_origin=updates.get("product_origin"),
+        )
+    if updates.get("product_origin") is None:
+        updates.pop("product_origin", None)
+
+    specs_payload = updates.pop("specifications", None)
 
     new_orig = updates.get("original_price", product.original_price)
     new_disc = updates.get("discounted_price", product.discounted_price)
@@ -425,6 +514,9 @@ def update_shopkeeper_product(
 
     for key, val in updates.items():
         setattr(product, key, val)
+
+    if specs_payload is not None:
+        sync_product_specifications(db, product, specs_payload)
 
     db.commit()
     return get_owned_product_or_error(db, shopkeeper, product.id)
